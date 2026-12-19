@@ -78,11 +78,21 @@ trick("SCARY_FACE COTTON_SPORE", { down: { [SPE]: 2 } });
 trick("EERIE_IMPULSE", { down: { [SPA]: 2 } });
 trick("TICKLE", { down: { [ATK]: 1, [DEF]: 1 } });
 trick("NOBLE_ROAR", { down: { [ATK]: 1, [SPA]: 1 } });
+trick("PROTECT DETECT KINGS_SHIELD SPIKY_SHIELD BANEFUL_BUNKER SILK_TRAP OBSTRUCT", { protect: true });
+trick("SUBSTITUTE", { sub: true });
+trick("TAUNT", { taunt: true });
+trick("ENCORE", { encore: true });
+trick("HAZE", { haze: true });
+trick("ROAR WHIRLWIND", { roar: true });
+trick("BELLY_DRUM", { drum: true });
+// Os itens que contam na luta (pelo nome escrito no campo Item, sem espaços nem maiúsculas)
+const ITEMS = new Set(["leftovers", "blacksludge", "sitrusberry", "lifeorb", "focussash", "choiceband", "choicespecs", "choicescarf", "assaultvest", "eviolite"]);
+export const ITEM_LIST = ["Leftovers", "Black Sludge", "Sitrus Berry", "Life Orb", "Focus Sash", "Choice Band", "Choice Specs", "Choice Scarf", "Assault Vest", "Eviolite"];
 const FIXED = { MOVE_NIGHT_SHADE: 50, MOVE_SEISMIC_TOSS: 50, MOVE_SONIC_BOOM: 20, MOVE_DRAGON_RAGE: 40 };
 const ODD = new Set(list("FOCUS_PUNCH DREAM_EATER LAST_RESORT SYNCHRONOISE BELCH SPIT_UP SNORE FLING BEAT_UP PRESENT TRUMP_CARD BIDE FUTURE_SIGHT " +
     "DOOM_DESIRE FAKE_OUT FIRST_IMPRESSION EXPLOSION SELF_DESTRUCT FINAL_GAMBIT SHEER_COLD HORN_DRILL FISSURE GUILLOTINE ENDEAVOR SUPER_FANG " +
     "SUCKER_PUNCH STRUGGLE NATURAL_GIFT COUNTER MIRROR_COAT METAL_BURST PSYWAVE"));
-const GUESS = { MOVE_GRASS_KNOT: 70, MOVE_LOW_KICK: 65, MOVE_FLAIL: 60, MOVE_REVERSAL: 60, MOVE_GYRO_BALL: 75, MOVE_HEAVY_SLAM: 85, MOVE_RETURN: 102,
+const GUESS = { MOVE_KNOCK_OFF: 65, MOVE_GRASS_KNOT: 70, MOVE_LOW_KICK: 65, MOVE_FLAIL: 60, MOVE_REVERSAL: 60, MOVE_GYRO_BALL: 75, MOVE_HEAVY_SLAM: 85, MOVE_RETURN: 102,
     MOVE_FRUSTRATION: 102, MOVE_ELECTRO_BALL: 80, MOVE_PUNISHMENT: 60, MOVE_WRING_OUT: 60, MOVE_CRUSH_GRIP: 60, MOVE_HEX: 65, MOVE_ERUPTION: 120,
     MOVE_WATER_SPOUT: 120, MOVE_HIDDEN_POWER: 60, MOVE_MAGNITUDE: 70, MOVE_PAYBACK: 60, MOVE_AVALANCHE: 60, MOVE_REVENGE: 60 };
 const CHARGES = new Set(list("SOLAR_BEAM SOLAR_BLADE SKY_ATTACK SKULL_BASH RAZOR_WIND FLY DIG DIVE BOUNCE PHANTOM_FORCE SHADOW_FORCE METEOR_BEAM"));
@@ -168,9 +178,11 @@ function masteries(G, state) {
     return tree.layout.nodes.map((n, i) => (n.kind === "MASTERY" && has(state.nodes, i) ? tree.mastery[n.tier] : null)).filter((m) => m && m.kind);
 }
 
-export function fighter(G, name, state, stats, moves, ability) {
+export function fighter(G, name, state, stats, moves, ability, item = "") {
     const sp = G.E.species[state.species];
+    const key = String(item || "").toLowerCase().replace(/[^a-z]/g, "");
     return {
+        item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
         name, species: state.species, types: [...new Set(sp.types)], stats, moves,
         ability: ability && sp.abilities.includes(ability) ? ability : sp.abilities[0] || "",
         role: state.role ? ROLES[state.role].key : "", whole: has(state.nodes, NODES - 1) && state.role !== 0,
@@ -219,7 +231,8 @@ const NO_TRACE = new Set(["TRACE", "IMPOSTER", "MULTITYPE", "FORECAST", "FLOWER_
 
 function side(b, ctx) {
     return { b, ctx, ab: b.ability, t: [...b.types], stats: [...b.stats], hp: b.stats[HP], stage: [0, 0, 0, 0, 0, 0], status: "", count: 0, conf: 0,
-        seed: false, charge: null, rest: false, first: true, flinch: false, drowsy: 0, ff: false, loaf: false, turns: 0, disabled: null };
+        seed: false, charge: null, rest: false, first: true, flinch: false, drowsy: 0, ff: false, loaf: false, turns: 0, disabled: null,
+        item: b.item || "", prot: 0, protecting: false, sub: 0, taunt: 0, encore: null, last: null, choice: null };
 }
 const say = (log, s) => log && log.push(s);
 const pct = (s) => Math.round((s.hp / s.stats[HP]) * 100);
@@ -250,6 +263,9 @@ function statOf(s, i, stage = s.stage[i]) {
         if (w === "snow" && s.t.includes("ICE")) v *= 1.5;
     }
     if (i === SPD && w === "sand" && s.t.includes("ROCK")) v *= 1.5;
+    const it = s.item;
+    if ((i === SPE && it === "choicescarf") || (i === ATK && it === "choiceband") || (i === SPA && it === "choicespecs") || (i === SPD && it === "assaultvest")) v *= 1.5;
+    if ((i === DEF || i === SPD) && it === "eviolite" && s.b.nfe) v *= 1.5;
     return Math.max(1, Math.floor(v));
 }
 
@@ -336,7 +352,8 @@ function calc(s, f, x, o) {
     if (x.k === "MOVE_ERUPTION" || x.k === "MOVE_WATER_SPOUT") p = Math.max(1, Math.floor((150 * s.hp) / s.stats[HP])) + own;
     if (x.k === "MOVE_FLAIL" || x.k === "MOVE_REVERSAL") { const r = Math.floor((48 * s.hp) / s.stats[HP]); p = (r <= 1 ? 200 : r <= 4 ? 150 : r <= 9 ? 100 : r <= 16 ? 80 : r <= 32 ? 40 : 20) + own; }
     if ((x.k === "MOVE_HEX" && f.status) || (x.k === "MOVE_FACADE" && s.status) || (x.k === "MOVE_BRINE" && f.hp * 2 <= f.stats[HP])
-        || (x.k === "MOVE_VENOSHOCK" && (f.status === "psn" || f.status === "tox")) || x.k === "MOVE_ACROBATICS") p *= 2;
+        || (x.k === "MOVE_VENOSHOCK" && (f.status === "psn" || f.status === "tox")) || (x.k === "MOVE_ACROBATICS" && !s.item)) p *= 2;
+    if (x.k === "MOVE_KNOCK_OFF" && f.item) p *= 1.5;
     if (A(s, "TECHNICIAN") && p <= 60) p *= 1.5;
     if (A(s, "IRON_FIST") && x.flags.includes("p")) p *= 1.2;
     if (A(s, "RECKLESS") && x.recoil) p *= 1.2;
@@ -371,6 +388,7 @@ function calc(s, f, x, o) {
     if (A(s, "TINTED_LENS") && mul < 1) m *= 2;
     if (mul > 1 && (D(s, f, "FILTER") || D(s, f, "SOLID_ROCK"))) m *= 0.75;
     if (f.hp >= f.stats[HP] && D(s, f, "MULTISCALE")) m *= 0.5;
+    if (s.item === "lifeorb") m *= 1.3;
     if (f.b.mast.some((y) => y.kind === "RESIST" && y.arg === type)) m *= 0.75;
     if (f.b.role === "WALL" && f.b.whole && mul > 1) m *= 0.75;
     if (s.b.whole && ((s.b.role === "SLAYER" && f.hp >= f.stats[HP]) || (s.b.role === "RACER" && !o.second))) m *= 1.2;
@@ -402,27 +420,88 @@ function estimate(s, f, x) {
     return r.dmg * (1 + critChance(s, f, x) / 2) * accuracy(s, f, x);
 }
 
-// O que cada um faz: o golpe que derruba, senão o que vale mais agora
-function choose(s, f, fx) {
+// O que o outro perde (ou eu ganho) por turno sem fazer nada: veneno, queimadura, semente, areia, sobras
+function passive(s) {
+    const max = s.stats[HP];
+    if (A(s, "MAGIC_GUARD")) return 0;
+    let v = 0;
+    if (s.status === "brn") v += max / 16;
+    if (s.status === "psn" && !A(s, "POISON_HEAL")) v += max / 8;
+    if (s.status === "tox" && !A(s, "POISON_HEAL")) v += (max * s.count) / 16;
+    if (s.seed) v += max / 8;
+    return v;
+}
+const hpOf = (s) => s.stats[HP];
+const onFoeTrick = (t) => t && (t.status || t.yawn || t.seed || t.confuse || t.down || t.taunt || t.encore || t.roar);
+
+// O maior dano que s tira de f agora (com os estágios que s tem)
+function bestHit(s, f, fx) {
+    return Math.max(0, ...fx.filter((x) => !x.status).map((x) => estimate(s, f, x)));
+}
+// Quanto um golpe de setup aumenta o meu melhor dano e diminui o dele
+function setupGain(s, f, fx, fxF, up) {
+    const before = bestHit(s, f, fx), threat = bestHit(f, s, fxF);
+    const keep = [...s.stage];
+    for (const [i, n] of Object.entries(up)) s.stage[i] = Math.max(-6, Math.min(6, s.stage[i] + (A(s, "SIMPLE") ? 2 * n : n) * (A(s, "CONTRARY") ? -1 : 1)));
+    const after = bestHit(s, f, fx), threatAfter = bestHit(f, s, fxF);
+    // (mais rápido que ele depois do setup?)
+    const outspeeds = statOf(s, SPE) > statOf(f, SPE);
+    s.stage = keep;
+    const faster = !(statOf(s, SPE) > statOf(f, SPE)) && outspeeds ? hpOf(f) * 0.25 : 0;
+    return (after - before) * 2.2 + (threat - threatAfter) * 2 + faster;
+}
+
+// O que cada um faz, como um treinador do Radical Red: derruba se dá; senão monta (setup, Toxic, Protect, cura) quando é seguro
+function choose(s, f, fx, fxF) {
+    const max = hpOf(s), hpFrac = s.hp / max;
+    const threat = bestHit(f, s, fxF);                 // o que ele me tira por turno
+    const safe = threat * 2 < s.hp;                    // aguento mais dois golpes
+    const bounce = D(s, f, "MAGIC_BOUNCE");
+    const blocked = (x) => f.sub && onFoeTrick(x.trick) && !x.flags.includes("s");
     let best = null, bestV = -1;
     for (const x of fx) {
         if (s.disabled && s.disabled.k === x.k) continue;
+        if (s.choice && s.choice !== x.k) continue;
+        if (x.status && (s.taunt || s.item === "assaultvest")) continue;
         let v = estimate(s, f, x);
-        if (v >= f.hp) v = 10000 + v;
+        if (f.sub && !x.status) v = Math.min(v, f.sub) + Math.max(0, v - f.sub) * 0.3;
+        if (v >= f.hp && !f.sub) v = 10000 + v;
         if ((x.charge && !(x.sun && weather(s) === "sun")) || x.rests) v *= 0.55;
         if (x.recoil && !A(s, "ROCK_HEAD") && !A(s, "MAGIC_GUARD") && Math.min(v, f.hp) / x.recoil >= s.hp) v *= 0.05;
+        if (x.k === "MOVE_CLEAR_SMOG") v += Math.max(0, f.stage.reduce((a, b) => a + Math.max(0, b), 0)) * hpOf(f) * 0.12;
         const t = x.trick;
         if (t) {
-            const hpFrac = s.hp / s.stats[HP];
-            const bounce = D(s, f, "MAGIC_BOUNCE");
-            if (t.yawn) v = canAfflict(f, "slp", s) && !f.drowsy && !bounce ? f.stats[HP] * 0.35 : 0;
-            else if (t.status) v = canAfflict(f, t.status, s) && !bounce && !absorbs(s, f, x.type, x) && !(x.powder && f.t.includes("GRASS")) && !(x.type === "ELECTRIC" && f.t.includes("GROUND")) ? f.stats[HP] * (t.status === "slp" ? 0.45 : 0.3) : 0;
-            else if (t.seed) v = !f.seed && !f.t.includes("GRASS") && !bounce ? f.stats[HP] * 0.25 : 0;
-            else if (t.confuse) v = f.conf || bounce ? 0 : f.stats[HP] * 0.12;
-            else if (t.heal) v = hpFrac < 0.5 ? s.stats[HP] / t.heal : 0;
-            else if (t.rest) v = hpFrac < 0.35 && !s.rest ? s.stats[HP] * 0.6 : 0;
-            else if (t.up) v = hpFrac > 0.7 && Object.entries(t.up).some(([i, n]) => n > 0 && s.stage[i] < 2) ? f.stats[HP] * 0.28 : 0;
-            else if (t.down) v = !bounce && Object.entries(t.down).some(([i]) => f.stage[i] > -2) ? f.stats[HP] * 0.1 : 0;
+            const turnsAlive = threat > 0 ? s.hp / threat : 9;
+            if (blocked(x) || (onFoeTrick(t) && bounce)) v = 0;
+            else if (t.yawn) v = canAfflict(f, "slp", s) && !f.drowsy ? hpOf(f) * 0.35 : 0;
+            else if (t.status) {
+                const ok = canAfflict(f, t.status, s) && !absorbs(s, f, x.type, x) && !(x.powder && f.t.includes("GRASS")) && !(x.type === "ELECTRIC" && f.t.includes("GROUND"));
+                const w = t.status === "slp" ? 0.5 : t.status === "tox" ? 0.15 * Math.min(4, turnsAlive) : t.status === "par" ? (statOf(f, SPE) > statOf(s, SPE) ? 0.4 : 0.25) : 0.3;
+                v = ok ? hpOf(f) * w : 0;
+            }
+            else if (t.seed) v = !f.seed && !f.t.includes("GRASS") ? hpOf(f) * 0.08 * Math.min(4, turnsAlive) : 0;
+            else if (t.confuse) v = f.conf ? 0 : hpOf(f) * 0.12;
+            else if (t.heal || t.rest) {
+                const gain = t.rest ? max - s.hp : Math.min(max - s.hp, max / t.heal);
+                // (só cura se cura mais do que ele tira, e se precisa)
+                v = hpFrac < 0.6 && gain > threat * 0.9 && !(t.rest && s.rest) ? gain * 1.3 : 0;
+                if (t.rest && s.status) v += max * 0.2;
+            }
+            else if (t.up) v = safe || (threat < s.hp && hpFrac > 0.8) ? Math.max(0, setupGain(s, f, fx, fxF, t.up)) : 0;
+            else if (t.drum) v = s.hp > max / 2 && threat < s.hp - max / 2 && s.stage[ATK] < 6 ? Math.max(0, setupGain(s, f, fx, fxF, { [ATK]: 12 })) * 0.8 : 0;
+            else if (t.down) v = Object.entries(t.down).some(([i]) => f.stage[i] > -2) ? hpOf(f) * 0.1 : 0;
+            else if (t.protect) {
+                // (o loop de stall: o veneno dele corre e as minhas sobras curam; nunca duas vezes seguidas)
+                const tick = passive(f) + (s.item === "leftovers" || (s.item === "blacksludge" && s.t.includes("POISON")) ? max / 16 : 0) + (f.seed ? 0 : 0);
+                v = s.prot ? 0 : tick > 0 ? tick * 1.6 + (threat >= s.hp ? threat * 0.5 : 0) : f.charge ? hpOf(f) * 0.2 : 0;
+            }
+            else if (t.sub) v = !s.sub && s.hp > max / 4 + 1 && hpFrac > 0.55 && threat < max / 4 ? hpOf(f) * 0.3 : 0;
+            else if (t.taunt) v = !f.taunt && fxF.some((y) => y.status) ? hpOf(f) * (fxF.some((y) => y.trick && (y.trick.up || y.trick.heal || y.trick.protect)) ? 0.3 : 0.15) : 0;
+            else if (t.encore) v = !f.encore && f.last && fxF.find((y) => y.k === f.last)?.status ? hpOf(f) * 0.4 : 0;
+            else if (t.haze || t.roar) {
+                const his = f.stage.reduce((a, b) => a + Math.max(0, b), 0), mine = t.haze ? s.stage.reduce((a, b) => a + Math.max(0, b), 0) : 0;
+                v = his >= 2 ? (his - mine) * hpOf(f) * 0.12 + (t.roar && f.sub ? hpOf(f) * 0.15 : 0) : 0;
+            }
         }
         if (v > bestV) { best = x; bestV = v; }
     }
@@ -462,13 +541,19 @@ function act(G, s, f, x, rnd, first, log) {
             return;
         }
     }
+    if (x.status && s.taunt) { say(log, `${who} não consegue usar ${x.name} por causa do TAUNT.`); return; }
     if (x.charge && s.charge !== x.k && !(x.sun && weather(s) === "sun")) { s.charge = x.k; say(log, `${who} carrega ${x.name}.`); return; }
     s.charge = null;
+    s.last = x.k;
+    if (s.item.startsWith("choice") && !s.choice) s.choice = x.k;
+    if (!(x.trick && x.trick.protect)) s.prot = 0;
+    if ((!x.status || onFoeTrick(x.trick)) && f.protecting) { say(log, `${who} usa ${x.name}, mas ${f.b.name} se protege.`); return; }
     if (rnd() >= accuracy(s, f, x)) { say(log, `${who} usa ${x.name}, e erra.`); return; }
     const t = x.trick;
     if (t) {
         // (os que vão no outro: MAGIC BOUNCE devolve)
-        const onFoe = t.status || t.yawn || t.seed || t.confuse || t.down;
+        const onFoe = onFoeTrick(t);
+        if (onFoe && f.sub && !x.flags.includes("s") && !t.roar) { say(log, `${who} usa ${x.name}, mas o substituto de ${f.b.name} bloqueia.`); return; }
         let tg = f, src = s;
         if (onFoe && D(s, f, "MAGIC_BOUNCE")) { tg = s; src = f; say(log, `${f.b.name}: MAGIC BOUNCE devolve ${x.name}.`); }
         if (onFoe && tg === f) {
@@ -485,6 +570,30 @@ function act(G, s, f, x, rnd, first, log) {
         }
         else if (t.seed) { if (!tg.seed && !tg.t.includes("GRASS")) { tg.seed = true; did = "foi semeado"; } }
         else if (t.confuse) { if (!tg.conf) { afflict(tg, "confuse", rnd, src, log); did = tg.conf ? "ficou confuso" : ""; } }
+        else if (t.protect) {
+            const ok = rnd() < Math.pow(1 / 3, s.prot);
+            s.prot++;
+            if (ok) { s.protecting = true; say(log, `${who} se protege (${x.name}).`); }
+            else say(log, `${who} tenta ${x.name} de novo e falha.`);
+            return;
+        }
+        else if (t.sub) {
+            const c = Math.floor(s.stats[HP] / 4);
+            if (s.sub || s.hp <= c) { say(log, `${who} usa ${x.name}, mas falha.`); return; }
+            s.hp -= c; s.sub = c;
+            say(log, `${who} cria um substituto (perde ${c}).`);
+            return;
+        }
+        else if (t.taunt) { if (!tg.taunt) { tg.taunt = 3; did = "foi provocado e só pode atacar"; } }
+        else if (t.encore) { if (!tg.encore && tg.last) { tg.encore = { k: tg.last, turns: 3 }; did = "fica preso no último golpe"; } }
+        else if (t.roar) { tg.stage = [0, 0, 0, 0, 0, 0]; tg.sub = 0; did = "perde os boosts"; }
+        else if (t.haze) { s.stage = [0, 0, 0, 0, 0, 0]; f.stage = [0, 0, 0, 0, 0, 0]; say(log, `${who} usa ${x.name}: os estágios de todos voltam ao normal.`); return; }
+        else if (t.drum) {
+            if (s.hp <= s.stats[HP] / 2 || s.stage[ATK] >= 6) { say(log, `${who} usa ${x.name}, mas falha.`); return; }
+            s.hp -= Math.floor(s.stats[HP] / 2); s.stage[ATK] = 6;
+            say(log, `${who} usa ${x.name}: perde metade da vida e o ataque vai ao máximo.`);
+            return;
+        }
         else if (t.heal) { const h = Math.min(s.stats[HP] - s.hp, Math.floor(s.stats[HP] / t.heal)); s.hp += h; say(log, `${who} usa ${x.name} e recupera ${h}.`); return; }
         else if (t.rest) { s.hp = s.stats[HP]; s.status = "slp"; s.count = 3; say(log, `${who} usa ${x.name}, cura tudo e dorme.`); return; }
         else if (t.up) { for (const [i, n] of Object.entries(t.up)) boost(s, +i, n, false, log, G); say(log, `${who} usa ${x.name}.`); return; }
@@ -501,9 +610,21 @@ function act(G, s, f, x, rnd, first, log) {
         return;
     }
     if (!r.mul) { say(log, `${who} usa ${x.name}, mas não afeta ${f.b.name}.`); return; }
+    const orb = () => {
+        if (s.item === "lifeorb" && !A(s, "MAGIC_GUARD") && s.hp > 0) { const d = Math.floor(s.stats[HP] / 10); s.hp = Math.max(0, s.hp - d); say(log, `${who} perde ${d} com o LIFE ORB.`); }
+    };
+    if (f.sub && !x.flags.includes("s")) {
+        const d = Math.min(f.sub, r.dmg);
+        f.sub -= d;
+        say(log, `${who} usa ${x.name}: o substituto de ${f.b.name} leva ${d}` + (f.sub <= 0 ? " e quebra." : "."));
+        orb();
+        if (x.recoil && !A(s, "ROCK_HEAD") && !A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(d / x.recoil));
+        return;
+    }
     let dmg = Math.min(f.hp, r.dmg);
     let sturdy = false;
     if (dmg >= f.hp && f.hp === f.stats[HP] && D(s, f, "STURDY")) { dmg = f.hp - 1; sturdy = true; }
+    else if (dmg >= f.hp && f.hp === f.stats[HP] && f.item === "focussash") { dmg = f.hp - 1; f.item = ""; say(log, `${f.b.name} aguenta com o FOCUS SASH.`); }
     f.hp -= dmg;
     const tag = r.mul > 1 ? " (super efetivo)" : r.mul < 1 ? " (pouco efetivo)" : "";
     say(log, `${who} usa ${x.name}${r.hits > 1 ? ` (${r.hits}x)` : ""}${crit ? ", crítico" : ""}${tag}: ${dmg} (${f.b.name} fica com ${pct(f)}%).`);
@@ -516,6 +637,10 @@ function act(G, s, f, x, rnd, first, log) {
     }
     if (x.recoil && !A(s, "ROCK_HEAD") && !A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(dmg / x.recoil));
     if (x.rests) s.rest = true;
+    orb();
+    if (f.hp > 0 && x.k === "MOVE_KNOCK_OFF" && f.item) { say(log, `${f.b.name} perde o item.`); f.item = ""; }
+    if (f.hp > 0 && x.k === "MOVE_CLEAR_SMOG") f.stage = [0, 0, 0, 0, 0, 0];
+    berry(f, log);
     const type = A(s, "NORMALIZE") ? "NORMAL" : x.type;
     if (f.hp > 0 && A(f, "COLOR_CHANGE") && !f.t.includes(type)) { f.t = [type]; say(log, `${f.b.name} vira do tipo ${type} (COLOR CHANGE).`); }
     // contato
@@ -547,9 +672,19 @@ function act(G, s, f, x, rnd, first, log) {
     }
 }
 
+function berry(s, log) {
+    if (s.item === "sitrusberry" && s.hp > 0 && s.hp * 2 <= s.stats[HP]) {
+        const h = Math.floor(s.stats[HP] / 4);
+        s.hp += h; s.item = "";
+        say(log, `${s.b.name} come a SITRUS BERRY e recupera ${h}.`);
+    }
+}
+
 function endOfTurn(G, s, f, log, rnd) {
     if (s.hp <= 0) return;
     s.turns++;
+    if (s.taunt) s.taunt--;
+    if (s.encore && --s.encore.turns === 0) s.encore = null;
     if (s.drowsy && --s.drowsy === 0 && canAfflict(s, "slp")) { afflict(s, "slp", rnd, null, log); say(log, `${s.b.name} adormece.`); }
     if (s.disabled && --s.disabled.turns === 0) s.disabled = null;
     const max = s.stats[HP], w = weather(s), guard = A(s, "MAGIC_GUARD");
@@ -568,8 +703,11 @@ function endOfTurn(G, s, f, log, rnd) {
         if (s.status === "tox") lost += Math.floor((max * s.count++) / 16);
     }
     if (s.seed) { const d = Math.floor(max / 8); if (!guard) { lost += d; f.hp = Math.min(f.stats[HP], f.hp + d); } }
+    if (s.item === "leftovers" || (s.item === "blacksludge" && s.t.includes("POISON"))) heal(16, s.item === "leftovers" ? "LEFTOVERS" : "BLACK SLUDGE");
+    else if (s.item === "blacksludge") lost += Math.floor(max / 8);
     if (guard) lost = 0;
     if (lost) { s.hp = Math.max(0, s.hp - lost); say(log, `${s.b.name} perde ${lost} (${pct(s)}%).`); }
+    berry(s, log);
     if (s.hp <= 0) return;
     if (f.hp > 0 && f.status === "slp" && A(s, "BAD_DREAMS") && !A(f, "MAGIC_GUARD")) { const d = Math.floor(f.stats[HP] / 8); f.hp = Math.max(0, f.hp - d); say(log, `${f.b.name} perde ${d} com BAD DREAMS.`); }
     if (A(s, "SPEED_BOOST")) boost(s, SPE, 1, false, null, G);
@@ -625,7 +763,12 @@ export function battle(G, A_, B_, rnd, log = null) {
     const fx = sides.map((s) => s.b.moves.map((k) => facts(G, s.b, k)));
     for (let turn = 1; turn <= 50; turn++) {
         say(log, `— Turno ${turn}`);
-        const picks = [0, 1].map((i) => (sides[i].charge ? fx[i].find((x) => x.k === sides[i].charge) : choose(sides[i], sides[1 - i], fx[i])) || STRUGGLE);
+        const picks = [0, 1].map((i) => {
+            const s = sides[i];
+            if (s.charge) return fx[i].find((x) => x.k === s.charge);
+            if (s.encore) return fx[i].find((x) => x.k === s.encore.k) || STRUGGLE;
+            return choose(s, sides[1 - i], fx[i], fx[1 - i]) || STRUGGLE;
+        });
         const prio = picks.map((x, i) => x.prio + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
         const speed = sides.map((s) => (A(s, "STALL") ? -1 : statOf(s, SPE)));
         const order = prio[0] !== prio[1] ? (prio[0] > prio[1] ? [0, 1] : [1, 0])
@@ -636,7 +779,7 @@ export function battle(G, A_, B_, rnd, log = null) {
             act(G, s, f, picks[i], rnd, n === 0, log);
             s.first = false;
         }
-        sides.forEach((s) => (s.flinch = false));
+        sides.forEach((s) => { s.flinch = false; s.protecting = false; });
         for (const i of order) endOfTurn(G, sides[i], sides[1 - i], log, rnd);
         if (ctx.weather && --ctx.wturns === 0) { say(log, `Acaba a ${WEATHER_NAMES[ctx.weather]}.`); ctx.weather = ""; }
         if (sides[0].hp <= 0 || sides[1].hp <= 0) {

@@ -1,5 +1,5 @@
 import { Game, NATURES, ROLES, STATS, NODES, has } from "./engine.js";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect } from "./battle.js";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -279,7 +279,7 @@ function render() {
         <label>Gênero<select id="f-gender">${genderOptions(G.E.species[mon.start], mon.gender)}</select></label>
         <label>Natureza<select id="f-nature">${NATURES.map((n, i) => `<option value="${i}" ${i === mon.nature ? "selected" : ""}>${n}${natureNote(i)}</option>`).join("")}</select></label>
         <label>Habilidade<select id="f-ability">${sp.abilities.map((a) => `<option value="${a}" ${a === mon.ability ? "selected" : ""}>${esc(G.E.abilities[a]?.name || a)}</option>`).join("")}</select></label>
-        <label>Item<input id="f-item" value="${esc(mon.item)}" placeholder="item segurado"></label>
+        <label>Item<input id="f-item" list="item-list" value="${esc(mon.item)}" placeholder="item segurado"><datalist id="item-list">${ITEM_LIST.map((i) => `<option value="${i}">`).join("")}</datalist></label>
         <div class="mon-buttons">
           <button id="f-export" class="ghost">Exportar este</button>
           <button id="f-change" class="ghost">Trocar espécie</button>
@@ -552,12 +552,12 @@ function foesFor(settings) {
 const winCache = new Map();
 // A vitória do Pokémon do líder contra cada um dos 6 adversários (as mesmas lutas do teste de combate)
 function winsOf(mon) {
-    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.moves, mon.history, team.settings]);
+    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.item, mon.moves, mon.history, team.settings]);
     if (!winCache.has(key)) {
         const { state } = stateOf(mon);
         const stats = G.stats(state, mon.nature);
         const sp = G.E.species[state.species];
-        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability);
+        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item);
         winCache.set(key, foesFor(team.settings).map(({ F }) => trial(G, me, F).win));
     }
     return winCache.get(key);
@@ -646,7 +646,7 @@ function fightPanel(mon, state) {
     const stats = G.stats(state, mon.nature);
     const moves = pickMoves(G, state, stats, mon.moves);
     const sp = G.E.species[state.species];
-    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability);
+    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item);
     const filled = moves.filter((m) => !mon.moves.includes(m));
     const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
         const r = trial(G, me, F);
@@ -666,7 +666,7 @@ function fightPanel(mon, state) {
     panel.innerHTML = `<h3>Teste de combate <small class="muted">300 lutas contra cada um</small></h3>
         <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
         ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
-        <p class="muted small">Conta a ability de cada um. É uma estimativa: sem trocas nem itens. Clique numa linha para ver uma luta.</p>`;
+        <p class="muted small">Conta a ability e o item de cada um (Leftovers, Life Orb, Choice, Focus Sash...). Os dois jogam como treinadores espertos: setup quando é seguro, Toxic + Protect, cura na hora certa. É uma estimativa: sem trocas. Clique numa linha para ver uma luta.</p>`;
     for (const el of panel.querySelectorAll("[data-fight]")) el.onclick = () => { const i = +el.dataset.fight; openFight = openFight === i ? -1 : i; fightPanel(mon, state); };
 }
 
@@ -755,7 +755,7 @@ function wireActions(mon, state, gender, root) {
 function wireEditor(mon, state, gender) {
     const changed = (lost = 0) => { save(); render(); if (lost) toast(`${lost} nó(s) fecharam junto.`); };
     $("f-nick").oninput = (e) => { mon.nick = e.target.value; save(); renderTeam(); };
-    $("f-item").oninput = (e) => { mon.item = e.target.value; save(); };
+    $("f-item").onchange = (e) => { mon.item = e.target.value; save(); render(); };
     $("f-nature").onchange = (e) => { mon.nature = +e.target.value; changed(); };
     $("f-ability").onchange = (e) => { mon.ability = e.target.value; changed(); };
     $("f-gender").onchange = (e) => { mon.gender = +e.target.value; changed(settle(mon)); };
