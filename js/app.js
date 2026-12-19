@@ -319,7 +319,7 @@ function render() {
     if (view === "analyze") {
         ed.innerHTML = `
           <div class="panel team-panel" id="team-fight"><h3>Quem vence o líder</h3><p class="muted">Calculando…</p></div>
-          <div class="panel" id="fight-panel"><h3>Teste de combate</h3><p class="muted">Calculando…</p></div>`;
+          <details class="panel more-fights"><summary>Ver as lutas de ${esc(mon.nick || sp.name)} uma a uma</summary><div id="fight-panel"><p class="muted">Calculando…</p></div></details>`;
         wireMenu(mon);
         clearTimeout(render.fight);
         render.fight = setTimeout(() => { teamPanel(); fightPanel(mon, state); }, 30);
@@ -647,64 +647,68 @@ function typeCard() {
         <p class="muted small">O número é quantos do time são fracos ou resistem. Forte contra: algum golpe de dano do time é super efetivo.</p></div>`;
 }
 
+// O que cada classe de adversário é, em palavras
+const FOE_KIND = {
+    SLAYER: ["Atacantes fortes", "batem muito, mas são lentos"],
+    WALL: ["Muralhas", "aguentam muito e vencem no cansaço"],
+    RACER: ["Rápidos", "agem primeiro e batem mais quando agem"],
+    TANK: ["Tanques", "aguentam e ainda batem"],
+    SUPPORT: ["Suportes", "status, cura e veneno"],
+    ASSASSIN: ["Assassinos", "frágeis, mas acertam crítico"],
+};
+
+// A análise do time, sem números de simulação: o que o time aguenta, os tipos e o equilíbrio
 function teamPanel() {
     const panel = $("team-fight");
     if (!panel) return;
     const mons = team.mons;
     if (!mons.length) { panel.innerHTML = ""; return; }
-    const limit = (team.limit || 40) / 100, WALL = 0.8;
     const foes = foesFor(team.settings);
-    const names = mons.map((m) => { const { state } = stateOf(m); return { name: m.nick || G.E.species[state.species].name, sp: G.E.species[state.species] }; });
+    const info = mons.map((m) => {
+        const { state } = stateOf(m);
+        const sp = G.E.species[state.species];
+        const stats = G.stats(state, m.nature);
+        const moves = pickMoves(G, state, stats, m.moves);
+        return { name: m.nick || sp.name, sp, state, stats, moves };
+    });
     const W = mons.map(winsOf);
-    const foeName = (j) => G.E.species[foes[j].b.state.species].name;
-    const beats = (j, i) => W[i][j] <= limit;            // o adversário j vence o membro i
-    const cell = (v) => { const p = Math.round(v * 100); return `<td class="${v <= limit ? "lose" : v >= WALL ? "wall" : ""}">${p}%</td>`; };
-    const matrix = `<table class="matrix"><tr><th></th>${foes.map(({ f }, j) => `<th><b>${ROLES[f.role].key}</b><small>${esc(foeName(j))}</small></th>`).join("")}</tr>` +
-        mons.map((m, i) => `<tr><td class="who">${icon(names[i].sp)}${esc(names[i].name)}</td>${W[i].map(cell).join("")}</tr>`).join("") + `</table>`;
+    const HOLD = 0.6;
 
-    // sozinhos
-    const alone = foes.map((_, j) => ({ j, wins: mons.map((_, i) => i).filter((i) => beats(j, i)), walls: mons.filter((_, i) => W[i][j] >= WALL).length }));
-    const free = alone.filter((a) => a.wins.length === mons.length);
-    const aloneHtml = alone.map((a) => `<li><b>${ROLES[foes[a.j].f.role].key}</b> <span class="muted">${esc(foeName(a.j))}</span>: vence ${a.wins.length} de ${mons.length}` +
-        (a.wins.length ? ` (${a.wins.map((i) => esc(names[i].name)).join(", ")})` : "") + ` · pressão ${a.walls} muralha${a.walls === 1 ? "" : "s"}</li>`).join("");
+    // contra cada tipo de adversário: quantos do time seguram
+    const rows = foes.map(({ f }, j) => {
+        const holders = info.filter((_, i) => W[i][j] >= HOLD).map((x) => x.name);
+        const best = Math.max(...W.map((w) => w[j]));
+        const [rate, cls] = holders.length >= 2 ? ["Segura bem", "ok"] : holders.length === 1 ? ["Depende de um", "mid"] : best >= 0.35 ? ["Sofre", "warn"] : ["Ninguém segura", "bad"];
+        const [title, what] = FOE_KIND[ROLES[f.role].key];
+        return { cls, html: `<li class="${cls}"><div><b>${title}</b><small>${what}</small></div><span class="rate ${cls}">${rate}</span>` +
+            `<p>${holders.length ? `Quem segura: ${holders.map(esc).join(", ")}` : "Ninguém do time segura bem."}</p></li>` };
+    });
+    const bad = rows.filter((r) => r.cls === "bad" || r.cls === "warn").length;
+    const headline = bad === 0 ? "O time segura todo tipo de adversário." : bad === 1 ? "O time tem um ponto fraco." : `O time tem ${bad} pontos fracos.`;
 
-    // duplas e trios: o grupo vence se cada membro cai para pelo menos um deles
-    const group = (k) => combos(foes.length, k).map((c) => ({ c, stuck: mons.map((_, i) => i).filter((i) => !c.some((j) => beats(j, i))) }));
-    const label = (c) => c.map((j) => `${ROLES[foes[j].f.role].key} <span class="muted">${esc(foeName(j))}</span>`).join(" + ");
-    const pairs = group(2), pairWins = pairs.filter((p) => !p.stuck.length);
-    const trios = pairWins.length ? [] : group(3).filter((p) => !p.stuck.length);
-    const pairsHtml = `<p><b>Duplas que vencem (${pairWins.length} de ${pairs.length})</b></p>` +
-        (pairWins.length ? `<ul>${pairWins.map((p) => `<li>${label(p.c)}</li>`).join("")}</ul>` : `<p class="muted">Nenhuma.</p>`) +
-        `<details><summary>As que não vencem e quem trava</summary><ul>${pairs.filter((p) => p.stuck.length).map((p) => `<li>${label(p.c)}: travada por ${p.stuck.map((i) => esc(names[i].name)).join(", ")}</li>`).join("")}</ul></details>` +
-        (pairWins.length ? "" : `<p><b>Trios que vencem (${trios.length} de 20)</b></p>` + (trios.length ? `<ul>${trios.map((p) => `<li>${label(p.c)}</li>`).join("")}</ul>` : `<p class="muted">Nenhum.</p>`));
+    // o equilíbrio: classes, físico x especial, velocidade
+    const roleCount = {};
+    info.forEach((x) => { const k = x.state.role ? ROLES[x.state.role].key : "sem classe"; roleCount[k] = (roleCount[k] || 0) + 1; });
+    let phys = 0, spec = 0, status = 0;
+    info.forEach((x) => x.moves.forEach((k) => { const c = G.E.moves[k]?.cat; c === "P" ? phys++ : c === "S" ? spec++ : status++; }));
+    const speeds = info.map((x) => x.stats[4]).sort((a, b) => b - a);
+    const fast = info.filter((x) => x.stats[4] >= 100).map((x) => x.name);
+    const lean = phys > spec * 2 ? "quase tudo físico: uma muralha de DEFENSE trava o time" : spec > phys * 2 ? "quase tudo especial: uma muralha de SP. DEF trava o time" : "equilibrado entre físico e especial";
+    const balance = `<ul class="facts">
+        <li><b>Classes:</b> ${Object.entries(roleCount).map(([k, n]) => `${n} ${k}`).join(", ")}</li>
+        <li><b>Golpes:</b> ${phys} físicos, ${spec} especiais, ${status} de status. ${lean[0].toUpperCase() + lean.slice(1)}.</li>
+        <li><b>Velocidade:</b> ${fast.length ? `${fast.length} rápido${fast.length > 1 ? "s" : ""} (${fast.map(esc).join(", ")})` : "ninguém rápido"}. O mais lento tem ${speeds[speeds.length - 1]} de SPEED.</li>
+      </ul>`;
 
-    // o resumo em frases: o que o jogador consegue fazer contra este time
-    const foeLabel = (j) => `${esc(foeName(j))} <small class="muted">${ROLES[foes[j].f.role].key}</small>`;
-    const weakest = mons.map((_, i) => ({ i, lost: foes.filter((_, j) => beats(j, i)).length })).sort((x, y) => y.lost - x.lost)[0];
-    const verdict = [
-        free.length
-            ? `<li class="warn"><b>${free.length} adversário${free.length > 1 ? "s passam" : " passa"} sozinho${free.length > 1 ? "s" : ""} pelo time inteiro:</b> ${free.map((a) => foeLabel(a.j)).join(", ")}. Ninguém do time segura ${free.length > 1 ? "esses" : "esse"}.</li>`
-            : `<li class="ok"><b>Nenhum adversário passa sozinho.</b> Para cada um, alguém do time segura.</li>`,
-        pairWins.length
-            ? `<li class="ok"><b>O jogador tem saída:</b> ${pairWins.length} de ${pairs.length} duplas de adversários vencem o time.</li>`
-            : trios.length
-                ? `<li class="warn"><b>Nenhuma dupla vence o time,</b> só ${trios.length} de 20 trios. Pode ficar difícil demais.</li>`
-                : `<li class="warn"><b>Nem dupla nem trio vencem o time.</b> Pode ficar difícil demais.</li>`,
-        weakest && weakest.lost ? `<li><b>Mais frágil:</b> ${esc(names[weakest.i].name)}, que perde para ${weakest.lost} de ${foes.length}.</li>` : "",
-    ].join("");
-
-    panel.innerHTML = `<h3>Quem vence o líder</h3>
-        <p class="muted small lead">O seu time contra 6 adversários típicos que o jogador pode levar, com as mesmas insígnias. Cada número é quanto o seu Pokémon vence aquele adversário em 300 lutas.</p>
-        <ul class="verdict">${verdict}</ul>
-        <div class="matrix-head"><span class="key lose">perde</span><span class="key mid">meio a meio</span><span class="key wall">muralha (80% ou mais)</span>
-          <label class="small">Conta como perder até <select id="limit">${[30, 40, 50].map((v) => `<option ${v === (team.limit || 40) ? "selected" : ""} value="${v}">${v}%</option>`).join("")}</select></label></div>
-        <div class="matrix-wrap"><table class="matrix"><tr><th></th>${foes.map((_, j) => `<th>${foeLabel(j)}</th>`).join("")}</tr>` +
-        mons.map((m, i) => `<tr><td class="who">${icon(names[i].sp)}${esc(names[i].name)}</td>${W[i].map(cell).join("")}</tr>`).join("") + `</table></div>
-        <h4>Tipos do time</h4>
+    panel.innerHTML = `<h3>Análise do time</h3>
+        <p class="headline">${headline}</p>
+        <h4>Contra cada tipo de adversário</h4>
+        <ul class="kinds">${rows.map((r) => r.html).join("")}</ul>
+        <h4>Tipos</h4>
         ${typeCard()}
-        <details class="more"><summary>Adversário por adversário, e quais duplas vencem</summary>
-          <div class="team-cols"><div><p><b>Cada adversário sozinho</b></p><ul>${aloneHtml}</ul></div><div>${pairsHtml}</div></div></details>`;
-    $("limit").onchange = (e) => { team.limit = +e.target.value; save(); teamPanel(); };
+        <h4>Equilíbrio</h4>
+        ${balance}
+        <p class="muted small">Tudo com as insígnias escolhidas no topo. "Segura" quer dizer que o POKéMON vence a maioria das lutas contra esse tipo de adversário.</p>`;
 }
 
 function fightPanel(mon, state) {
