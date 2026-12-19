@@ -306,7 +306,6 @@ function render() {
           <h2>${esc(mon.nick || sp.name)} ${[...new Set(sp.types)].map(typeChip).join("")}</h2>
           <div class="muted">${esc(tree.key.replace(/ > /g, " → "))}</div>
         </div>
-        <div class="mon-points"><b>${points}</b><span>pontos livres</span><small>${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
         <details class="menu mon-menu">
           <summary class="ghost-btn" aria-label="Mais ações">Mais</summary>
           <div class="menu-body">
@@ -342,6 +341,7 @@ function render() {
       </details>
       <div class="work">
         <div class="tree-wrap">
+          <div class="tree-points"><b>${points}</b> <span>pontos livres</span> <small class="muted">${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
           <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez
             <span class="legend-hint"><span class="hint-mouse">Passe o mouse para ver o que dá · clique para abrir ou fechar</span><span class="hint-touch">Toque num nó para abrir ou fechar · o que ele dá aparece ao lado</span></span></div>
           <div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>

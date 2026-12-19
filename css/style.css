@@ -283,3 +283,6 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 }
 .hint-touch { display: none; }
 @media (hover: none) { .hint-mouse { display: none; } .hint-touch { display: inline; } }
+.tree-points { display: flex; align-items: baseline; gap: 8px; padding: 4px 6px 8px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.tree-points b { font-size: 28px; color: var(--amber); line-height: 1; }
+.tree-points span { font-weight: 600; }
