@@ -134,14 +134,16 @@ export class Game {
         return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0 };
     }
 
+    // Líder do ginásio N: enfrenta quem chega com N-1 insígnias, e tem o teto delas mais 1 ponto
     total(settings) {
+        if (settings.leader) return this.R.cap[settings.leader - 1] + 1;
         const b = settings.league ? 8 : settings.badges;
         const total = this.R.start + Math.floor((b * 3) / 2) + settings.steps;
         return settings.league ? Math.min(total + this.R.league, this.R.leagueCap) : Math.min(total, this.R.cap[b]);
     }
     spent(state) { return popcount(state.nodes & ~1); }
     points(state, settings) { return Math.max(0, this.total(settings) - this.spent(state)); }
-    badges(settings) { return settings.league ? 8 : settings.badges; }
+    badges(settings) { return settings.leader ? settings.leader - 1 : settings.league ? 8 : settings.badges; }
 
     isTop(layout, node) { return node.y <= layout.nodes[NODES - 2].y; }
 
@@ -178,7 +180,7 @@ export class Game {
     isReachable(state, settings, id, gender) {
         const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
         if (has(state.nodes, id) || this.isShut(layout, state.nodes, id) || !this.isNear(state, node)
-            || this.badges(settings) < this.nodeBadges(tree, node) || (this.isTop(layout, node) && !settings.league))
+            || this.badges(settings) < this.nodeBadges(tree, node) || (this.isTop(layout, node) && !(settings.league && !settings.leader)))
             return false;
         if (node.kind === "EVOLVE") return this.readyTargets(state, settings, gender).length > 0;
         if (node.kind === "ROLE") return state.role !== 0 || bestRole(layout, state.nodes) !== 0;
@@ -189,7 +191,7 @@ export class Game {
     needs(state, settings, id, gender) {
         const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
         if (this.isShut(layout, state.nodes, id)) return "Fechado para sempre";
-        if (this.isTop(layout, node) && !settings.league) return "Pede a LIGA vencida";
+        if (this.isTop(layout, node) && !(settings.league && !settings.leader)) return "Pede a LIGA vencida";
         if (node.kind === "EVOLVE" && node.tier === this.stageOf(state.species)) {
             const ts = this.targets(state.species, gender);
             if (ts.length && !ts.some((t) => this.badges(settings) >= t.badges)) {

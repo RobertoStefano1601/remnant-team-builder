@@ -84,7 +84,7 @@ function readSheet(buffer) {
 // ---------------------------------------------------------------- o time
 
 function emptyTeam() {
-    return { name: "", settings: { badges: 8, league: false, steps: 7 }, mons: [] };
+    return { name: "", settings: { badges: 8, league: false, steps: 7, leader: 0 }, mons: [] };
 }
 
 function load() {
@@ -132,6 +132,8 @@ function setupHeader() {
         render();
         if (lost) toast(`${lost} nó(s) ficam fechados com isso. Voltam se você voltar as insígnias antes de mexer na árvore.`);
     };
+    $("set-leader").innerHTML = `<option value="0">Não</option>` + [...Array(8).keys()].map((i) => `<option value="${i + 1}">Ginásio ${i + 1}</option>`).join("");
+    $("set-leader").onchange = (e) => { team.settings.leader = +e.target.value; sync(); };
     $("set-badges").onchange = (e) => { team.settings.badges = +e.target.value; sync(); };
     $("set-steps").onchange = (e) => { team.settings.steps = +e.target.value; sync(); };
     $("set-league").onchange = (e) => { team.settings.league = e.target.checked; if (team.settings.league) team.settings.badges = 8; sync(); };
@@ -150,13 +152,18 @@ function setupHeader() {
 
 function renderHeader() {
     const s = team.settings;
-    $("set-badges").value = s.badges;
-    $("set-badges").disabled = s.league;
+    $("set-leader").value = s.leader || 0;
+    $("set-badges").value = s.leader ? s.leader - 1 : s.badges;
+    $("set-badges").disabled = s.league || !!s.leader;
     $("set-steps").value = s.steps;
-    $("set-league").checked = s.league;
+    $("set-steps").disabled = !!s.leader;
+    $("set-league").checked = s.league && !s.leader;
+    $("set-league").disabled = !!s.leader;
     $("team-name").value = team.name || "";
     const b = G.badges(s);
-    $("points-total").textContent = `${G.total(s)} pontos por Pokémon` + (s.league ? " · topo aberto" : ` · teto ${G.R.cap[b]}`);
+    $("points-total").textContent = s.leader
+        ? `Líder do ginásio ${s.leader}: ${b} insígnia${b === 1 ? "" : "s"}, ${G.total(s)} pontos (teto ${G.R.cap[b]} + 1)`
+        : `${G.total(s)} pontos por Pokémon` + (s.league ? " · topo aberto" : ` · teto ${G.R.cap[b]}`);
 }
 
 // ---------------------------------------------------------------- a lista do time
@@ -651,7 +658,7 @@ function decode(text) {
 }
 
 function summary(t) {
-    const lines = [`${t.name || "Time"} · ${t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
+    const lines = [`${t.name || "Time"} · ${t.settings.leader ? "Líder do ginásio " + t.settings.leader : t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
     for (const mon of t.mons) {
         const { state } = G.replay(mon.start, t.settings, mon.gender === 255 ? undefined : mon.gender, mon.history);
         const sp = G.E.species[state.species];
