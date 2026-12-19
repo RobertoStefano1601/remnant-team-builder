@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remnant · Team Builder</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<div id="login" class="login">
+  <form id="login-form" class="login-box">
+    <h1>Pokémon Remnant</h1>
+    <p class="muted">Team builder das árvores</p>
+    <input id="login-pass" type="password" placeholder="Senha" autocomplete="current-password" autofocus>
+    <button type="submit">Entrar</button>
+    <p id="login-error" class="error" hidden>Senha errada.</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">Remnant <span>Team Builder</span></div>
+    <div class="settings">
+      <label>Insígnias
+        <select id="set-badges"></select>
+      </label>
+      <label class="check"><input id="set-league" type="checkbox"> Liga vencida</label>
+      <label title="1 ponto a cada 10 treinadores ou 20 selvagens vencidos, até 7">Pontos das lutas
+        <select id="set-steps"></select>
+      </label>
+      <span id="points-total" class="pill"></span>
+    </div>
+    <div class="actions">
+      <button id="btn-export">Exportar time</button>
+      <button id="btn-import">Importar</button>
+      <button id="btn-new" class="ghost">Novo time</button>
+    </div>
+  </header>
+
+  <div id="problems" class="problems" hidden></div>
+
+  <main class="layout">
+    <aside class="team">
+      <div class="team-head">
+        <input id="team-name" placeholder="Nome do time">
+      </div>
+      <ol id="team-list"></ol>
+    </aside>
+
+    <section id="editor" class="editor"></section>
+  </main>
+  <footer class="foot muted">Dados gerados do jogo · planilha: <span id="sheet-name">data/arvores.xlsx</span></footer>
+</div>
+
+<dialog id="picker" class="dialog">
+  <form method="dialog" class="dialog-head">
+    <input id="picker-search" placeholder="Procurar Pokémon ou tipo">
+    <button value="cancel" class="ghost">Fechar</button>
+  </form>
+  <div id="picker-list" class="picker-list"></div>
+</dialog>
+
+<dialog id="io" class="dialog">
+  <form method="dialog" class="dialog-head">
+    <strong id="io-title"></strong>
+    <button value="cancel" class="ghost">Fechar</button>
+  </form>
+  <div class="io-body">
+    <p id="io-help" class="muted"></p>
+    <textarea id="io-text" spellcheck="false"></textarea>
+    <div class="io-actions" id="io-actions"></div>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,678 @@
+import { Game, NATURES, ROLES, STATS, NODES, has } from "./engine.js";
+
+// A senha só esconde a tela: o site é público e o código também (GitHub Pages)
+const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
+const STORE = "remnant-team-v1";
+const CODE = "RMN1.";
+
+const TYPE_COLORS = {
+    NORMAL: "#a8a77a", FIRE: "#ee8130", WATER: "#6390f0", ELECTRIC: "#f7d02c", GRASS: "#7ac74c", ICE: "#96d9d6",
+    FIGHTING: "#c22e28", POISON: "#a33ea1", GROUND: "#e2bf65", FLYING: "#a98ff3", PSYCHIC: "#f95587", BUG: "#a6b91a",
+    ROCK: "#b6a136", GHOST: "#735797", DRAGON: "#6f35fc", DARK: "#705746", STEEL: "#b7b7ce", FAIRY: "#d685ad", MYSTERY: "#68a090",
+};
+const KIND_LABEL = { ROOT: "ROOT", ATTACK: "ATK", DEFENSE: "DEF", SUPPORT: "SUP", SWAP: "SWAP", MASTERY: "MASTERY", ROLE: "ROLE",
+    HP: "VG", REFLEX: "RF", DEF: "GD", ATK: "PW", SPD: "PC", TANK: "TK", ASSASSIN: "AS" };
+const KIND_NAME = { ROOT: "ROOT", ATTACK: "ATTACK", DEFENSE: "DEFENSE", SUPPORT: "SUPPORT", SWAP: "SWAP", MASTERY: "MASTERY", ROLE: "ROLE",
+    EVOLVE: "EVOLUTION", HP: "VIGOR", REFLEX: "REFLEX", DEF: "GUARD", ATK: "POWER", SPD: "PACE", TANK: "TANK", ASSASSIN: "ASSASSIN" };
+const SMALL = new Set(["HP", "REFLEX", "DEF", "ATK", "SPD", "TANK", "ASSASSIN"]);
+const CAT = { P: "Físico", S: "Especial", X: "Status" };
+const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
+
+let G, team, selected = 0, selectedNode = 0, pending = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------------------------------------------------------------- entrar
+
+function shortHash(s) {
+    let h = 0x811c9dc5;
+    for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, "0");
+}
+
+function gate() {
+    if (sessionStorage.getItem("remnant-ok") === "1") return boot();
+    $("login-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (shortHash($("login-pass").value) === PASS) {
+            sessionStorage.setItem("remnant-ok", "1");
+            boot();
+        } else {
+            $("login-error").hidden = false;
+            $("login-pass").select();
+        }
+    });
+}
+
+// ---------------------------------------------------------------- os dados
+
+async function boot() {
+    $("login").hidden = true;
+    $("app").hidden = false;
+    $("editor").innerHTML = '<p class="muted pad">Carregando as árvores…</p>';
+    try {
+        const [engine, sheet] = await Promise.all([
+            fetch("data/engine.json", { cache: "no-cache" }).then((r) => r.json()),
+            fetch("data/arvores.xlsx", { cache: "no-cache" }).then((r) => r.arrayBuffer()),
+        ]);
+        G = new Game(engine, readSheet(sheet));
+    } catch (err) {
+        $("editor").innerHTML = `<p class="error pad">Não deu para carregar os dados: ${esc(err.message)}</p>`;
+        return;
+    }
+    if (G.problems.length) {
+        $("problems").hidden = false;
+        $("problems").innerHTML = `<strong>A planilha tem ${G.problems.length} problema(s):</strong> ` +
+            G.problems.slice(0, 12).map(esc).join(" · ") + (G.problems.length > 12 ? " …" : "");
+    }
+    load();
+    setupHeader();
+    render();
+}
+
+function readSheet(buffer) {
+    const wb = XLSX.read(buffer, { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    const head = rows.findIndex((r) => String(r[0]).trim() === "LINE");
+    if (head < 0) throw new Error("a planilha não tem a coluna LINE");
+    const names = rows[head].map((c) => String(c).trim());
+    return rows.slice(head + 1).filter((r) => String(r[0]).trim()).map((r) => Object.fromEntries(names.map((n, i) => [n, String(r[i] ?? "").trim()])));
+}
+
+// ---------------------------------------------------------------- o time
+
+function emptyTeam() {
+    return { name: "", settings: { badges: 8, league: false, steps: 7 }, mons: [] };
+}
+
+function load() {
+    try { team = JSON.parse(localStorage.getItem(STORE)) || emptyTeam(); } catch { team = emptyTeam(); }
+    team.mons = (team.mons || []).filter((m) => G.E.species[m.start]).slice(0, 6);
+    team.settings = { ...emptyTeam().settings, ...team.settings };
+    selected = Math.min(selected, Math.max(0, team.mons.length - 1));
+}
+
+function save() { localStorage.setItem(STORE, JSON.stringify(team)); }
+
+function newMon(species) {
+    const sp = G.E.species[species];
+    return { start: species, nick: "", gender: defaultGender(sp), nature: 0, ability: sp.abilities[0] || "", item: "", moves: [], history: [] };
+}
+
+function defaultGender(sp) { return sp.gender === 255 ? 255 : sp.gender === 254 ? 254 : 0; }
+
+// O estado de um Pokémon, refeito do começo com as insígnias de agora
+function stateOf(mon) {
+    const r = G.replay(mon.start, team.settings, mon.gender === 255 ? undefined : mon.gender, mon.history);
+    return r;
+}
+
+function settle(mon) {
+    const r = stateOf(mon);
+    const lost = r.dropped.length;
+    mon.history = r.kept;
+    const moves = G.treeMoves(r.state).concat(G.E.species[r.state.species].tms);
+    mon.moves = mon.moves.filter((m) => moves.includes(m));
+    const sp = G.E.species[r.state.species];
+    if (!sp.abilities.includes(mon.ability)) mon.ability = sp.abilities[0] || "";
+    return lost;
+}
+
+// ---------------------------------------------------------------- o topo
+
+function setupHeader() {
+    $("set-badges").innerHTML = [...Array(9).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
+    $("set-steps").innerHTML = [...Array(8).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
+    // (mudar as insígnias não apaga nada: o que não cabe fica guardado e volta se elas voltarem, até a próxima edição)
+    const sync = () => {
+        const lost = team.mons.reduce((n, m) => n + stateOf(m).dropped.length, 0);
+        save();
+        render();
+        if (lost) toast(`${lost} nó(s) ficam fechados com isso. Voltam se você voltar as insígnias antes de mexer na árvore.`);
+    };
+    $("set-badges").onchange = (e) => { team.settings.badges = +e.target.value; sync(); };
+    $("set-steps").onchange = (e) => { team.settings.steps = +e.target.value; sync(); };
+    $("set-league").onchange = (e) => { team.settings.league = e.target.checked; if (team.settings.league) team.settings.badges = 8; sync(); };
+    $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
+    $("btn-export").onclick = () => exportDialog(team, "time");
+    $("btn-import").onclick = importDialog;
+    $("btn-new").onclick = () => {
+        if (team.mons.length && !confirm("Começar um time novo? O atual sai deste navegador (exporte antes, se quiser guardar).")) return;
+        team = emptyTeam();
+        selected = 0;
+        save();
+        render();
+    };
+    $("picker-search").oninput = renderPicker;
+}
+
+function renderHeader() {
+    const s = team.settings;
+    $("set-badges").value = s.badges;
+    $("set-badges").disabled = s.league;
+    $("set-steps").value = s.steps;
+    $("set-league").checked = s.league;
+    $("team-name").value = team.name || "";
+    const b = G.badges(s);
+    $("points-total").textContent = `${G.total(s)} pontos por Pokémon` + (s.league ? " · topo aberto" : ` · teto ${G.R.cap[b]}`);
+}
+
+// ---------------------------------------------------------------- a lista do time
+
+function renderTeam() {
+    const list = $("team-list");
+    list.innerHTML = "";
+    team.mons.forEach((mon, i) => {
+        const { state } = stateOf(mon);
+        const sp = G.E.species[state.species];
+        const li = document.createElement("li");
+        li.className = "slot" + (i === selected ? " on" : "");
+        li.innerHTML = `${icon(sp)}<div><b>${esc(mon.nick || sp.name)}</b><small>${G.spent(state)}/${G.total(team.settings)} pontos${state.role ? " · " + ROLES[state.role].key : ""}</small></div>`;
+        li.onclick = () => { selected = i; selectedNode = 0; pending = null; render(); };
+        list.appendChild(li);
+    });
+    if (team.mons.length < 6) {
+        const li = document.createElement("li");
+        li.className = "slot add";
+        li.innerHTML = `<span class="plus">+</span><div><b>Adicionar Pokémon</b><small>${team.mons.length}/6</small></div>`;
+        li.onclick = () => openPicker();
+        list.appendChild(li);
+    }
+}
+
+function icon(sp, size = 32) {
+    return sp.icon ? `<img class="icon" width="${size}" height="${size}" src="icons/${sp.icon}" alt="">` : `<span class="icon" style="width:${size}px;height:${size}px"></span>`;
+}
+
+function typeChip(t) { return `<span class="type" style="background:${TYPE_COLORS[t] || "#777"}">${t}</span>`; }
+
+// ---------------------------------------------------------------- escolher a espécie
+
+let pickerFor = null;
+function openPicker(replace = null) {
+    pickerFor = replace;
+    $("picker-search").value = "";
+    renderPicker();
+    $("picker").showModal();
+    $("picker-search").focus();
+}
+
+function renderPicker() {
+    const q = $("picker-search").value.trim().toUpperCase();
+    const out = [];
+    for (const [k, sp] of Object.entries(G.E.species)) {
+        if (q && !sp.name.includes(q) && !sp.types.includes(q) && String(sp.dex) !== q) continue;
+        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}</span>${[...new Set(sp.types)].map(typeChip).join("")}</button>`);
+    }
+    $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nada com esse nome.</p>';
+    for (const b of $("picker-list").querySelectorAll(".pick")) b.onclick = () => choose(b.dataset.k);
+}
+
+function choose(species) {
+    $("picker").close();
+    const mon = newMon(species);
+    if (pickerFor !== null) {
+        team.mons[pickerFor] = mon;
+        selected = pickerFor;
+    } else {
+        team.mons.push(mon);
+        selected = team.mons.length - 1;
+    }
+    selectedNode = 0;
+    pending = null;
+    save();
+    render();
+}
+
+// ---------------------------------------------------------------- o editor
+
+function render() {
+    renderHeader();
+    renderTeam();
+    const ed = $("editor");
+    const mon = team.mons[selected];
+    if (!mon) {
+        ed.innerHTML = `<div class="empty"><h2>Monte o seu time</h2><p class="muted">Escolha até 6 Pokémon, distribua os pontos nas árvores e exporte para mandar.</p>
+            <button id="first-add">Adicionar Pokémon</button></div>`;
+        $("first-add").onclick = () => openPicker();
+        return;
+    }
+    const { state } = stateOf(mon);
+    const sp = G.E.species[state.species];
+    const tree = G.treeOf(state.species);
+    const gender = mon.gender === 255 ? undefined : mon.gender;
+    const points = G.points(state, team.settings);
+    ed.innerHTML = `
+      <div class="mon-head">
+        ${icon(sp, 64)}
+        <div class="mon-title">
+          <h2>${esc(sp.name)} ${[...new Set(sp.types)].map(typeChip).join("")}</h2>
+          <div class="muted">${esc(tree.key)} · caminho natural ${tree.path}</div>
+        </div>
+        <div class="mon-points"><b>${points}</b><span>pontos livres</span><small>${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
+      </div>
+      <div class="mon-fields">
+        <label>Apelido<input id="f-nick" value="${esc(mon.nick)}" maxlength="12"></label>
+        <label>Gênero<select id="f-gender">${genderOptions(G.E.species[mon.start], mon.gender)}</select></label>
+        <label>Natureza<select id="f-nature">${NATURES.map((n, i) => `<option value="${i}" ${i === mon.nature ? "selected" : ""}>${n}${natureNote(i)}</option>`).join("")}</select></label>
+        <label>Habilidade<select id="f-ability">${sp.abilities.map((a) => `<option value="${a}" ${a === mon.ability ? "selected" : ""}>${esc(G.E.abilities[a]?.name || a)}</option>`).join("")}</select></label>
+        <label>Item<input id="f-item" value="${esc(mon.item)}" placeholder="item segurado"></label>
+        <div class="mon-buttons">
+          <button id="f-export" class="ghost">Exportar este</button>
+          <button id="f-change" class="ghost">Trocar espécie</button>
+          <button id="f-reset" class="ghost">Zerar árvore</button>
+          <button id="f-remove" class="ghost danger">Tirar do time</button>
+        </div>
+      </div>
+      <p class="muted ability-desc">${esc(G.E.abilities[mon.ability]?.desc || "")}</p>
+      <div class="work">
+        <div class="tree-wrap"><div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>
+          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado</div>
+        </div>
+        <div class="side">
+          <div class="panel" id="node-panel">${nodePanel(mon, state, gender)}</div>
+          <div class="panel">${statsPanel(mon, state)}</div>
+          <div class="panel">${movesPanel(mon, state)}</div>
+        </div>
+      </div>`;
+    wireEditor(mon, state, gender);
+    const node = tree.layout.nodes[selectedNode];
+    const scroll = $("tree-scroll");
+    if (scroll && node && !render.scrolled) {
+        scroll.scrollTop = node.y * TILE - scroll.clientHeight / 2;
+        render.scrolled = true;
+    }
+}
+
+function genderOptions(sp, g) {
+    if (sp.gender === 255) return `<option value="255">—</option>`;
+    const opts = [];
+    if (sp.gender !== 254) opts.push(`<option value="0" ${g === 0 ? "selected" : ""}>♂</option>`);
+    if (sp.gender !== 0) opts.push(`<option value="254" ${g === 254 ? "selected" : ""}>♀</option>`);
+    return opts.join("");
+}
+
+function natureNote(i) {
+    const order = ["ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF"];
+    const up = Math.floor(i / 5), down = i % 5;
+    return up === down ? " (neutra)" : ` (+${order[up]} −${order[down]})`;
+}
+
+// ---------------------------------------------------------------- a árvore
+
+const TILE = 15, NODE_W = 66, NODE_H = 26;
+
+function nodeState(state, gender, id) {
+    const layout = G.treeOf(state.species).layout;
+    if (has(state.nodes, id)) return "open";
+    if (G.isShut(layout, state.nodes, id)) return "shut";
+    if (G.isReachable(state, team.settings, id, gender)) return "ready";
+    return "locked";
+}
+
+function doorSpecies(state, gender, node) {
+    const tree = G.treeOf(state.species);
+    const species = tree.line[node.tier + 1];
+    if (node.tier === G.stageOf(state.species)) {
+        const ts = G.targets(state.species, gender);
+        if (ts.length && !ts.some((t) => t.to === species)) return ts[0].to;
+        if (ts.length > 1 && G.E.species[state.species].forks) return null;
+    }
+    return species;
+}
+
+function nodeName(state, gender, node, short = false) {
+    if (node.kind === "EVOLVE") {
+        const s = doorSpecies(state, gender, node);
+        return s ? G.E.species[s].name : "EVOLUTION";
+    }
+    if (node.kind === "ROLE" && state.role) return (node.tier === 1 ? (short ? "★ " : "FULL ") : "") + ROLES[state.role].key;
+    let name = short ? KIND_LABEL[node.kind] : KIND_NAME[node.kind];
+    if (["ATTACK", "DEFENSE", "SUPPORT", "SWAP"].includes(node.kind) || (!short && ["TANK", "ASSASSIN"].includes(node.kind))) name += " " + (node.tier + 1);
+    if (node.kind === "MASTERY" && G.treeOf(state.species).layout.floors === 3 && node.tier !== 1) name += node.tier === 0 ? " 1" : " 2";
+    if (node.kind === "ROLE" && node.tier === 1 && short) name = "★ ROLE";
+    return name;
+}
+
+function treeSvg(state, gender, sp) {
+    const layout = G.treeOf(state.species).layout;
+    const W = 30 * TILE, H = (layout.height + 2) * TILE;
+    const types = [...new Set(sp.types)];
+    const lit = TYPE_COLORS[types[1] || types[0]] || "#c9a227";
+    const px = (n) => n.x * TILE, py = (n) => (n.y + 1) * TILE;
+    const lines = [];
+    layout.nodes.forEach((a, i) => {
+        for (const j of a.any) {
+            if (j < i) continue;
+            const b = layout.nodes[j];
+            const on = has(state.nodes, i) && has(state.nodes, j);
+            const half = has(state.nodes, i) || has(state.nodes, j);
+            const cls = on ? "ln on" : half ? "ln half" : "ln";
+            if (a.y === b.y) lines.push(`<path class="${cls}" d="M${px(a)},${py(a)}H${px(b)}"/>`);
+            else {
+                const mid = (py(a) + py(b)) / 2;
+                lines.push(`<path class="${cls}" d="M${px(a)},${py(a)}V${mid}H${px(b)}V${py(b)}"/>`);
+            }
+        }
+    });
+    const nodes = layout.nodes.map((n, i) => {
+        const st = nodeState(state, gender, i);
+        const label = nodeName(state, gender, n, true);
+        const sel = i === selectedNode ? " sel" : "";
+        const style = st === "open" ? `style="--lit:${lit}"` : "";
+        if (SMALL.has(n.kind)) {
+            return `<g class="nd ${st}${sel}" data-id="${i}" ${style}><circle cx="${px(n)}" cy="${py(n)}" r="12"/><text x="${px(n)}" y="${py(n) + 4}">${esc(label)}</text></g>`;
+        }
+        const w = n.kind === "EVOLVE" ? 84 : NODE_W, h = n.kind === "EVOLVE" ? 30 : NODE_H;
+        return `<g class="nd big ${n.kind.toLowerCase()} ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="7"/>` +
+            `<text x="${px(n)}" y="${py(n) + 4}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
+    }).join("");
+    const cols = [["DEFENSE", 5], ["SUPPORT", 15], ["ATTACK", 25]].map(([t, x]) => `<text class="col" x="${x * TILE}" y="${TILE * 0.9}">${t}</text>`).join("");
+    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${lines.join("")}${nodes}</svg>`;
+}
+
+// ---------------------------------------------------------------- o painel do nó
+
+function statDiff(before, after, all = false) {
+    return `<table class="diff">${STATS.map((s, i) => {
+        if (!all && before[i] === after[i]) return "";
+        const cls = after[i] > before[i] ? "up" : after[i] < before[i] ? "down" : "";
+        return `<tr><td>${s}</td><td>${before[i]}</td><td>→</td><td class="${cls}">${after[i]}</td></tr>`;
+    }).join("")}</table>`;
+}
+
+function moveRow(k, extra = "") {
+    const m = G.E.moves[k];
+    if (!m) return "";
+    return `<div class="mv" title="${esc(m.desc)}">${typeChip(m.type)}<b>${esc(m.name)}</b><span class="muted">${CAT[m.cat] || ""}${m.power ? " · " + m.power : ""}${m.acc ? " · " + m.acc + "%" : ""} · ${m.pp} PP${m.prio ? " · prio " + (m.prio > 0 ? "+" : "") + m.prio : ""}</span>${extra}<small>${esc(m.desc)}</small></div>`;
+}
+
+function nodePanel(mon, state, gender) {
+    const tree = G.treeOf(state.species), layout = tree.layout, node = layout.nodes[selectedNode];
+    if (!node) return "";
+    const st = nodeState(state, gender, selectedNode);
+    const points = G.points(state, team.settings);
+    const head = { open: '<span class="tag open">ABERTO</span>', ready: `<span class="tag ready">${points ? "1 PONTO" : "SEM PONTOS"}</span>`,
+        locked: `<span class="tag locked">${esc(G.needs(state, team.settings, selectedNode, gender))}</span>`, shut: '<span class="tag shut">FECHADO PARA SEMPRE</span>' }[st];
+    let body = "";
+    const cur = G.stats(state, mon.nature);
+    const withNode = (extra = {}) => G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, ...extra }, mon.nature);
+    const without = () => G.stats({ ...state, nodes: (state.nodes & ~(1 << selectedNode)) >>> 0 }, mon.nature);
+    const depends = G.dependsOnEvolution(state, node);
+    const gives = depends ? [] : G.nodeGives(state, selectedNode);
+    const movesHtml = gives.length ? `<div class="moves-list">${gives.map((m) => moveRow(m)).join("")}</div>` : "";
+    const statBlock = () => (st === "open" ? statDiff(without(), cur) : statDiff(cur, withNode()));
+
+    switch (node.kind) {
+        case "ROOT":
+            body = `<p>Sempre aberto e de graça. Os primeiros golpes:</p>${movesHtml}`;
+            break;
+        case "ATTACK": case "DEFENSE": case "SUPPORT":
+            if (depends) body = `<p class="muted">Os golpes dependem da evolução.</p>`;
+            else if (G.packIsEmpty(tree, state.nodes, node)) body = `<p>Pacote vazio: este Pokémon quase não aprende golpes, então o nó dá status.</p>${statBlock()}`;
+            else body = `<p>Pacote de golpes do caminho ${node.kind}.</p>${movesHtml}`;
+            break;
+        case "SWAP":
+            if (st === "open") {
+                const tier = node.tier, pair = G.swapPair((state.swaps >> (tier * 4)) & 0xF);
+                body = `<p>Trocou ${STATS[pair[0]]} com ${STATS[pair[1]]}.</p>` + statDiff(G.stats({ ...state, swaps: state.swaps & ~(0xF << (tier * 4)) }, mon.nature), cur);
+            } else body = `<p>Dois status trocam de lugar. O maior dos dois perde um décimo. Cada status entra em uma troca só.</p>`;
+            break;
+        case "MASTERY": {
+            const m = tree.mastery[node.tier];
+            body = `<p><b>Maestria:</b> ${esc(G.masteryText(m))}</p>`;
+            if (layout.floors > 1) body += `<p class="muted">${node.tier === 2 ? "Os status crescem de novo, e domina mais uma coisa." : "Nunca mais evolui, mas segue com os golpes dele e cresce 80% do que a próxima forma teria."}</p>`;
+            if (st !== "shut" && (node.tier === G.stageOf(state.species) || st === "open" || node.tier === 2)) body += statBlock();
+            body += movesHtml;
+            break;
+        }
+        case "ROLE":
+            if (state.role) body = `<p><b>${ROLES[state.role].key}${node.tier === 0 ? " (metade)" : ""}</b>: ${esc(ROLES[state.role].text)}</p>`;
+            else body = `<p>${node.tier === 0 ? "A classe: o que ele será daí em diante. Metade dos status agora, tudo depois da LIGA." : "A classe inteira: todos os status e o efeito em batalha."}</p>`;
+            if (st === "open") body += statDiff(without(), cur);
+            break;
+        case "EVOLVE": {
+            const ts = node.tier === G.stageOf(state.species) ? G.targets(state.species, gender) : [];
+            if (depends) body = `<p class="muted">O golpe depende da evolução.</p>`;
+            else body = movesHtml ? `<p>Aprende ao evoluir:</p>${movesHtml}` : "";
+            if (ts.length) body += `<p class="muted">${ts.map((t) => `${G.E.species[t.to].name}: ${t.badges} insígnia${t.badges === 1 ? "" : "s"}${t.item ? " + " + ITEM_NAMES(t.item) : ""}`).join("<br>")}</p>`;
+            body += `<p class="muted">${st === "open" ? "O caminho para cima e os golpes do andar seguinte." : "Evolui e abre o próximo andar. A MASTERY ao lado fecha para sempre."}</p>`;
+            break;
+        }
+        default:
+            if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
+                const [a, b] = G.choiceStats(state, selectedNode);
+                body = `<p>Escolha um dos dois status, para sempre:</p><div class="choices">` +
+                    [a, b].map((s, i) => `<div class="choice"><b>${STATS[s]}</b>${statDiff(cur, withNode({ choices: i ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }))}</div>`).join("") + `</div>`;
+            } else body = statBlock();
+            body += movesHtml;
+    }
+    return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${actions(mon, state, gender, node, st, points)}`;
+}
+
+function actions(mon, state, gender, node, st, points) {
+    if (st === "open") return node.kind === "ROOT" ? "" : `<div class="act"><button id="node-close" class="ghost">Fechar este nó</button><small class="muted">Os que dependem dele fecham junto.</small></div>`;
+    if (st !== "ready" || !points) return "";
+    switch (node.kind) {
+        case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
+            const [a, b] = G.choiceStats(state, selectedNode);
+            return `<div class="act"><button data-open='{"choice":0}'>Abrir: ${STATS[a]}</button><button data-open='{"choice":1}'>Abrir: ${STATS[b]}</button></div>`;
+        }
+        case "SWAP": {
+            const pick = pending?.swap;
+            const opts = STATS.map((s, i) => {
+                const taken = G.swapTaken(state, i);
+                return `<button class="${pick === i ? "on" : ""}" data-swap="${i}" ${taken ? "disabled" : ""}>${s}</button>`;
+            }).join("");
+            let preview = "";
+            if (pick !== undefined && pending.with !== undefined) {
+                const pair = G.pairOf(pick, pending.with);
+                preview = statDiff(G.stats(state, mon.nature), G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, swaps: state.swaps | (pair << (node.tier * 4)) }, mon.nature)) +
+                    `<button data-open='{"pair":${pair}}'>Trocar ${STATS[pick]} ↔ ${STATS[pending.with]}</button>`;
+            }
+            return `<div class="act col"><small>${pick === undefined ? "Escolha o primeiro status" : "Agora o segundo"}</small><div class="grid3">${opts}</div>${preview}</div>`;
+        }
+        case "ROLE":
+            if (state.role) return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+            return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
+                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r }, mon.nature);
+                return `<div class="role-opt"><button data-open='{"role":${r}}'>${ROLES[r].key}${r === G.bestRole(state) ? " ★" : ""}</button><small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
+            }).join("") + `</div>`;
+        case "EVOLVE":
+            return `<div class="act col">` + G.readyTargets(state, team.settings, gender).map((t) => {
+                const sp = G.E.species[t.to];
+                return `<button data-open='{"target":"${t.to}"}'>${icon(sp, 24)} Evoluir para ${esc(sp.name)}${t.item ? " (" + ITEM_NAMES(t.item) + ")" : ""}</button>`;
+            }).join("") + `</div>`;
+        default:
+            return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+    }
+}
+
+// ---------------------------------------------------------------- status e golpes
+
+function statsPanel(mon, state) {
+    const now = G.stats(state, mon.nature);
+    const bare = G.stats(G.start(state.species), mon.nature);
+    const base = G.E.species[state.species].stats;
+    const max = 300;
+    return `<h3>Status <small class="muted">(level 50, como no jogo)</small></h3><table class="stats">` + STATS.map((s, i) => `
+      <tr><td>${s}</td><td class="muted">${base[i]}</td><td><div class="bar"><i style="width:${Math.min(100, (bare[i] / max) * 100)}%"></i><b style="width:${Math.min(100, (Math.max(0, now[i] - bare[i]) / max) * 100)}%"></b></div></td>
+      <td><b>${now[i]}</b>${now[i] !== bare[i] ? ` <small class="${now[i] > bare[i] ? "up" : "down"}">${now[i] > bare[i] ? "+" : ""}${now[i] - bare[i]}</small>` : ""}</td></tr>`).join("") +
+      `<tr class="sum"><td>Total</td><td class="muted">${base.reduce((a, b) => a + b, 0)}</td><td></td><td><b>${now.reduce((a, b) => a + b, 0)}</b></td></tr></table>`;
+}
+
+function movesPanel(mon, state) {
+    const tree = G.treeMoves(state);
+    const tms = G.E.species[state.species].tms.filter((m) => !tree.includes(m));
+    const opt = (m) => `<option value="${m}">${esc(G.E.moves[m].name)}${G.E.moves[m].tm ? " (" + G.E.moves[m].tm + ")" : ""}</option>`;
+    const sel = (i) => `<select data-move="${i}"><option value="">—</option><optgroup label="Da árvore">${tree.map(opt).join("")}</optgroup>` +
+        (tms.length ? `<optgroup label="TM / HM">${tms.map(opt).join("")}</optgroup>` : "") + `</select>`;
+    const chosen = mon.moves.filter((m) => tree.includes(m) || tms.includes(m) || G.E.species[state.species].tms.includes(m)).map((m) => moveRow(m)).join("");
+    return `<h3>Golpes <small class="muted">${tree.length} da árvore</small></h3><div class="move-pick">${[0, 1, 2, 3].map(sel).join("")}</div><div class="moves-list">${chosen}</div>`;
+}
+
+// ---------------------------------------------------------------- os cliques
+
+function wireEditor(mon, state, gender) {
+    const changed = (lost = 0) => { save(); render(); if (lost) toast(`${lost} nó(s) fecharam junto.`); };
+    $("f-nick").oninput = (e) => { mon.nick = e.target.value; save(); renderTeam(); };
+    $("f-item").oninput = (e) => { mon.item = e.target.value; save(); };
+    $("f-nature").onchange = (e) => { mon.nature = +e.target.value; changed(); };
+    $("f-ability").onchange = (e) => { mon.ability = e.target.value; changed(); };
+    $("f-gender").onchange = (e) => { mon.gender = +e.target.value; changed(settle(mon)); };
+    $("f-export").onclick = () => exportDialog({ ...team, mons: [mon] }, "pokemon");
+    $("f-change").onclick = () => openPicker(selected);
+    $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.history = []; mon.moves = []; selectedNode = 0; changed(); } };
+    $("f-remove").onclick = () => {
+        if (!confirm("Tirar este Pokémon do time?")) return;
+        team.mons.splice(selected, 1);
+        selected = Math.max(0, selected - 1);
+        changed();
+    };
+    for (const g of document.querySelectorAll(".nd")) g.onclick = () => { selectedNode = +g.dataset.id; pending = null; render(); };
+    for (const b of document.querySelectorAll("[data-open]")) {
+        b.onclick = () => {
+            const action = { id: selectedNode, ...JSON.parse(b.dataset.open) };
+            const next = G.apply(state, team.settings, gender, action);
+            if (!next) return toast("Não deu para abrir.");
+            settle(mon);
+            mon.history.push(action);
+            pending = null;
+            changed();
+        };
+    }
+    for (const b of document.querySelectorAll("[data-swap]")) {
+        b.onclick = () => {
+            const i = +b.dataset.swap;
+            if (!pending || pending.swap === undefined || pending.with !== undefined) pending = { swap: i };
+            else if (pending.swap === i) pending = null;
+            else pending.with = i;
+            render();
+        };
+    }
+    const close = $("node-close");
+    if (close) close.onclick = () => {
+        mon.history = mon.history.filter((a) => a.id !== selectedNode);
+        changed(settle(mon));
+    };
+    document.querySelectorAll("[data-move]").forEach((s) => {
+        const i = +s.dataset.move;
+        s.value = mon.moves[i] || "";
+        s.onchange = () => {
+            const moves = mon.moves.slice();
+            moves[i] = s.value;
+            mon.moves = moves.filter((m, j) => m && moves.indexOf(m) === j);
+            changed();
+        };
+    });
+}
+
+let toastTimer;
+function toast(text) {
+    let t = document.querySelector(".toast");
+    if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
+    t.textContent = text;
+    t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("on"), 3500);
+}
+
+// ---------------------------------------------------------------- exportar e importar
+
+function packOf(t) {
+    return { v: 1, game: "pokemon-remnant", name: t.name || "", settings: t.settings,
+        mons: t.mons.map((m) => ({ start: m.start, nick: m.nick, gender: m.gender, nature: m.nature, ability: m.ability, item: m.item, moves: m.moves, history: m.history })) };
+}
+
+function encode(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let s = "";
+    bytes.forEach((b) => (s += String.fromCharCode(b)));
+    return CODE + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decode(text) {
+    text = text.trim();
+    if (text.startsWith("{")) return JSON.parse(text);
+    const i = text.indexOf(CODE);
+    if (i < 0) throw new Error("não é um código do builder");
+    const b = text.slice(i + CODE.length).split(/\s/)[0].replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b + "=".repeat((4 - (b.length % 4)) % 4));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+}
+
+function summary(t) {
+    const lines = [`${t.name || "Time"} · ${t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
+    for (const mon of t.mons) {
+        const { state } = G.replay(mon.start, t.settings, mon.gender === 255 ? undefined : mon.gender, mon.history);
+        const sp = G.E.species[state.species];
+        const stats = G.stats(state, mon.nature);
+        lines.push(`${mon.nick ? mon.nick + " (" + sp.name + ")" : sp.name}${mon.item ? " @ " + mon.item : ""}`);
+        lines.push(`Habilidade: ${G.E.abilities[mon.ability]?.name || "-"} · Natureza: ${NATURES[mon.nature]}`);
+        if (state.role) lines.push(`Classe: ${ROLES[state.role].key}${has(state.nodes, NODES - 1) ? " (inteira)" : " (metade)"}`);
+        const tree = G.treeOf(state.species);
+        const mast = [0, 1, 2].filter((t) => tree.layout.nodes.some((n, i) => n.kind === "MASTERY" && n.tier === t && has(state.nodes, i)));
+        for (const m of mast) lines.push(`Maestria: ${G.masteryText(tree.mastery[m])}`);
+        lines.push(STATS.map((s, i) => `${s} ${stats[i]}`).join(" / "));
+        lines.push(`Nós: ${G.spent(state)} de ${G.total(t.settings)} pontos`);
+        for (const m of mon.moves) lines.push(`- ${G.E.moves[m].name}`);
+        lines.push("");
+    }
+    return lines.join("\n");
+}
+
+function exportDialog(t, what) {
+    const data = packOf(t);
+    const code = encode(data);
+    $("io-title").textContent = what === "time" ? "Exportar time" : "Exportar Pokémon";
+    $("io-help").textContent = "Mande este código para alguém: em Importar, é só colar. O texto embaixo é só para ler.";
+    $("io-text").value = code + "\n\n" + summary(t);
+    $("io-text").readOnly = true;
+    $("io-actions").innerHTML = `<button id="io-copy">Copiar código</button><button id="io-copy-text" class="ghost">Copiar texto</button><button id="io-file" class="ghost">Baixar .json</button>`;
+    $("io-copy").onclick = () => copy(code);
+    $("io-copy-text").onclick = () => copy(summary(t));
+    $("io-file").onclick = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+        a.download = ((t.name || (what === "time" ? "time" : G.E.species[t.mons[0].start].name)) + ".remnant.json").replace(/[^\w.-]+/g, "_");
+        a.click();
+    };
+    $("io").showModal();
+}
+
+function copy(text) {
+    navigator.clipboard.writeText(text).then(() => toast("Copiado."), () => { $("io-text").select(); document.execCommand("copy"); toast("Copiado."); });
+}
+
+function importDialog() {
+    $("io-title").textContent = "Importar";
+    $("io-help").textContent = "Cole o código (ou o .json) de um time ou de um Pokémon. Um time substitui o atual; um Pokémon entra no time.";
+    $("io-text").value = "";
+    $("io-text").readOnly = false;
+    $("io-actions").innerHTML = `<button id="io-go">Importar</button><label class="file ghost">Abrir arquivo<input id="io-upload" type="file" accept=".json,application/json" hidden></label>`;
+    $("io-upload").onchange = async (e) => { const f = e.target.files[0]; if (f) $("io-text").value = await f.text(); };
+    $("io-go").onclick = () => {
+        let data;
+        try { data = decode($("io-text").value); } catch (err) { return toast("Não entendi: " + err.message); }
+        const mons = (data.mons || []).filter((m) => G.E.species[m.start]).map((m) => ({ ...newMon(m.start), ...m, history: m.history || [], moves: m.moves || [] }));
+        if (!mons.length) return toast("Não achei nenhum Pokémon aí.");
+        if (mons.length === 1 && team.mons.length < 6 && team.mons.length) {
+            team.mons.push(mons[0]);
+            selected = team.mons.length - 1;
+        } else {
+            if (team.mons.length && !confirm("Substituir o time atual por este?")) return;
+            team = { name: data.name || "", settings: { ...emptyTeam().settings, ...data.settings }, mons: mons.slice(0, 6) };
+            selected = 0;
+        }
+        const lost = team.mons.reduce((n, m) => n + settle(m), 0);
+        save();
+        $("io").close();
+        selectedNode = 0;
+        render();
+        toast(lost ? `Importado. ${lost} nó(s) não couberam e ficaram fechados.` : "Importado.");
+    };
+    $("io").showModal();
+}
+
+gate();

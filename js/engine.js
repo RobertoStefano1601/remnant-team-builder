@@ -1,0 +1,502 @@
+// As regras da árvore, portadas de src/remnant_tree.c do Pokémon Remnant (mesma conta inteira do jogo).
+// Os dados: data/engine.json (gerado por tools/generate.py) e data/arvores.xlsx (a planilha das árvores).
+
+export const KINDS = ["ROOT", "ATTACK", "DEFENSE", "SUPPORT", "SWAP", "MASTERY", "ROLE", "EVOLVE",
+    "HP", "REFLEX", "DEF", "ATK", "SPD", "TANK", "ASSASSIN"];
+const K = Object.fromEntries(KINDS.map((k, i) => [k, i]));
+export const STATS = ["HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF"];
+const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
+export const PATHS = ["ATTACK", "DEFENSE", "SUPPORT"];
+export const NODES = 32;
+
+export const NATURES = ["Hardy", "Lonely", "Brave", "Adamant", "Naughty", "Bold", "Docile", "Relaxed", "Impish", "Lax",
+    "Timid", "Hasty", "Serious", "Jolly", "Naive", "Modest", "Mild", "Quiet", "Bashful", "Rash",
+    "Calm", "Gentle", "Sassy", "Careful", "Quirky"];
+const NATURE_ORDER = [ATK, DEF, SPE, SPA, SPD];
+
+export const ROLES = [
+    null,
+    { key: "SLAYER", node: K.ATTACK, percent: [5, 15, 0, 0, -10], text: "Melhor ataque +15%, HP +5%, SPEED -10%. Bate 20% mais forte em quem está com a vida cheia." },
+    { key: "WALL", node: K.DEFENSE, percent: [20, -10, 25, 5, 0], text: "HP +20%, defesas +25% e +5%, ataques -10%. Leva 25% menos de golpe super efetivo." },
+    { key: "RACER", node: K.SUPPORT, percent: [15, -5, -10, -10, 20], text: "SPEED +20%, HP +15%, ataques -5%, defesas -10%. Bate 20% mais forte quando age primeiro." },
+    { key: "TANK", node: K.TANK, percent: [25, 5, 10, 0, -15], text: "HP +25%, defesa +10%, ataque +5%, SPEED -15%. Leva 25% menos dano abaixo de metade da vida." },
+    { key: "SUPPORT", node: K.SUPPORT, percent: [30, -25, 15, 5, 0], text: "HP +30%, defesas +15% e +5%, ataques -25%. Os golpes de status saem primeiro." },
+    { key: "ASSASSIN", node: K.ASSASSIN, percent: [5, 10, -10, -10, 5], text: "Ataque +10%, SPEED +5%, HP +5%, defesas -10%. Acerta crítico com mais frequência." },
+];
+
+const SWAP_PAIRS = [[0, 0], [HP, ATK], [HP, DEF], [HP, SPE], [HP, SPA], [HP, SPD], [ATK, DEF], [ATK, SPE], [ATK, SPA], [ATK, SPD],
+    [DEF, SPE], [DEF, SPA], [DEF, SPD], [SPE, SPA], [SPE, SPD], [SPA, SPD]];
+
+const MASTERY_ARG = {
+    NO_CHARGE: "move", NO_RECHARGE: "move", PRIORITY: "move", FIVE_HITS: "move", STAB: "type", DOUBLE_EFFECT: "move",
+    ACCURACY: "move", POWER: "move", FIRST_CRIT: "", WEATHER_DAMAGE: "weather", KO_HEAL: "", IMMUNE: "status", CRIT: "move",
+    EFFECT: "move", MORE_PP: "", START_ACCURACY: "", START_EVASION: "", RESIST: "type", BERRY: "",
+};
+const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL: "granizo" };
+const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
+
+const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 80;
+const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_GUARD = 11, OWN_OTHER = 9, OWN_BESIDE = 5, CHOICE_BESIDE = 2;
+const WORTH_FOOT = 40, WORTH_TOP = 160, WORTH_START = 76;
+const NODE_STATS = { [K.ROOT]: [2, 0, 0, 0], [K.TANK]: [5, 1, 1, -2], [K.ASSASSIN]: [3, 3, -2, 4] };
+const OWN_TANK = [7, 1, 5, -2];
+const NO_FORM = 3;
+
+const bit = (n) => (1 << n) >>> 0;
+const has = (mask, n) => ((mask >>> n) & 1) === 1;
+const popcount = (m) => { let c = 0; for (m >>>= 0; m; m &= m - 1) c++; return c; };
+const div = (a, b) => Math.trunc(a / b);
+
+// ---------------------------------------------------------------- os dados
+
+export class Game {
+    constructor(engine, rows) {
+        this.E = engine;
+        this.R = engine.rules;
+        this.byName = {};
+        for (const [k, m] of Object.entries(engine.moves)) this.byName[m.name.toLowerCase()] = k;
+        this.problems = [];
+        const sheet = {};
+        for (const r of rows) if (r.LINE) sheet[r.LINE.trim()] = r;
+        this.trees = engine.lines.map((line, i) => this.makeTree(line, sheet[line.key], i));
+    }
+
+    moves(text, where) {
+        const out = [];
+        for (let name of String(text || "").split(/[,;]/)) {
+            name = name.trim();
+            if (!name || name === "-") continue;
+            const k = this.byName[name.toLowerCase()];
+            if (!k) this.problems.push(`${where}: golpe "${name}" não existe`);
+            else out.push(k);
+        }
+        return out;
+    }
+
+    mastery(text, where) {
+        text = String(text || "").trim();
+        if (!text) return { kind: "", arg: "" };
+        const sp = text.indexOf(" ");
+        const kind = sp < 0 ? text : text.slice(0, sp), arg = sp < 0 ? "" : text.slice(sp + 1).trim();
+        if (!(kind in MASTERY_ARG)) { this.problems.push(`${where}: maestria "${kind}" não existe`); return { kind: "", arg: "" }; }
+        let value = arg;
+        if (MASTERY_ARG[kind] === "move") {
+            value = this.byName[arg.toLowerCase()] || "MOVE_" + arg.toUpperCase().replace(/[ -]/g, "_");
+            if (!this.E.moves[value]) this.problems.push(`${where}: golpe "${arg}" da maestria não existe`);
+        }
+        return { kind, arg: value };
+    }
+
+    makeTree(line, row, index) {
+        const sizes = line.shape.split("/").map(Number);
+        const layout = this.E.layouts[line.shape];
+        const tree = { index, key: line.key, line: line.line, doors: line.doors, undecided: line.undecided, layout, sizes,
+            path: "ATTACK", root: [], gains: [[], []], mastery: [{}, {}, {}], packs: [], extra: [] };
+        if (!row) { this.problems.push(`${line.key}: não está na planilha`); row = {}; }
+        const path = String(row.PATH || "").trim().toUpperCase();
+        tree.path = PATHS.includes(path) ? path : "ATTACK";
+        tree.root = this.moves(row.ROOT, line.key).slice(0, 2);
+        tree.gains = [0, 1].map((n) => (n < line.line.length - 1 ? this.moves(row["EVOLUTION " + (n + 1)], line.key) : []));
+        tree.mastery = ["MASTERY 1", "MASTERY MIDDLE", "MASTERY 2"].map((c) => this.mastery(row[c], line.key));
+        for (let form = 0; form < line.line.length; form++) {
+            const got = [];
+            for (const p of PATHS) {
+                for (let t = 0; t < 3; t++) {
+                    const floor = groupFloor(sizes, t);
+                    const col = `${p} ${t + 1}` + (floor === form ? "" : ` (STAYED ${form + 1})`);
+                    got.push(floor < form ? [] : this.moves(row[col], line.key));
+                }
+            }
+            tree.packs.push(got);
+        }
+        const names = String(row["STAT NODES"] || "").split(",").map((s) => s.trim());
+        const beside = layout.nodes.filter((n) => K[n.kind] >= K.HP).length;
+        tree.extra = [];
+        for (let i = 0; i < beside; i++) {
+            const n = names[i] || "";
+            tree.extra.push(n && n !== "-" ? (this.moves(n, line.key)[0] || null) : null);
+        }
+        return tree;
+    }
+
+    species(k) { return this.E.species[k]; }
+    treeOf(species) { return this.trees[this.E.species[species].tree]; }
+    stageOf(species) { return this.E.species[species].stage; }
+    moveInfo(k) { return this.E.moves[k]; }
+
+    // ------------------------------------------------------------ o estado de um Pokémon
+
+    // (TreeStart: as evoluções com que ele chega já estão abertas, pagas como as de todo mundo)
+    start(species) {
+        const layout = this.treeOf(species).layout;
+        let nodes = 1;
+        for (let i = 0; i < this.stageOf(species); i++) nodes |= bit(findNode(layout, K.EVOLVE, i));
+        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0 };
+    }
+
+    total(settings) {
+        const b = settings.league ? 8 : settings.badges;
+        const total = this.R.start + Math.floor((b * 3) / 2) + settings.steps;
+        return settings.league ? Math.min(total + this.R.league, this.R.leagueCap) : Math.min(total, this.R.cap[b]);
+    }
+    spent(state) { return popcount(state.nodes & ~1); }
+    points(state, settings) { return Math.max(0, this.total(settings) - this.spent(state)); }
+    badges(settings) { return settings.league ? 8 : settings.badges; }
+
+    isTop(layout, node) { return node.y <= layout.nodes[NODES - 2].y; }
+
+    nodeBadges(tree, node) {
+        const k = K[node.kind];
+        if (isMove(k)) {
+            if (node.tier === 1 && tree.layout.floors === 3) return Math.min(this.R.tierBadges[1], tree.doors[1]);
+            return this.R.tierBadges[node.tier];
+        }
+        if (k === K.MASTERY && tree.layout.floors > 1) return tree.doors[Math.min(node.tier, 1)];
+        if (k === K.ROLE && node.tier === 0) return this.R.roleBadges;
+        return 0;
+    }
+
+    isShut(layout, nodes, id) {
+        const node = layout.nodes[id];
+        if (has(nodes, id) || layout.floors === 1) return false;
+        if (node.kind !== "EVOLVE" && node.kind !== "MASTERY") return false;
+        if (node.kind === "MASTERY" && node.tier === 2) return hasNode(layout, nodes, K.EVOLVE, 0);
+        return hasNode(layout, nodes, K.MASTERY, 0) || hasNode(layout, nodes, node.kind === "EVOLVE" ? K.MASTERY : K.EVOLVE, node.tier);
+    }
+
+    isNear(state, node) { return node.any.length === 0 || node.any.some((i) => has(state.nodes, i)); }
+
+    targets(species, gender) {
+        return this.E.evolutions.filter((e) => e.from === species && (e.gender === null || gender === undefined || e.gender === gender));
+    }
+
+    readyTargets(state, settings, gender) {
+        return this.targets(state.species, gender).filter((t) => this.badges(settings) >= t.badges);
+    }
+
+    // (tudo, menos os pontos para pagar)
+    isReachable(state, settings, id, gender) {
+        const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
+        if (has(state.nodes, id) || this.isShut(layout, state.nodes, id) || !this.isNear(state, node)
+            || this.badges(settings) < this.nodeBadges(tree, node) || (this.isTop(layout, node) && !settings.league))
+            return false;
+        if (node.kind === "EVOLVE") return this.readyTargets(state, settings, gender).length > 0;
+        if (node.kind === "ROLE") return state.role !== 0 || bestRole(layout, state.nodes) !== 0;
+        return true;
+    }
+
+    // O que um nó fechado espera
+    needs(state, settings, id, gender) {
+        const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
+        if (this.isShut(layout, state.nodes, id)) return "Fechado para sempre";
+        if (this.isTop(layout, node) && !settings.league) return "Pede a LIGA vencida";
+        if (node.kind === "EVOLVE" && node.tier === this.stageOf(state.species)) {
+            const ts = this.targets(state.species, gender);
+            if (ts.length && !ts.some((t) => this.badges(settings) >= t.badges)) {
+                const b = Math.min(...ts.map((t) => t.badges));
+                return `Pede ${b} insígnia${b === 1 ? "" : "s"}`;
+            }
+            if (!ts.length) return "Sem evolução possível";
+        }
+        const b = this.nodeBadges(tree, node);
+        if (this.badges(settings) < b) return `Pede ${b} insígnia${b === 1 ? "" : "s"}`;
+        if (node.kind === "ROLE" && state.role === 0 && bestRole(layout, state.nodes) === 0) return "Pede um nó de um caminho";
+        return "Pede um nó vizinho aberto";
+    }
+
+    stayedForm(layout, nodes) {
+        if (layout.floors === 1) return NO_FORM;
+        return hasNode(layout, nodes, K.MASTERY, 0) ? 0 : hasNode(layout, nodes, K.MASTERY, 1) ? 1 : NO_FORM;
+    }
+
+    nodeMoves(tree, nodes, node) {
+        const form = Math.min(node.floor, this.stayedForm(tree.layout, nodes));
+        return (tree.packs[form] || [])[(K[node.kind] - K.ATTACK) * 3 + node.tier] || [];
+    }
+
+    packIsEmpty(tree, nodes, node) { return isMove(K[node.kind]) && this.nodeMoves(tree, nodes, node).length === 0; }
+
+    nodeExtra(tree, id) {
+        const nodes = tree.layout.nodes;
+        if (K[nodes[id].kind] < K.HP) return null;
+        let n = 0;
+        for (let i = 0; i < id; i++) n += K[nodes[i].kind] >= K.HP ? 1 : 0;
+        return tree.extra[n] || null;
+    }
+
+    // (um nó acima de onde a linha se divide: o que ele ensina ainda não se sabe)
+    dependsOnEvolution(state, node) {
+        const tree = this.treeOf(state.species);
+        return tree.undecided !== 0 && node.floor >= tree.undecided && node.floor > this.stageOf(state.species)
+            && this.stayedForm(tree.layout, state.nodes) === NO_FORM;
+    }
+
+    // Os golpes que um nó dá
+    nodeGives(state, id) {
+        const tree = this.treeOf(state.species), node = tree.layout.nodes[id], out = [];
+        const add = (m) => { if (m && !out.includes(m)) out.push(m); };
+        if (node.kind === "ROOT") tree.root.forEach(add);
+        if (isMove(K[node.kind])) this.nodeMoves(tree, state.nodes, node).forEach(add);
+        if (node.kind === "EVOLVE") (tree.gains[node.tier] || []).forEach(add);
+        if (node.kind === "MASTERY" && MASTERY_ARG[tree.mastery[node.tier]?.kind] === "move") add(tree.mastery[node.tier].arg);
+        add(this.nodeExtra(tree, id));
+        return out;
+    }
+
+    treeMoves(state) {
+        const out = [];
+        for (let i = 0; i < NODES; i++) if (has(state.nodes, i)) for (const m of this.nodeGives(state, i)) if (!out.includes(m)) out.push(m);
+        return out;
+    }
+
+    masteryText(m) {
+        if (!m || !m.kind) return "";
+        const mv = (k) => this.E.moves[k]?.name || k;
+        const a = m.arg;
+        switch (m.kind) {
+            case "NO_CHARGE": return `${mv(a)} acerta na hora, sem turno de carga.`;
+            case "NO_RECHARGE": return `Não precisa descansar depois de ${mv(a)}.`;
+            case "PRIORITY": return `${mv(a)} sai primeiro.`;
+            case "FIVE_HITS": return `${mv(a)} sempre acerta 5 vezes.`;
+            case "STAB": return `Os golpes ${a} batem o dobro, não uma vez e meia.`;
+            case "DOUBLE_EFFECT": return `O efeito extra de ${mv(a)} acontece com o dobro da frequência.`;
+            case "ACCURACY": return `${mv(a)} nunca erra.`;
+            case "POWER": return `${mv(a)} ganha 30 de força.`;
+            case "FIRST_CRIT": return "O primeiro turno na batalha é sempre crítico.";
+            case "WEATHER_DAMAGE": return `Os golpes batem o dobro com ${WEATHERS[a] || a}.`;
+            case "KO_HEAL": return "Derrubar um inimigo devolve metade da vida.";
+            case "IMMUNE": return `Nunca pode ser ${STATUSES[a] || a}.`;
+            case "CRIT": return `${mv(a)} acerta crítico com muito mais frequência.`;
+            case "EFFECT": return `O efeito extra de ${mv(a)} acontece 20% mais.`;
+            case "MORE_PP": return "O primeiro uso de cada golpe na batalha não gasta PP.";
+            case "START_ACCURACY": return "Entra na batalha com a precisão aumentada.";
+            case "START_EVASION": return "Entra na batalha com a evasão aumentada.";
+            case "RESIST": return `Leva 25% menos de golpes ${a}.`;
+            case "BERRY": return "A berry que segura cura o dobro.";
+        }
+        return m.kind;
+    }
+
+    // ------------------------------------------------------------ os status (RemnantTree_BaseStats)
+
+    baseStats(state) {
+        const sp = this.E.species[state.species];
+        const base = sp.stats.slice();
+        let total = base.reduce((a, b) => a + b, 0);
+        const tree = this.treeOf(state.species), layout = tree.layout;
+        total = this.growStayed(tree, layout, state.nodes, sp.stage, total, base);
+        swapStats(base, state.swaps & 0xF);
+        swapStats(base, state.swaps >> 4);
+        const attack = betterAttack(base), weaker = attack === ATK ? SPA : ATK;
+        const defense = betterDefense(base), other = defense === DEF ? SPD : DEF;
+        const quarters = [0, 0, 0, 0, 0, 0];
+        const own = tree.path === "DEFENSE";
+        for (let i = 0; i < NODES; i++) {
+            if (!has(state.nodes, i)) continue;
+            const node = layout.nodes[i], k = K[node.kind];
+            const worth = nodeWorth(layout, i);
+            if (k >= K.HP && k <= K.SPD) {
+                const stat = choiceStat(base, k, has(state.choices, i));
+                if (stat === HP) quarters[HP] += CHOICE_HP * worth;
+                else if (k === K.DEF) {
+                    quarters[stat] += (own ? OWN_GUARD : CHOICE_STAT) * worth;
+                    quarters[stat === DEF ? SPD : DEF] += (own ? OWN_OTHER : CHOICE_OTHER) * worth;
+                } else quarters[stat] += (stat === attack ? CHOICE_ATTACK : CHOICE_STAT) * worth;
+                if (stat !== HP && worth > WORTH_START) quarters[HP] += (own && k === K.DEF ? OWN_BESIDE : CHOICE_BESIDE) * worth;
+                continue;
+            }
+            if (this.packIsEmpty(tree, state.nodes, node)) {
+                quarters[HP] += CHOICE_BESIDE * worth;
+                if (k === K.ATTACK) quarters[attack] += CHOICE_ATTACK * worth;
+                else if (k === K.SUPPORT) quarters[SPE] += CHOICE_STAT * worth;
+                else { quarters[DEF] += CHOICE_BESIDE * worth; quarters[SPD] += CHOICE_BESIDE * worth; }
+                continue;
+            }
+            const stats = own && k === K.TANK ? OWN_TANK : (NODE_STATS[k] || [0, 0, 0, 0]);
+            quarters[HP] += stats[0] * worth;
+            quarters[attack] += stats[1] * worth;
+            quarters[DEF] += stats[2] * worth;
+            quarters[SPD] += stats[2] * worth;
+            quarters[SPE] += stats[3] * worth;
+        }
+        quarters[weaker] = Math.min(0, quarters[attack]);
+        const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE, 12);
+        for (let i = 0; i < 6; i++) base[i] = changeStat(base[i], share, quarters[i]);
+        const whole = hasNode(layout, state.nodes, K.ROLE, 1) ? 100 : 200;
+        const percent = state.role ? ROLES[state.role].percent : [0, 0, 0, 0, 0];
+        base[HP] += div(base[HP] * percent[0], whole);
+        base[attack] += div(base[attack] * percent[1], whole);
+        if (percent[1] < 0) base[weaker] += div(base[weaker] * percent[1], whole);
+        base[defense] += div(base[defense] * percent[2], whole);
+        base[other] += div(base[other] * percent[3], whole);
+        base[SPE] += div(base[SPE] * percent[4], whole);
+        return base;
+    }
+
+    growStayed(tree, layout, nodes, stage, total, base) {
+        if (this.stayedForm(layout, nodes) !== stage) return total;
+        let like = stage + 1;
+        if (hasNode(layout, nodes, K.MASTERY, 2)) like = 2;
+        const target = tree.line[like];
+        if (!target) return total;
+        let gain = this.E.species[target].stats.reduce((a, b) => a + b, 0);
+        if (gain <= total) return total;
+        gain = div((gain - total) * STAY_GROWS, 100);
+        let grown = 0;
+        for (let i = 0; i < 6; i++) { base[i] += div(base[i] * gain, total); grown += base[i]; }
+        return grown;
+    }
+
+    // Os status no level 50, IV 31, sem EV (CalculateMonStats)
+    stats(state, nature = 0) {
+        const base = this.baseStats(state);
+        const out = [];
+        for (let i = 0; i < 6; i++) {
+            if (i === HP) {
+                out.push(state.species === "SPECIES_SHEDINJA" ? 1 : div((2 * base[HP] + 31) * 50, 100) + 50 + 10);
+                continue;
+            }
+            let n = div((2 * base[i] + 31) * 50, 100) + 5;
+            const up = NATURE_ORDER[div(nature, 5)], down = NATURE_ORDER[nature % 5];
+            if (up !== down) { if (i === up) n = div(n * 110, 100); else if (i === down) n = div(n * 90, 100); }
+            out.push(n);
+        }
+        return out;
+    }
+
+    // As duas opções de um nó pequeno: qual status cada uma sobe
+    choiceStats(state, id) {
+        const base = this.baseStats(state);
+        const k = K[this.treeOf(state.species).layout.nodes[id].kind];
+        return [choiceStat(base, k, false), choiceStat(base, k, true)];
+    }
+
+    swapTaken(state, stat) {
+        const a = state.swaps & 0xF, b = state.swaps >> 4;
+        return (a && SWAP_PAIRS[a].includes(stat)) || (b && SWAP_PAIRS[b].includes(stat));
+    }
+    pairOf(a, b) {
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        return SWAP_PAIRS.findIndex((p, i) => i > 0 && p[0] === lo && p[1] === hi);
+    }
+    swapPair(pair) { return SWAP_PAIRS[pair]; }
+    readyRoles(state) {
+        const layout = this.treeOf(state.species).layout;
+        return ROLES.map((r, i) => i).filter((i) => i && roleIsReady(layout, state.nodes, i));
+    }
+    bestRole(state) { return bestRole(this.treeOf(state.species).layout, state.nodes); }
+
+    // ------------------------------------------------------------ abrir nós
+
+    // Uma ação: {id, choice?, pair?, role?, target?}. Devolve o novo estado, ou null se não dá
+    apply(state, settings, gender, action) {
+        const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[action.id];
+        if (!node || !this.isReachable(state, settings, action.id, gender) || this.points(state, settings) < 1) return null;
+        const s = { ...state, nodes: (state.nodes | bit(action.id)) >>> 0 };
+        const k = K[node.kind];
+        if (k >= K.HP && k <= K.SPD) {
+            s.choices = action.choice ? (state.choices | bit(action.id)) >>> 0 : (state.choices & ~bit(action.id)) >>> 0;
+        } else if (k === K.SWAP) {
+            const pair = action.pair | 0, p = SWAP_PAIRS[pair];
+            if (!pair || this.swapTaken(state, p[0]) || this.swapTaken(state, p[1])) return null;
+            s.swaps = state.swaps | (pair << (node.tier * 4));
+        } else if (k === K.ROLE) {
+            if (state.role === 0) {
+                if (!action.role || !roleIsReady(layout, state.nodes, action.role)) return null;
+                s.role = action.role;
+            }
+        } else if (k === K.EVOLVE) {
+            const t = this.readyTargets(state, settings, gender).find((t) => t.to === action.target);
+            if (!t) return null;
+            s.species = t.to;
+        }
+        return s;
+    }
+
+    // Refaz tudo a partir do começo: o que não dá mais (insígnias a menos, um nó tirado) cai fora
+    replay(species, settings, gender, history) {
+        let state = this.start(species);
+        const kept = [], dropped = [];
+        for (const a of history) {
+            const next = this.apply(state, settings, gender, a);
+            if (next) { state = next; kept.push(a); } else dropped.push(a);
+        }
+        return { state, kept, dropped };
+    }
+}
+
+// ---------------------------------------------------------------- as contas do jogo
+
+function isMove(k) { return k === K.ATTACK || k === K.DEFENSE || k === K.SUPPORT; }
+
+export function groupFloor(sizes, tier) {
+    const last = sizes.length - 1;
+    if (tier === 0 || last === 0) return 0;
+    if (last === 2) return tier;
+    return tier === 1 && sizes[0] >= 13 ? 0 : 1;
+}
+
+function findNode(layout, kind, tier) {
+    return layout.nodes.findIndex((n) => K[n.kind] === kind && n.tier === tier);
+}
+function hasNode(layout, nodes, kind, tier) {
+    const id = findNode(layout, kind, tier);
+    return id >= 0 && has(nodes, id);
+}
+
+function statYield(stat) { return stat < 125 * ONE ? Math.min(div(200 * ONE - stat, 150), ONE) : ONE / 2; }
+function growStat(stat, points) {
+    stat *= ONE;
+    for (; points >= ONE; points -= ONE) stat += statYield(stat);
+    stat += div(statYield(stat) * points, ONE);
+    return div(stat + ONE / 2, ONE);
+}
+function changeStat(stat, share, quarters) {
+    if (quarters >= 0) return growStat(stat, div(share * quarters, 400));
+    const less = div(div(statYield(stat * ONE) * div(share * -quarters, 400), ONE), ONE);
+    return Math.max(div(stat, 2), stat - Math.min(stat, less));
+}
+function nodeWorth(layout, id) {
+    const foot = layout.nodes[0].y, top = layout.nodes[NODES - 2].y;
+    return WORTH_FOOT + div((foot - layout.nodes[id].y) * (WORTH_TOP - WORTH_FOOT), foot - top);
+}
+function swapStats(base, pair) {
+    if (!pair) return;
+    const [a, b] = SWAP_PAIRS[pair];
+    const t = base[a];
+    base[a] = base[b];
+    base[b] = t;
+    if (base[a] >= base[b]) base[a] = div(base[a] * 9, 10);
+    else base[b] = div(base[b] * 9, 10);
+}
+function betterAttack(base) { return base[SPA] > base[ATK] ? SPA : ATK; }
+function betterDefense(base) { return base[SPD] > base[DEF] ? SPD : DEF; }
+function choiceStat(base, k, second) {
+    switch (k) {
+        case K.DEF: return second ? SPD : DEF;
+        case K.HP: return second ? betterDefense(base) : HP;
+        case K.ATK: return second ? HP : betterAttack(base);
+        case K.REFLEX: return second ? SPE : betterAttack(base);
+        default: return second ? HP : SPE;
+    }
+}
+function roleIsReady(layout, nodes, role) {
+    for (let t = 0; t < 3; t++) if (hasNode(layout, nodes, ROLES[role].node, t)) return true;
+    return false;
+}
+function bestRole(layout, nodes) {
+    const same = { [K.ATK]: K.ATTACK, [K.DEF]: K.DEFENSE, [K.SPD]: K.SUPPORT };
+    let best = 0, bestCount = 0;
+    for (let role = 1; role < ROLES.length; role++) {
+        if (!roleIsReady(layout, nodes, role)) continue;
+        let count = 0;
+        for (let i = 0; i < NODES; i++) {
+            const k = K[layout.nodes[i].kind];
+            if (has(nodes, i) && (k === ROLES[role].node || same[k] === ROLES[role].node)) count += k >= K.TANK ? 2 : 1;
+        }
+        if (count > bestCount) { best = role; bestCount = count; }
+    }
+    return best;
+}
+
+export { has, bit };

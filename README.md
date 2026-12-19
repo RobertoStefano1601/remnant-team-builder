@@ -1,0 +1,41 @@
+# Pokémon Remnant · Team Builder
+
+Um site simples para montar o time do Pokémon Remnant fora do jogo: escolher os Pokémon, distribuir os pontos nas árvores
+(as mesmas do jogo, nó por nó), escolher natureza, habilidade e os 4 golpes, e exportar ou importar o time.
+
+![prévia](docs/preview.jpg)
+
+## Como usar
+
+1. Entre com a senha.
+2. Escolha as insígnias (ou "Liga vencida") e os pontos das lutas: isso decide quantos pontos cada Pokémon tem e o que abre.
+3. Adicione até 6 Pokémon. Clique num nó da árvore para ver o que ele dá e abrir (1 ponto cada).
+4. **Exportar time** gera um código (`RMN1.…`): mande para quem quiser. **Importar** aceita o código ou o `.json`.
+
+O time fica salvo no navegador.
+
+## De onde vêm os dados
+
+- `data/arvores.xlsx`: a planilha das árvores (golpes de cada pacote, maestrias, caminho natural, golpes dos nós de status).
+  **O site lê esta planilha toda vez que abre.** Para rebalancear, é só trocar este arquivo pela planilha nova
+  (a mesma de `docs/remnant/arvores.xlsx` do jogo) e subir.
+- `data/engine.json`: o resto, tirado do jogo: o desenho de cada árvore, as evoluções e as insígnias que pedem,
+  status base, habilidades, golpes e TMs. Só precisa ser refeito se essas regras mudarem no jogo:
+
+```bash
+python3 tools/generate.py ../pokemon-remnant     # caminho do repositório do jogo
+```
+
+As contas dos status são as de `src/remnant_tree.c` (level 50, IV 31, sem EV), portadas em `js/engine.js`.
+
+## Rodar no computador
+
+```bash
+python3 -m http.server 8000
+```
+
+e abrir http://localhost:8000.
+
+## Sobre a senha
+
+O site é estático (GitHub Pages): a senha só esconde a tela, não protege nada. Quem abrir o código consegue ver tudo.
