@@ -223,3 +223,10 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .team-cols ul { margin: 4px 0; padding-left: 18px; }
 .team-cols li { margin: 3px 0; }
 @media (max-width: 900px) { .team-cols { grid-template-columns: 1fr; } }
+
+.type-card { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; background: var(--panel2); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 13px; }
+.type-card > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.type-card b { min-width: 104px; }
+.type-card small { margin-right: 4px; }
+.type-card p { grid-column: 1 / -1; margin: 2px 0 0; }
+@media (max-width: 900px) { .type-card { grid-template-columns: 1fr; } }

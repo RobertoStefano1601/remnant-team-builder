@@ -1,5 +1,5 @@
 import { Game, NATURES, ROLES, STATS, NODES, has } from "./engine.js";
-import { FOES, buildFoe, fighter, trial, pickMoves } from "./battle.js";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect } from "./battle.js";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -566,6 +566,34 @@ function winsOf(mon) {
 const combos = (n, k, from = 0) => (k === 0 ? [[]] : [...Array(Math.max(0, n - from)).keys()].map((i) => i + from)
     .flatMap((i) => combos(n, k - 1, i + 1).map((c) => [i, ...c])));
 
+// O resumo do time por tipo: fraco contra, resiste a, forte contra e sem cobertura
+const ALL_TYPES = ["NORMAL", "FIRE", "WATER", "ELECTRIC", "GRASS", "ICE", "FIGHTING", "POISON", "GROUND", "FLYING", "PSYCHIC", "BUG", "ROCK", "GHOST", "DRAGON", "DARK", "STEEL", "FAIRY"];
+function typeCard() {
+    const members = team.mons.map((m) => {
+        const { state } = stateOf(m);
+        const sp = G.E.species[state.species];
+        const stats = G.stats(state, m.nature);
+        const moves = pickMoves(G, state, stats, m.moves).filter((k) => G.E.moves[k].cat !== "X" && (G.E.moves[k].power || 0) > 1);
+        return { types: [...new Set(sp.types)], ability: m.ability || sp.abilities[0], moves };
+    });
+    const hit = (t, mb) => (t === "GROUND" && mb.ability === "ABILITY_LEVITATE" ? 0 : effect(t, mb.types));
+    const weak = [], resist = [];
+    for (const t of ALL_TYPES) {
+        const w = members.filter((mb) => hit(t, mb) > 1).length, r = members.filter((mb) => hit(t, mb) < 1).length;
+        if (w >= 2 && w > r) weak.push([t, w]);
+        else if (r >= 2 && w === 0) resist.push([t, r]);
+    }
+    const best = ALL_TYPES.map((t) => [t, Math.max(0, ...members.flatMap((mb) => mb.moves.map((k) => effect(G.E.moves[k].type, [t]))))]);
+    const strong = best.filter(([, v]) => v > 1).map(([t]) => t), holes = best.filter(([, v]) => v < 1).map(([t]) => t);
+    const chips = (list, n) => (list.length ? list.map((x) => (Array.isArray(x) ? `${typeChip(x[0])}<small class="muted">${x[1]}</small>` : typeChip(x))).join(" ") : `<span class="muted">${n}</span>`);
+    return `<div class="type-card">
+        <div><b>Fraco contra</b>${chips(weak.sort((a, b) => b[1] - a[1]), "nada que pegue 2 ou mais")}</div>
+        <div><b>Resiste a</b>${chips(resist.sort((a, b) => b[1] - a[1]), "—")}</div>
+        <div><b>Forte contra</b>${chips(strong, "—")}</div>
+        <div><b>Sem cobertura</b>${chips(holes, "acerta tudo pelo menos neutro")}</div>
+        <p class="muted small">O número é quantos do time são fracos ou resistem. Forte contra: algum golpe de dano do time é super efetivo.</p></div>`;
+}
+
 function teamPanel() {
     const panel = $("team-fight");
     if (!panel) return;
@@ -604,6 +632,7 @@ function teamPanel() {
 
     panel.innerHTML = `<div class="panel-head"><h3>Quem vence o líder <small class="muted">o time inteiro contra os 6 adversários</small></h3>
         <label class="small">Limite <select id="limit">${[30, 40, 50].map((v) => `<option ${v === (team.limit || 40) ? "selected" : ""} value="${v}">${v}%</option>`).join("")}</select></label></div>
+        ${typeCard()}
         <div class="seals">${seal}</div>
         <p class="muted small">Vitória do líder em cada luta. Vermelho: o adversário vence (até ${Math.round(limit * 100)}%). Verde: muralha (80% ou mais).</p>
         ${matrix}
