@@ -448,7 +448,9 @@ function setupGain(s, f, fx, fxF, up) {
     const outspeeds = statOf(s, SPE) > statOf(f, SPE);
     s.stage = keep;
     const faster = !(statOf(s, SPE) > statOf(f, SPE)) && outspeeds ? hpOf(f) * 0.25 : 0;
-    return (after - before) * 2.2 + (threat - threatAfter) * 2 + faster;
+    // (o boost vale pelo resto da luta: quantos turnos ainda faltam para derrubar, até 4)
+    const horizon = Math.min(4, Math.max(1.5, f.hp / Math.max(1, before)));
+    return (after - before) * horizon + (threat - threatAfter) * horizon + faster;
 }
 
 // O que cada um faz, como um treinador do Radical Red: derruba se dá; senão monta (setup, Toxic, Protect, cura) quando é seguro
