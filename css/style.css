@@ -160,7 +160,8 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .dialog-head input { flex: 1; }
 .picker-list { max-height: 65vh; overflow: auto; padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .pick { background: var(--panel2); color: var(--text); border: 1px solid var(--line); display: flex; align-items: center; gap: 6px; text-align: left; font-weight: 500; font-size: 13px; padding: 4px 8px; }
-.pick span { flex: 1; }
+.pick span:not(.type) { flex: 1; }
+.dialog-head select { max-width: 170px; }
 .io-body { padding: 12px; display: grid; gap: 10px; }
 .io-body p { margin: 0; font-size: 13px; }
 .io-body textarea { width: 100%; height: 300px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }

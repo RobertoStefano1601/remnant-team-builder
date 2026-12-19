@@ -148,6 +148,10 @@ function setupHeader() {
         render();
     };
     $("picker-search").oninput = renderPicker;
+    $("picker-gen").onchange = renderPicker;
+    $("picker-type").innerHTML = `<option value="">Todos os tipos</option>` +
+        Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY").map((t) => `<option value="${t}">${t}</option>`).join("");
+    $("picker-type").onchange = renderPicker;
 }
 
 function renderHeader() {
@@ -208,12 +212,16 @@ function openPicker(replace = null) {
 
 function renderPicker() {
     const q = $("picker-search").value.trim().toUpperCase();
+    const gen = +$("picker-gen").value, type = $("picker-type").value;
+    const genOf = (dex) => (dex <= 151 ? 1 : dex <= 251 ? 2 : dex <= 386 ? 3 : 4);
     const out = [];
     for (const [k, sp] of Object.entries(G.E.species)) {
         if (q && !sp.name.includes(q) && !sp.types.includes(q) && String(sp.dex) !== q) continue;
+        if (gen && genOf(sp.dex) !== gen) continue;
+        if (type && !sp.types.includes(type)) continue;
         out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}</span>${[...new Set(sp.types)].map(typeChip).join("")}</button>`);
     }
-    $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nada com esse nome.</p>';
+    $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nenhum Pokémon com esses filtros.</p>';
     for (const b of $("picker-list").querySelectorAll(".pick")) b.onclick = () => choose(b.dataset.k);
 }
 

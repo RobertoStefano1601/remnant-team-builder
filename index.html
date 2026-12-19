@@ -59,7 +59,9 @@
 
 <dialog id="picker" class="dialog">
   <form method="dialog" class="dialog-head">
-    <input id="picker-search" placeholder="Procurar Pokémon ou tipo">
+    <input id="picker-search" placeholder="Procurar pelo nome ou número">
+    <select id="picker-gen"><option value="">Todas as gerações</option><option value="1">Geração 1</option><option value="2">Geração 2</option><option value="3">Geração 3</option><option value="4">Geração 4</option></select>
+    <select id="picker-type"></select>
     <button value="cancel" class="ghost">Fechar</button>
   </form>
   <div id="picker-list" class="picker-list"></div>
