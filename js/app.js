@@ -320,7 +320,7 @@ function natureNote(i) {
 
 // ---------------------------------------------------------------- a árvore
 
-const TILE = 15, NODE_W = 66, NODE_H = 26;
+const TILE = 12, NODE_W = 54, NODE_H = 21;
 
 function nodeState(state, gender, id) {
     const layout = G.treeOf(state.species).layout;
@@ -381,11 +381,11 @@ function treeSvg(state, gender, sp) {
         const sel = i === selectedNode ? " sel" : "";
         const style = st === "open" ? `style="--lit:${lit}"` : "";
         if (SMALL.has(n.kind)) {
-            return `<g class="nd ${st}${sel}" data-id="${i}" ${style}><circle cx="${px(n)}" cy="${py(n)}" r="12"/><text x="${px(n)}" y="${py(n) + 4}">${esc(label)}</text></g>`;
+            return `<g class="nd ${st}${sel}" data-id="${i}" ${style}><circle cx="${px(n)}" cy="${py(n)}" r="10"/><text x="${px(n)}" y="${py(n) + 3}">${esc(label)}</text></g>`;
         }
-        const w = n.kind === "EVOLVE" ? 84 : NODE_W, h = n.kind === "EVOLVE" ? 30 : NODE_H;
+        const w = n.kind === "EVOLVE" ? 68 : NODE_W, h = n.kind === "EVOLVE" ? 24 : NODE_H;
         return `<g class="nd big ${n.kind.toLowerCase()} ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="7"/>` +
-            `<text x="${px(n)}" y="${py(n) + 4}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
+            `<text x="${px(n)}" y="${py(n) + 3}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
     }).join("");
     const cols = [["DEFENSE", 5], ["SUPPORT", 15], ["ATTACK", 25]].map(([t, x]) => `<text class="col" x="${x * TILE}" y="${TILE * 0.9}">${t}</text>`).join("");
     return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${lines.join("")}${nodes}</svg>`;
@@ -407,19 +407,19 @@ function moveRow(k, extra = "") {
     return `<div class="mv" title="${esc(m.desc)}">${typeChip(m.type)}<b>${esc(m.name)}</b><span class="muted">${CAT[m.cat] || ""}${m.power ? " · " + m.power : ""}${m.acc ? " · " + m.acc + "%" : ""} · ${m.pp} PP${m.prio ? " · prio " + (m.prio > 0 ? "+" : "") + m.prio : ""}</span>${extra}<small>${esc(m.desc)}</small></div>`;
 }
 
-function nodePanel(mon, state, gender) {
-    const tree = G.treeOf(state.species), layout = tree.layout, node = layout.nodes[selectedNode];
+function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
+    const tree = G.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
     if (!node) return "";
-    const st = nodeState(state, gender, selectedNode);
+    const st = nodeState(state, gender, id);
     const points = G.points(state, team.settings);
     const head = { open: '<span class="tag open">ABERTO</span>', ready: `<span class="tag ready">${points ? "1 PONTO" : "SEM PONTOS"}</span>`,
-        locked: `<span class="tag locked">${esc(G.needs(state, team.settings, selectedNode, gender))}</span>`, shut: '<span class="tag shut">FECHADO PARA SEMPRE</span>' }[st];
+        locked: `<span class="tag locked">${esc(G.needs(state, team.settings, id, gender))}</span>`, shut: '<span class="tag shut">FECHADO PARA SEMPRE</span>' }[st];
     let body = "";
     const cur = G.stats(state, mon.nature);
-    const withNode = (extra = {}) => G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, ...extra }, mon.nature);
-    const without = () => G.stats({ ...state, nodes: (state.nodes & ~(1 << selectedNode)) >>> 0 }, mon.nature);
+    const withNode = (extra = {}) => G.stats({ ...state, nodes: (state.nodes | (1 << id)) >>> 0, ...extra }, mon.nature);
+    const without = () => G.stats({ ...state, nodes: (state.nodes & ~(1 << id)) >>> 0 }, mon.nature);
     const depends = G.dependsOnEvolution(state, node);
-    const gives = depends ? [] : G.nodeGives(state, selectedNode);
+    const gives = depends ? [] : G.nodeGives(state, id);
     const movesHtml = gives.length ? `<div class="moves-list">${gives.map((m) => moveRow(m)).join("")}</div>` : "";
     const statBlock = () => (st === "open" ? statDiff(without(), cur) : statDiff(cur, withNode()));
 
@@ -461,13 +461,13 @@ function nodePanel(mon, state, gender) {
         }
         default:
             if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
-                const [a, b] = G.choiceStats(state, selectedNode);
+                const [a, b] = G.choiceStats(state, id);
                 body = `<p>Escolha um dos dois status, para sempre:</p><div class="choices">` +
-                    [a, b].map((s, i) => `<div class="choice"><b>${STATS[s]}</b>${statDiff(cur, withNode({ choices: i ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }))}</div>`).join("") + `</div>`;
+                    [a, b].map((s, i) => `<div class="choice"><b>${STATS[s]}</b>${statDiff(cur, withNode({ choices: i ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
             } else body = statBlock();
             body += movesHtml;
     }
-    return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${actions(mon, state, gender, node, st, points)}`;
+    return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
 }
 
 function actions(mon, state, gender, node, st, points) {
@@ -593,7 +593,22 @@ function wireEditor(mon, state, gender) {
         selected = Math.max(0, selected - 1);
         changed();
     };
-    for (const g of document.querySelectorAll(".nd")) g.onclick = () => { selectedNode = +g.dataset.id; pending = null; render(); };
+    const tip = $("node-tip");
+    for (const g of document.querySelectorAll(".nd")) {
+        g.onclick = () => { tip.hidden = true; selectedNode = +g.dataset.id; pending = null; render(); };
+        g.onmouseenter = () => {
+            if (matchMedia("(hover: none)").matches) return;
+            tip.innerHTML = nodePanel(mon, state, gender, +g.dataset.id, true);
+            tip.hidden = false;
+            const r = g.getBoundingClientRect(), t = tip.getBoundingClientRect();
+            let x = r.right + 10, y = r.top + r.height / 2 - t.height / 2;
+            if (x + t.width > innerWidth - 8) x = r.left - t.width - 10;
+            y = Math.max(8, Math.min(innerHeight - t.height - 8, y));
+            tip.style.left = Math.max(8, x) + "px";
+            tip.style.top = y + "px";
+        };
+        g.onmouseleave = () => (tip.hidden = true);
+    }
     for (const b of document.querySelectorAll("[data-open]")) {
         b.onclick = () => {
             const action = { id: selectedNode, ...JSON.parse(b.dataset.open) };

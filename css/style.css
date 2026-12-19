@@ -93,13 +93,13 @@ select, input, textarea { background: var(--panel2); border: 1px solid var(--lin
 .lg.shut { background: #22242a; border: 1px dashed #555; }
 
 svg.tree { display: block; margin: 0 auto; background: linear-gradient(180deg, color-mix(in srgb, var(--back) 14%, #17181c), #17181c); border-radius: 10px; }
-svg.tree .col { fill: var(--muted); font-size: 10px; font-weight: 700; text-anchor: middle; letter-spacing: 1px; opacity: .6; }
+svg.tree .col { fill: var(--muted); font-size: 9px; font-weight: 700; text-anchor: middle; letter-spacing: 1px; opacity: .6; }
 .ln { fill: none; stroke: #3a3d46; stroke-width: 2; }
 .ln.half { stroke: #6b5a33; }
 .ln.on { stroke: var(--accent); stroke-width: 3; }
 .nd { cursor: pointer; }
-.nd text { font-size: 10px; font-weight: 700; text-anchor: middle; fill: #c9c9cf; pointer-events: none; }
-.nd.big text { font-size: 10.5px; }
+.nd text { font-size: 8.5px; font-weight: 700; text-anchor: middle; fill: #c9c9cf; pointer-events: none; }
+.nd.big text { font-size: 9px; }
 .nd rect, .nd circle { fill: #30323a; stroke: #4a4d57; stroke-width: 1.5; }
 .nd.locked rect, .nd.locked circle { fill: #2a2c33; }
 .nd.locked text { fill: #777a84; }
@@ -110,7 +110,7 @@ svg.tree .col { fill: var(--muted); font-size: 10px; font-weight: 700; text-anch
 .nd.shut rect, .nd.shut circle { fill: #1d1e23; stroke: #444; stroke-dasharray: 3 3; }
 .nd.shut text { fill: #555; text-decoration: line-through; }
 .nd.sel rect, .nd.sel circle { stroke: #fff; stroke-width: 3; }
-.nd.evolve rect { rx: 14; }
+.nd.evolve rect { rx: 11; }
 .nd:hover rect, .nd:hover circle { filter: brightness(1.25); }
 
 .side { display: grid; gap: 12px; min-width: 0; }
@@ -192,3 +192,12 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .fight.on { background: var(--panel2); border-radius: 8px; padding: 6px; }
 .fight-detail p { margin: 6px 0; font-size: 13px; }
 .log { background: #121317; border-radius: 8px; padding: 8px; font-size: 12px; white-space: pre-wrap; max-height: 260px; overflow: auto; margin: 6px 0 0; }
+
+/* a caixinha do nó ao passar o mouse */
+.node-tip { position: fixed; z-index: 50; width: 300px; max-height: 70vh; overflow: hidden; background: var(--panel); border: 1px solid var(--accent);
+  border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 30px #000a; pointer-events: none; font-size: 12px; }
+.node-tip h3 { font-size: 14px; margin: 0; }
+.node-tip p { margin: 6px 0; }
+.node-tip .mv small { display: none; }
+.node-tip .mv { padding: 3px 0; }
+.node-tip .diff { font-size: 12px; }
