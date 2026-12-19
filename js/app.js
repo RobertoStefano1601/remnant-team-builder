@@ -298,10 +298,11 @@ function render() {
           <div class="panel">${movesPanel(mon, state)}</div>
           <div class="panel" id="fight-panel"><h3>Teste de combate</h3><p class="muted">Calculando…</p></div>
         </div>
-      </div>`;
+      </div>
+      <div class="panel team-panel" id="team-fight"><h3>Quem vence o líder</h3><p class="muted">Calculando…</p></div>`;
     wireEditor(mon, state, gender);
     clearTimeout(render.fight);
-    render.fight = setTimeout(() => fightPanel(mon, state), 30);
+    render.fight = setTimeout(() => { fightPanel(mon, state); teamPanel(); }, 30);
     const node = tree.layout.nodes[selectedNode];
     const scroll = $("tree-scroll");
     if (scroll && keepTree !== undefined && render.keptFor === mon) scroll.scrollTop = keepTree;
@@ -546,6 +547,70 @@ function foesFor(settings) {
     return foeCache.foes;
 }
 
+// ---------------------------------------------------------------- quem vence o líder (o time inteiro)
+
+const winCache = new Map();
+// A vitória do Pokémon do líder contra cada um dos 6 adversários (as mesmas lutas do teste de combate)
+function winsOf(mon) {
+    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.moves, mon.history, team.settings]);
+    if (!winCache.has(key)) {
+        const { state } = stateOf(mon);
+        const stats = G.stats(state, mon.nature);
+        const sp = G.E.species[state.species];
+        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability);
+        winCache.set(key, foesFor(team.settings).map(({ F }) => trial(G, me, F).win));
+    }
+    return winCache.get(key);
+}
+
+const combos = (n, k, from = 0) => (k === 0 ? [[]] : [...Array(Math.max(0, n - from)).keys()].map((i) => i + from)
+    .flatMap((i) => combos(n, k - 1, i + 1).map((c) => [i, ...c])));
+
+function teamPanel() {
+    const panel = $("team-fight");
+    if (!panel) return;
+    const mons = team.mons;
+    if (!mons.length) { panel.innerHTML = ""; return; }
+    const limit = (team.limit || 40) / 100, WALL = 0.8;
+    const foes = foesFor(team.settings);
+    const names = mons.map((m) => { const { state } = stateOf(m); return { name: m.nick || G.E.species[state.species].name, sp: G.E.species[state.species] }; });
+    const W = mons.map(winsOf);
+    const foeName = (j) => G.E.species[foes[j].b.state.species].name;
+    const beats = (j, i) => W[i][j] <= limit;            // o adversário j vence o membro i
+    const cell = (v) => { const p = Math.round(v * 100); return `<td class="${v <= limit ? "lose" : v >= WALL ? "wall" : ""}">${p}%</td>`; };
+    const matrix = `<table class="matrix"><tr><th></th>${foes.map(({ f }, j) => `<th><b>${ROLES[f.role].key}</b><small>${esc(foeName(j))}</small></th>`).join("")}</tr>` +
+        mons.map((m, i) => `<tr><td class="who">${icon(names[i].sp)}${esc(names[i].name)}</td>${W[i].map(cell).join("")}</tr>`).join("") + `</table>`;
+
+    // sozinhos
+    const alone = foes.map((_, j) => ({ j, wins: mons.map((_, i) => i).filter((i) => beats(j, i)), walls: mons.filter((_, i) => W[i][j] >= WALL).length }));
+    const free = alone.filter((a) => a.wins.length === mons.length);
+    const aloneHtml = alone.map((a) => `<li><b>${ROLES[foes[a.j].f.role].key}</b> <span class="muted">${esc(foeName(a.j))}</span>: vence ${a.wins.length} de ${mons.length}` +
+        (a.wins.length ? ` (${a.wins.map((i) => esc(names[i].name)).join(", ")})` : "") + ` · pressão ${a.walls} muralha${a.walls === 1 ? "" : "s"}</li>`).join("");
+
+    // duplas e trios: o grupo vence se cada membro cai para pelo menos um deles
+    const group = (k) => combos(foes.length, k).map((c) => ({ c, stuck: mons.map((_, i) => i).filter((i) => !c.some((j) => beats(j, i))) }));
+    const label = (c) => c.map((j) => `${ROLES[foes[j].f.role].key} <span class="muted">${esc(foeName(j))}</span>`).join(" + ");
+    const pairs = group(2), pairWins = pairs.filter((p) => !p.stuck.length);
+    const trios = pairWins.length ? [] : group(3).filter((p) => !p.stuck.length);
+    const pairsHtml = `<p><b>Duplas que vencem (${pairWins.length} de ${pairs.length})</b></p>` +
+        (pairWins.length ? `<ul>${pairWins.map((p) => `<li>${label(p.c)}</li>`).join("")}</ul>` : `<p class="muted">Nenhuma.</p>`) +
+        `<details><summary>As que não vencem e quem trava</summary><ul>${pairs.filter((p) => p.stuck.length).map((p) => `<li>${label(p.c)}: travada por ${p.stuck.map((i) => esc(names[i].name)).join(", ")}</li>`).join("")}</ul></details>` +
+        (pairWins.length ? "" : `<p><b>Trios que vencem (${trios.length} de 20)</b></p>` + (trios.length ? `<ul>${trios.map((p) => `<li>${label(p.c)}</li>`).join("")}</ul>` : `<p class="muted">Nenhum.</p>`));
+
+    const seal = [
+        free.length ? `<span class="seal warn">⚠️ Rota livre: ${free.map((a) => ROLES[foes[a.j].f.role].key).join(", ")} ${free.length > 1 ? "passam sozinhos" : "passa sozinho"}</span>` : `<span class="seal ok">✅ Sempre tem counter</span>`,
+        pairWins.length ? `<span class="seal ok">✅ Tem saída</span>` : `<span class="seal warn">⚠️ Sem saída em dupla</span>`,
+    ].join("");
+
+    panel.innerHTML = `<div class="panel-head"><h3>Quem vence o líder <small class="muted">o time inteiro contra os 6 adversários</small></h3>
+        <label class="small">Limite <select id="limit">${[30, 40, 50].map((v) => `<option ${v === (team.limit || 40) ? "selected" : ""} value="${v}">${v}%</option>`).join("")}</select></label></div>
+        <div class="seals">${seal}</div>
+        <p class="muted small">Vitória do líder em cada luta. Vermelho: o adversário vence (até ${Math.round(limit * 100)}%). Verde: muralha (80% ou mais).</p>
+        ${matrix}
+        <div class="team-cols"><div><p><b>Sozinhos</b></p><ul>${aloneHtml}</ul></div><div>${pairsHtml}</div></div>`;
+    $("limit").onchange = (e) => { team.limit = +e.target.value; save(); teamPanel(); };
+}
+
 function fightPanel(mon, state) {
     const panel = $("fight-panel");
     if (!panel || team.mons[selected] !== mon) return;
@@ -556,6 +621,7 @@ function fightPanel(mon, state) {
     const filled = moves.filter((m) => !mon.moves.includes(m));
     const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
         const r = trial(G, me, F);
+        r.win = winsOf(mon)[i];
         const fsp = G.E.species[b.state.species];
         const pct = Math.round(r.win * 100);
         const cls = pct >= 60 ? "up" : pct <= 40 ? "down" : "";

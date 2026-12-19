@@ -204,3 +204,22 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .node-pop { pointer-events: auto; width: 330px; max-height: 80vh; overflow: auto; }
 .node-pop .panel-head { display: flex; justify-content: space-between; align-items: center; }
 .node-pop .x { padding: 2px 8px; }
+
+/* quem vence o líder */
+.team-panel { margin-top: 16px; }
+.team-panel .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.matrix { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 13px; }
+.matrix th { font-weight: 600; text-align: center; padding: 4px; }
+.matrix th small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
+.matrix td { text-align: center; padding: 6px 4px; border-top: 1px solid var(--line); font-weight: 700; }
+.matrix td.who { text-align: left; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.matrix td.lose { background: #5a2a2a; color: #ffb4b4; }
+.matrix td.wall { background: #23472d; color: #a8f0b8; }
+.seals { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.seal { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+.seal.ok { background: #23472d; color: #a8f0b8; }
+.seal.warn { background: #5a4a1f; color: #ffe2a6; }
+.team-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 13px; }
+.team-cols ul { margin: 4px 0; padding-left: 18px; }
+.team-cols li { margin: 3px 0; }
+@media (max-width: 900px) { .team-cols { grid-template-columns: 1fr; } }

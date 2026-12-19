@@ -70,8 +70,8 @@ def abilities():
     """As habilidades de cada espécie (species_info) e os nomes delas (abilities.h)"""
     import glob
     names = {}
-    text = open(os.path.join(GAME, "src", "data", "abilities.h"), encoding="utf-8").read()
-    for m in re.finditer(r"\[(ABILITY_\w+)\]\s*=\s*\{\s*\.name = _\(\"([^\"]*)\"\),\s*\.description = COMPOUND_STRING\(\"([^\"]*)\"\)", text):
+    text = first_branch(open(os.path.join(GAME, "src", "data", "abilities.h"), encoding="utf-8").read())
+    for m in re.finditer(r"\[(ABILITY_\w+)\]\s*=\s*\{\s*\.name = _\(\"([^\"]*)\"\),\s*\.description\s*=\s*(?:#[^\n]*\n\s*|COMPOUND_STRING\(\s*)*\"([^\"]*)\"", text):
         names[m.group(1)] = dict(name=m.group(2), desc=m.group(3))
     of = {}
     for path in sorted(glob.glob(os.path.join(GAME, "src", "data", "pokemon", "species_info", "*.h"))):

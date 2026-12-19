@@ -17,6 +17,12 @@ Um site simples para montar o time do Pokémon Remnant fora do jogo: escolher os
 
 O time fica salvo no navegador.
 
+## Quem vence o líder
+
+Embaixo do editor, o time inteiro contra os 6 adversários: a matriz de vitórias, quem passa sozinho (rota livre), as 15 duplas
+(e os 20 trios, se nenhuma dupla vencer) e o selo do ginásio. Um adversário vence um membro quando a vitória do líder fica no
+limite escolhido ou abaixo (40% por padrão); 80% ou mais é muralha.
+
 ## Teste de combate
 
 Cada Pokémon luta 300 vezes, um contra um, contra um adversário fixo de cada classe, com as mesmas insígnias:
