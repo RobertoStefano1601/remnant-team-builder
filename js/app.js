@@ -434,8 +434,10 @@ function treeSvg(state, gender, sp) {
             }
         }
     });
+    const broke = G.points(state, team.settings) <= 0;   // (sem pontos: o que dava para abrir fica apagado)
     const nodes = layout.nodes.map((n, i) => {
-        const st = nodeState(state, gender, i);
+        const st0 = nodeState(state, gender, i);
+        const st = st0 === "ready" && broke ? "ready broke" : st0;
         const label = nodeName(state, gender, n, true);
         const sel = i === selectedNode ? " sel" : "";
         const style = st === "open" ? `style="--lit:${lit}"` : "";

@@ -309,3 +309,5 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .more { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px; }
 .more > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .more[open] > summary { margin-bottom: 8px; }
+.nd.broke rect, .nd.broke circle { fill: #2a2c33; stroke: #4a4d57; stroke-width: 1.5; }
+.nd.broke text { fill: #777a84; }
