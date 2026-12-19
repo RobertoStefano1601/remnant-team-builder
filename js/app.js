@@ -475,7 +475,7 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
             } else body = statBlock();
             body += movesHtml;
     }
-    return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
+    return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : st === "open" && id !== 0 ? '<p class="muted small">Clique para fechar.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
 }
 
 function actions(mon, state, gender, node, st, points) {
@@ -593,7 +593,17 @@ function clickNode(mon, state, gender, id) {
     pending = null;
     popNode = -1;
     const node = G.treeOf(state.species).layout.nodes[id];
-    if (nodeState(state, gender, id) !== "ready") return render();
+    const st = nodeState(state, gender, id);
+    if (st === "open" && id !== 0) {
+        // (clicar de novo fecha, e os que dependem dele fecham junto)
+        mon.history = mon.history.filter((a) => a.id !== id);
+        const lost = settle(mon);
+        save();
+        render();
+        if (lost) toast(`${lost} nó(s) fecharam junto.`);
+        return;
+    }
+    if (st !== "ready") return render();
     if (!G.points(state, team.settings)) { toast("Sem pontos livres."); return render(); }
     const targets = node.kind === "EVOLVE" ? G.readyTargets(state, team.settings, gender) : [];
     const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && !state.role) || targets.length > 1;
