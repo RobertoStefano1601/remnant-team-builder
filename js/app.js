@@ -162,7 +162,7 @@ function renderHeader() {
     $("team-name").value = team.name || "";
     const b = G.badges(s);
     $("points-total").textContent = s.leader
-        ? `Líder do ginásio ${s.leader}: ${b} insígnia${b === 1 ? "" : "s"}, ${G.total(s)} pontos (teto ${G.R.cap[b]} + 1)`
+        ? `Líder do ginásio ${s.leader}: ${b} insígnia${b === 1 ? "" : "s"}, ${G.total(s)} pontos (o jogador sem grind tem ${G.total(s) - 1}, +1)`
         : `${G.total(s)} pontos por Pokémon` + (s.league ? " · topo aberto" : ` · teto ${G.R.cap[b]}`);
 }
 

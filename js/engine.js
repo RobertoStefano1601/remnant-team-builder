@@ -134,9 +134,14 @@ export class Game {
         return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0 };
     }
 
-    // Líder do ginásio N: enfrenta quem chega com N-1 insígnias, e tem o teto delas mais 1 ponto
+    // Líder do ginásio N: enfrenta quem chega com N-1 insígnias, e tem 1 ponto a mais do que esse jogador sem grind
+    // (os pontos das insígnias, sem os das lutas)
+    leaderPoints(leader) {
+        const b = leader - 1;
+        return Math.min(this.R.start + Math.floor((b * 3) / 2), this.R.cap[b]) + 1;
+    }
     total(settings) {
-        if (settings.leader) return this.R.cap[settings.leader - 1] + 1;
+        if (settings.leader) return this.leaderPoints(settings.leader);
         const b = settings.league ? 8 : settings.badges;
         const total = this.R.start + Math.floor((b * 3) / 2) + settings.steps;
         return settings.league ? Math.min(total + this.R.league, this.R.leagueCap) : Math.min(total, this.R.cap[b]);
