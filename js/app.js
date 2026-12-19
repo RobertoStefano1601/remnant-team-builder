@@ -356,7 +356,7 @@ function render() {
     const node = tree.layout.nodes[selectedNode];
     const scroll = $("tree-scroll");
     if (scroll && keepTree !== undefined && render.keptFor === mon) scroll.scrollTop = keepTree;
-    else if (scroll && node) scroll.scrollTop = node.y * TILE * ZOOM - scroll.clientHeight / 2;
+    else if (scroll && node) scroll.scrollTop = node.y * SQUEEZE * TILE * ZOOM - scroll.clientHeight / 2;
     render.keptFor = mon;
     render.quiet = performance.now() + 200;
     if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
@@ -379,7 +379,7 @@ function natureNote(i) {
 
 // ---------------------------------------------------------------- a árvore
 
-const TILE = 12, NODE_W = 54, NODE_H = 21, ZOOM = 1.4;   // (a árvore aparece 40% maior que o desenho)
+const TILE = 12, NODE_W = 54, NODE_H = 21, ZOOM = 1.3, SQUEEZE = 0.72;   // (a árvore aparece 30% maior, e apertada na vertical)
 
 function nodeState(state, gender, id) {
     const layout = G.treeOf(state.species).layout;
@@ -415,10 +415,10 @@ function nodeName(state, gender, node, short = false) {
 
 function treeSvg(state, gender, sp) {
     const layout = G.treeOf(state.species).layout;
-    const W = 30 * TILE, H = (layout.height + 2) * TILE;
+    const W = 30 * TILE, H = (layout.height + 2) * TILE * SQUEEZE + TILE;
     const types = [...new Set(sp.types)];
     const lit = TYPE_COLORS[types[1] || types[0]] || "#c9a227";
-    const px = (n) => n.x * TILE, py = (n) => (n.y + 1) * TILE;
+    const px = (n) => n.x * TILE, py = (n) => (n.y * SQUEEZE + 1.5) * TILE;
     const lines = [];
     layout.nodes.forEach((a, i) => {
         for (const j of a.any) {
@@ -440,9 +440,8 @@ function treeSvg(state, gender, sp) {
         const sel = i === selectedNode ? " sel" : "";
         const style = st === "open" ? `style="--lit:${lit}"` : "";
         if (SMALL.has(n.kind)) {
-            // (o nome inteiro, não a sigla: VIGOR, REFLEX, GUARD...)
-            const full = KIND_NAME[n.kind];
-            return `<g class="nd small ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - 23}" y="${py(n) - 9}" width="46" height="18" rx="9"/><text x="${px(n)}" y="${py(n) + 2.5}">${esc(full)}</text></g>`;
+            // (como no jogo: só a bolinha; o nome aparece ao passar o mouse)
+            return `<g class="nd small ${st}${sel}" data-id="${i}" ${style}><title>${esc(KIND_NAME[n.kind])}</title><circle cx="${px(n)}" cy="${py(n)}" r="8"/></g>`;
         }
         const w = n.kind === "EVOLVE" ? 68 : NODE_W, h = n.kind === "EVOLVE" ? 24 : NODE_H;
         return `<g class="nd big ${n.kind.toLowerCase()} ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="7"/>` +
