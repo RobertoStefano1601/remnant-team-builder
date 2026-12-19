@@ -552,7 +552,7 @@ function fightPanel(mon, state) {
         const detail = i === openFight ? `<div class="fight-detail">
             <p><b>${esc(fsp.name)}</b> ${[...new Set(fsp.types)].map(typeChip).join("")} · ${F.role ? F.role + (F.whole ? " inteira" : " (metade)") : "sem classe ainda"} · ${G.spent(b.state)} pontos</p>
             <p class="muted">${STATS.map((s, j) => `${s} ${b.stats[j]}`).join(" · ")}</p>
-            <p class="muted">Golpes: ${F.moves.map((m) => esc(G.E.moves[m].name)).join(", ")}</p>
+            <p class="muted">Ability: ${esc(G.E.abilities[F.ability]?.name || "-")} · Golpes: ${F.moves.map((m) => esc(G.E.moves[m].name)).join(", ")}</p>
             <pre class="log">${r.log.map(esc).join("\n")}</pre></div>` : "";
         return `<div class="fight ${i === openFight ? "on" : ""}" data-fight="${i}">
             <div class="fight-row">${icon(fsp)}<div class="fight-name"><b>${ROLES[f.role].key}</b><small>${esc(fsp.name)}</small></div>
@@ -561,7 +561,7 @@ function fightPanel(mon, state) {
     panel.innerHTML = `<h3>Teste de combate <small class="muted">300 lutas contra cada um</small></h3>
         <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
         ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
-        <p class="muted small">É uma estimativa: sem trocas, itens nem habilidades (só LEVITATE). Clique numa linha para ver uma luta.</p>`;
+        <p class="muted small">Conta a ability de cada um. É uma estimativa: sem trocas nem itens. Clique numa linha para ver uma luta.</p>`;
     for (const el of panel.querySelectorAll("[data-fight]")) el.onclick = () => { const i = +el.dataset.fight; openFight = openFight === i ? -1 : i; fightPanel(mon, state); };
 }
 

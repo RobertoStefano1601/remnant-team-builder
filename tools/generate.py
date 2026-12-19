@@ -42,6 +42,9 @@ def first_branch(text):
     return "\n".join(out)
 
 
+FLAGS = {}     # golpe -> letras: c contato, p soco, s som, k corte, b mordida, u pulso, l bala
+
+
 def descriptions():
     """As descrições dos golpes, de src/data/moves_info.h"""
     text = first_branch(open(os.path.join(GAME, "src", "data", "moves_info.h"), encoding="utf-8").read())
@@ -50,6 +53,9 @@ def descriptions():
     out = {}
     for m in re.finditer(r"\[(MOVE_\w+)\]\s*=\s*\{(.*?)\n    \},", text, re.S):
         body = m.group(2)
+        FLAGS[m.group(1)] = "".join(c for c, f in (("c", "makesContact"), ("p", "punchingMove"), ("s", "soundMove"), ("k", "slicingMove"),
+                                                    ("b", "bitingMove"), ("u", "pulseMove"), ("l", "ballisticMove"))
+                                    if re.search(r"\." + f + r"\s*=\s*TRUE", body))
         d = re.search(r"\.description = COMPOUND_STRING\(((?:\s*\"(?:[^\"\\]|\\.)*\"\s*)+)\)", body)
         if d:
             out[m.group(1)] = join(d.group(1))
@@ -174,7 +180,7 @@ def main():
             continue
         moves[k] = dict(name=m["name"], type=m["type"][len("TYPE_"):], cat=m["cat"], power=m["power"], acc=m["acc"], pp=m["pp"],
                         prio=m["prio"], desc=desc.get(k, ""), tm=tm_of.get(k),
-                        effect=m["effect"][len("EFFECT_"):], strikes=m["strikes"], multi=m["multi"], crit=m["crit"],
+                        effect=m["effect"][len("EFFECT_"):], strikes=m["strikes"], multi=m["multi"], crit=m["crit"], flags=FLAGS.get(k, ""),
                         extra=[[e[len("MOVE_EFFECT_"):], c, o] for e, c, o in m["extra"]])
 
     engine = dict(
