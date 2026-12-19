@@ -19,7 +19,7 @@ const SMALL = new Set(["HP", "REFLEX", "DEF", "ATK", "SPD", "TANK", "ASSASSIN"])
 const CAT = { P: "Físico", S: "Especial", X: "Status" };
 const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
 
-let G, team, selected = 0, selectedNode = 0, pending = null;
+let G, team, selected = 0, selectedNode = 0, pending = null, popNode = -1;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -133,6 +133,10 @@ function setupHeader() {
         if (lost) toast(`${lost} nó(s) ficam fechados com isso. Voltam se você voltar as insígnias antes de mexer na árvore.`);
     };
     $("set-leader").innerHTML = `<option value="0">Não</option>` + [...Array(8).keys()].map((i) => `<option value="${i + 1}">Ginásio ${i + 1}</option>`).join("");
+    const hidePop = () => { if (popNode >= 0) { popNode = -1; $("node-pop").hidden = true; } };
+    document.addEventListener("click", hidePop);
+    document.addEventListener("keydown", (e) => e.key === "Escape" && hidePop());
+    document.addEventListener("scroll", (e) => performance.now() > (render.quiet || 0) && !$("node-pop").contains(e.target) && hidePop(), true);
     $("set-leader").onchange = (e) => { team.settings.leader = +e.target.value; sync(); };
     $("set-badges").onchange = (e) => { team.settings.badges = +e.target.value; sync(); };
     $("set-steps").onchange = (e) => { team.settings.steps = +e.target.value; sync(); };
@@ -181,7 +185,7 @@ function renderTeam() {
         const li = document.createElement("li");
         li.className = "slot" + (i === selected ? " on" : "");
         li.innerHTML = `${icon(sp)}<div><b>${esc(mon.nick || sp.name)}</b><small>${G.spent(state)}/${G.total(team.settings)} pontos${state.role ? " · " + ROLES[state.role].key : ""}</small></div>`;
-        li.onclick = () => { selected = i; selectedNode = 0; pending = null; render(); };
+        li.onclick = () => { selected = i; selectedNode = 0; pending = null; popNode = -1; render(); };
         list.appendChild(li);
     });
     if (team.mons.length < 6) {
@@ -244,6 +248,8 @@ function choose(species) {
 // ---------------------------------------------------------------- o editor
 
 function render() {
+    // (refaz a tela sem pular: guarda onde a árvore e a página estavam)
+    const keepTree = $("tree-scroll")?.scrollTop, keepPage = scrollY;
     renderHeader();
     renderTeam();
     const ed = $("editor");
@@ -298,10 +304,12 @@ function render() {
     render.fight = setTimeout(() => fightPanel(mon, state), 30);
     const node = tree.layout.nodes[selectedNode];
     const scroll = $("tree-scroll");
-    if (scroll && node && !render.scrolled) {
-        scroll.scrollTop = node.y * TILE - scroll.clientHeight / 2;
-        render.scrolled = true;
-    }
+    if (scroll && keepTree !== undefined && render.keptFor === mon) scroll.scrollTop = keepTree;
+    else if (scroll && node) scroll.scrollTop = node.y * TILE - scroll.clientHeight / 2;
+    render.keptFor = mon;
+    render.quiet = performance.now() + 200;
+    if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
+    showPop(mon, state, gender);
 }
 
 function genderOptions(sp, g) {
@@ -476,7 +484,9 @@ function actions(mon, state, gender, node, st, points) {
     switch (node.kind) {
         case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
             const [a, b] = G.choiceStats(state, selectedNode);
-            return `<div class="act"><button data-open='{"choice":0}'>Abrir: ${STATS[a]}</button><button data-open='{"choice":1}'>Abrir: ${STATS[b]}</button></div>`;
+            const cur = G.stats(state, mon.nature), on = (state.nodes | (1 << selectedNode)) >>> 0;
+            const gain = (c, i) => { const v = G.stats({ ...state, nodes: on, choices: c ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
+            return `<div class="act"><button data-open='{"choice":0}'>${STATS[a]} <small>${gain(0, a)}</small></button><button data-open='{"choice":1}'>${STATS[b]} <small>${gain(1, b)}</small></button></div>`;
         }
         case "SWAP": {
             const pick = pending?.swap;
@@ -577,6 +587,66 @@ function movesPanel(mon, state) {
 
 // ---------------------------------------------------------------- os cliques
 
+// Clique no nó: abre na hora; se ele pede uma escolha (status, classe, troca, evolução), as opções aparecem do lado dele
+function clickNode(mon, state, gender, id) {
+    selectedNode = id;
+    pending = null;
+    popNode = -1;
+    const node = G.treeOf(state.species).layout.nodes[id];
+    if (nodeState(state, gender, id) !== "ready") return render();
+    if (!G.points(state, team.settings)) { toast("Sem pontos livres."); return render(); }
+    const targets = node.kind === "EVOLVE" ? G.readyTargets(state, team.settings, gender) : [];
+    const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && !state.role) || targets.length > 1;
+    if (choose) { popNode = id; return render(); }
+    const action = { id };
+    if (targets.length === 1) action.target = targets[0].to;
+    openNode(mon, state, gender, action);
+}
+
+function openNode(mon, state, gender, action) {
+    const next = G.apply(state, team.settings, gender, action);
+    if (!next) return toast("Não deu para abrir.");
+    settle(mon);
+    mon.history.push(action);
+    pending = null;
+    popNode = -1;
+    save();
+    render();
+}
+
+// As opções do nó numa caixinha presa a ele
+function showPop(mon, state, gender) {
+    const pop = $("node-pop");
+    if (!pop) return;
+    const g = document.querySelector(`.nd[data-id="${popNode}"]`);
+    if (popNode < 0 || !g) { pop.hidden = true; return; }
+    const node = G.treeOf(state.species).layout.nodes[popNode];
+    pop.innerHTML = `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3><button class="ghost x" id="pop-x">✕</button></div>` +
+        actions(mon, state, gender, node, "ready", G.points(state, team.settings));
+    pop.hidden = false;
+    const r = g.getBoundingClientRect(), t = pop.getBoundingClientRect();
+    let x = r.right + 10;
+    if (x + t.width > innerWidth - 8) x = r.left - t.width - 10;
+    pop.style.left = Math.max(8, x) + "px";
+    pop.style.top = Math.max(8, Math.min(innerHeight - t.height - 8, r.top + r.height / 2 - t.height / 2)) + "px";
+    $("pop-x").onclick = () => { popNode = -1; pop.hidden = true; };
+    pop.onclick = (e) => e.stopPropagation();
+    wireActions(mon, state, gender, pop);
+}
+
+function wireActions(mon, state, gender, root) {
+    for (const b of root.querySelectorAll("[data-open]")) b.onclick = () => openNode(mon, state, gender, { id: selectedNode, ...JSON.parse(b.dataset.open) });
+    for (const b of root.querySelectorAll("[data-swap]")) {
+        b.onclick = () => {
+            const i = +b.dataset.swap;
+            if (!pending || pending.swap === undefined || pending.with !== undefined) pending = { swap: i };
+            else if (pending.swap === i) pending = null;
+            else pending.with = i;
+            render();
+        };
+    }
+}
+
 function wireEditor(mon, state, gender) {
     const changed = (lost = 0) => { save(); render(); if (lost) toast(`${lost} nó(s) fecharam junto.`); };
     $("f-nick").oninput = (e) => { mon.nick = e.target.value; save(); renderTeam(); };
@@ -595,9 +665,9 @@ function wireEditor(mon, state, gender) {
     };
     const tip = $("node-tip");
     for (const g of document.querySelectorAll(".nd")) {
-        g.onclick = () => { tip.hidden = true; selectedNode = +g.dataset.id; pending = null; render(); };
+        g.onclick = (e) => { e.stopPropagation(); tip.hidden = true; clickNode(mon, state, gender, +g.dataset.id); };
         g.onmouseenter = () => {
-            if (matchMedia("(hover: none)").matches) return;
+            if (matchMedia("(hover: none)").matches || +g.dataset.id === popNode) return;
             tip.innerHTML = nodePanel(mon, state, gender, +g.dataset.id, true);
             tip.hidden = false;
             const r = g.getBoundingClientRect(), t = tip.getBoundingClientRect();
@@ -609,26 +679,7 @@ function wireEditor(mon, state, gender) {
         };
         g.onmouseleave = () => (tip.hidden = true);
     }
-    for (const b of document.querySelectorAll("[data-open]")) {
-        b.onclick = () => {
-            const action = { id: selectedNode, ...JSON.parse(b.dataset.open) };
-            const next = G.apply(state, team.settings, gender, action);
-            if (!next) return toast("Não deu para abrir.");
-            settle(mon);
-            mon.history.push(action);
-            pending = null;
-            changed();
-        };
-    }
-    for (const b of document.querySelectorAll("[data-swap]")) {
-        b.onclick = () => {
-            const i = +b.dataset.swap;
-            if (!pending || pending.swap === undefined || pending.with !== undefined) pending = { swap: i };
-            else if (pending.swap === i) pending = null;
-            else pending.with = i;
-            render();
-        };
-    }
+    wireActions(mon, state, gender, $("node-panel"));
     const close = $("node-close");
     if (close) close.onclick = () => {
         mon.history = mon.history.filter((a) => a.id !== selectedNode);

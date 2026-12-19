@@ -201,3 +201,6 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .node-tip .mv small { display: none; }
 .node-tip .mv { padding: 3px 0; }
 .node-tip .diff { font-size: 12px; }
+.node-pop { pointer-events: auto; width: 330px; max-height: 80vh; overflow: auto; }
+.node-pop .panel-head { display: flex; justify-content: space-between; align-items: center; }
+.node-pop .x { padding: 2px 8px; }
