@@ -173,7 +173,9 @@ def main():
         if k == "MOVE_NONE":
             continue
         moves[k] = dict(name=m["name"], type=m["type"][len("TYPE_"):], cat=m["cat"], power=m["power"], acc=m["acc"], pp=m["pp"],
-                        prio=m["prio"], desc=desc.get(k, ""), tm=tm_of.get(k))
+                        prio=m["prio"], desc=desc.get(k, ""), tm=tm_of.get(k),
+                        effect=m["effect"][len("EFFECT_"):], strikes=m["strikes"], multi=m["multi"], crit=m["crit"],
+                        extra=[[e[len("MOVE_EFFECT_"):], c, o] for e, c, o in m["extra"]])
 
     engine = dict(
         source="pokemon-remnant",

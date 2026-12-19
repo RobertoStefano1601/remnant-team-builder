@@ -177,3 +177,17 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
   .tree-wrap { position: static; }
   .tree-scroll { max-height: 70vh; }
 }
+
+/* teste de combate */
+.small { font-size: 12px !important; }
+.fight { border-top: 1px solid var(--line); padding: 6px 0; cursor: pointer; }
+.fight-row { display: grid; grid-template-columns: 32px 110px 1fr 44px 70px; gap: 8px; align-items: center; }
+.fight-name b { display: block; font-size: 13px; }
+.fight-name small { color: var(--muted); font-size: 11px; }
+.fight-bar { height: 10px; background: #4a2e2e; border-radius: 5px; overflow: hidden; }
+.fight-bar i { display: block; height: 100%; background: var(--green); }
+.fight-row > b { text-align: right; }
+.fight-row > small { text-align: right; }
+.fight.on { background: var(--panel2); border-radius: 8px; padding: 6px; }
+.fight-detail p { margin: 6px 0; font-size: 13px; }
+.log { background: #121317; border-radius: 8px; padding: 8px; font-size: 12px; white-space: pre-wrap; max-height: 260px; overflow: auto; margin: 6px 0 0; }

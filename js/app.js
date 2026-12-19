@@ -1,4 +1,5 @@
 import { Game, NATURES, ROLES, STATS, NODES, has } from "./engine.js";
+import { FOES, buildFoe, fighter, trial, pickMoves } from "./battle.js";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -274,9 +275,12 @@ function render() {
           <div class="panel" id="node-panel">${nodePanel(mon, state, gender)}</div>
           <div class="panel">${statsPanel(mon, state)}</div>
           <div class="panel">${movesPanel(mon, state)}</div>
+          <div class="panel" id="fight-panel"><h3>Teste de combate</h3><p class="muted">Calculando…</p></div>
         </div>
       </div>`;
     wireEditor(mon, state, gender);
+    clearTimeout(render.fight);
+    render.fight = setTimeout(() => fightPanel(mon, state), 30);
     const node = tree.layout.nodes[selectedNode];
     const scroll = $("tree-scroll");
     if (scroll && node && !render.scrolled) {
@@ -500,6 +504,50 @@ function statsPanel(mon, state) {
       <tr><td>${s}</td><td class="muted">${base[i]}</td><td><div class="bar"><i style="width:${Math.min(100, (bare[i] / max) * 100)}%"></i><b style="width:${Math.min(100, (Math.max(0, now[i] - bare[i]) / max) * 100)}%"></b></div></td>
       <td><b>${now[i]}</b>${now[i] !== bare[i] ? ` <small class="${now[i] > bare[i] ? "up" : "down"}">${now[i] > bare[i] ? "+" : ""}${now[i] - bare[i]}</small>` : ""}</td></tr>`).join("") +
       `<tr class="sum"><td>Total</td><td class="muted">${base.reduce((a, b) => a + b, 0)}</td><td></td><td><b>${now.reduce((a, b) => a + b, 0)}</b></td></tr></table>`;
+}
+
+// ---------------------------------------------------------------- o teste de combate
+
+let foeCache = { key: "", foes: [] }, openFight = -1;
+function foesFor(settings) {
+    const key = JSON.stringify(settings);
+    if (foeCache.key !== key) {
+        foeCache = { key, foes: FOES.map((f) => {
+            const b = buildFoe(G, f, settings);
+            const sp = G.E.species[b.state.species];
+            return { f, b, F: fighter(G, sp.name + " (adv.)", b.state, b.stats, b.moves, sp.abilities[0]) };
+        }) };
+    }
+    return foeCache.foes;
+}
+
+function fightPanel(mon, state) {
+    const panel = $("fight-panel");
+    if (!panel || team.mons[selected] !== mon) return;
+    const stats = G.stats(state, mon.nature);
+    const moves = pickMoves(G, state, stats, mon.moves);
+    const sp = G.E.species[state.species];
+    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability);
+    const filled = moves.filter((m) => !mon.moves.includes(m));
+    const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
+        const r = trial(G, me, F);
+        const fsp = G.E.species[b.state.species];
+        const pct = Math.round(r.win * 100);
+        const cls = pct >= 60 ? "up" : pct <= 40 ? "down" : "";
+        const detail = i === openFight ? `<div class="fight-detail">
+            <p><b>${esc(fsp.name)}</b> ${[...new Set(fsp.types)].map(typeChip).join("")} · ${F.role ? F.role + (F.whole ? " inteira" : " (metade)") : "sem classe ainda"} · ${G.spent(b.state)} pontos</p>
+            <p class="muted">${STATS.map((s, j) => `${s} ${b.stats[j]}`).join(" · ")}</p>
+            <p class="muted">Golpes: ${F.moves.map((m) => esc(G.E.moves[m].name)).join(", ")}</p>
+            <pre class="log">${r.log.map(esc).join("\n")}</pre></div>` : "";
+        return `<div class="fight ${i === openFight ? "on" : ""}" data-fight="${i}">
+            <div class="fight-row">${icon(fsp)}<div class="fight-name"><b>${ROLES[f.role].key}</b><small>${esc(fsp.name)}</small></div>
+            <div class="fight-bar"><i style="width:${pct}%"></i></div><b class="${cls}">${pct}%</b><small class="muted">${r.turns.toFixed(1)} turnos</small></div>${detail}</div>`;
+    }).join("");
+    panel.innerHTML = `<h3>Teste de combate <small class="muted">300 lutas contra cada um</small></h3>
+        <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
+        ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
+        <p class="muted small">É uma estimativa: sem trocas, itens nem habilidades (só LEVITATE). Clique numa linha para ver uma luta.</p>`;
+    for (const el of panel.querySelectorAll("[data-fight]")) el.onclick = () => { const i = +el.dataset.fight; openFight = openFight === i ? -1 : i; fightPanel(mon, state); };
 }
 
 function movesPanel(mon, state) {

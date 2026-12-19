@@ -14,6 +14,14 @@ Um site simples para montar o time do Pokémon Remnant fora do jogo: escolher os
 
 O time fica salvo no navegador.
 
+## Teste de combate
+
+Cada Pokémon luta 300 vezes, um contra um, contra um adversário fixo de cada classe, com as mesmas insígnias:
+ARCANINE (SLAYER), BLASTOISE (WALL), MANECTRIC (RACER), AGGRON (TANK), CROBAT (SUPPORT) e GENGAR (ASSASSIN).
+Os adversários abrem a árvore pela classe deles (`FOES` e `buildFoe` em `js/battle.js`). A luta usa o dano do jogo no level 50,
+tipos, STAB, crítico, precisão, prioridade, velocidade, os efeitos das classes e das maestrias e os golpes de status mais comuns.
+É uma estimativa: sem trocas, itens nem habilidades (só LEVITATE).
+
 ## De onde vêm os dados
 
 - `data/arvores.xlsx`: a planilha das árvores (golpes de cada pacote, maestrias, caminho natural, golpes dos nós de status).
