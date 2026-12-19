@@ -676,18 +676,32 @@ function teamPanel() {
         `<details><summary>As que não vencem e quem trava</summary><ul>${pairs.filter((p) => p.stuck.length).map((p) => `<li>${label(p.c)}: travada por ${p.stuck.map((i) => esc(names[i].name)).join(", ")}</li>`).join("")}</ul></details>` +
         (pairWins.length ? "" : `<p><b>Trios que vencem (${trios.length} de 20)</b></p>` + (trios.length ? `<ul>${trios.map((p) => `<li>${label(p.c)}</li>`).join("")}</ul>` : `<p class="muted">Nenhum.</p>`));
 
-    const seal = [
-        free.length ? `<span class="seal warn">⚠️ Rota livre: ${free.map((a) => ROLES[foes[a.j].f.role].key).join(", ")} ${free.length > 1 ? "passam sozinhos" : "passa sozinho"}</span>` : `<span class="seal ok">✅ Sempre tem counter</span>`,
-        pairWins.length ? `<span class="seal ok">✅ Tem saída</span>` : `<span class="seal warn">⚠️ Sem saída em dupla</span>`,
+    // o resumo em frases: o que o jogador consegue fazer contra este time
+    const foeLabel = (j) => `${esc(foeName(j))} <small class="muted">${ROLES[foes[j].f.role].key}</small>`;
+    const weakest = mons.map((_, i) => ({ i, lost: foes.filter((_, j) => beats(j, i)).length })).sort((x, y) => y.lost - x.lost)[0];
+    const verdict = [
+        free.length
+            ? `<li class="warn"><b>${free.length} adversário${free.length > 1 ? "s passam" : " passa"} sozinho${free.length > 1 ? "s" : ""} pelo time inteiro:</b> ${free.map((a) => foeLabel(a.j)).join(", ")}. Ninguém do time segura ${free.length > 1 ? "esses" : "esse"}.</li>`
+            : `<li class="ok"><b>Nenhum adversário passa sozinho.</b> Para cada um, alguém do time segura.</li>`,
+        pairWins.length
+            ? `<li class="ok"><b>O jogador tem saída:</b> ${pairWins.length} de ${pairs.length} duplas de adversários vencem o time.</li>`
+            : trios.length
+                ? `<li class="warn"><b>Nenhuma dupla vence o time,</b> só ${trios.length} de 20 trios. Pode ficar difícil demais.</li>`
+                : `<li class="warn"><b>Nem dupla nem trio vencem o time.</b> Pode ficar difícil demais.</li>`,
+        weakest && weakest.lost ? `<li><b>Mais frágil:</b> ${esc(names[weakest.i].name)}, que perde para ${weakest.lost} de ${foes.length}.</li>` : "",
     ].join("");
 
-    panel.innerHTML = `<div class="panel-head"><h3>Quem vence o líder <small class="muted">o time inteiro contra os 6 adversários</small></h3>
-        <label class="small">Limite <select id="limit">${[30, 40, 50].map((v) => `<option ${v === (team.limit || 40) ? "selected" : ""} value="${v}">${v}%</option>`).join("")}</select></label></div>
+    panel.innerHTML = `<h3>Quem vence o líder</h3>
+        <p class="muted small lead">O seu time contra 6 adversários típicos que o jogador pode levar, com as mesmas insígnias. Cada número é quanto o seu Pokémon vence aquele adversário em 300 lutas.</p>
+        <ul class="verdict">${verdict}</ul>
+        <div class="matrix-head"><span class="key lose">perde</span><span class="key mid">meio a meio</span><span class="key wall">muralha (80% ou mais)</span>
+          <label class="small">Conta como perder até <select id="limit">${[30, 40, 50].map((v) => `<option ${v === (team.limit || 40) ? "selected" : ""} value="${v}">${v}%</option>`).join("")}</select></label></div>
+        <div class="matrix-wrap"><table class="matrix"><tr><th></th>${foes.map((_, j) => `<th>${foeLabel(j)}</th>`).join("")}</tr>` +
+        mons.map((m, i) => `<tr><td class="who">${icon(names[i].sp)}${esc(names[i].name)}</td>${W[i].map(cell).join("")}</tr>`).join("") + `</table></div>
+        <h4>Tipos do time</h4>
         ${typeCard()}
-        <div class="seals">${seal}</div>
-        <p class="muted small">Vitória do líder em cada luta. Vermelho: o adversário vence (até ${Math.round(limit * 100)}%). Verde: muralha (80% ou mais).</p>
-        ${matrix}
-        <div class="team-cols"><div><p><b>Sozinhos</b></p><ul>${aloneHtml}</ul></div><div>${pairsHtml}</div></div>`;
+        <details class="more"><summary>Adversário por adversário, e quais duplas vencem</summary>
+          <div class="team-cols"><div><p><b>Cada adversário sozinho</b></p><ul>${aloneHtml}</ul></div><div>${pairsHtml}</div></div></details>`;
     $("limit").onchange = (e) => { team.limit = +e.target.value; save(); teamPanel(); };
 }
 
@@ -714,7 +728,7 @@ function fightPanel(mon, state) {
             <div class="fight-row">${icon(fsp)}<div class="fight-name"><b>${ROLES[f.role].key}</b><small>${esc(fsp.name)}</small></div>
             <div class="fight-bar"><i style="width:${pct}%"></i></div><b class="${cls}">${pct}%</b><small class="muted">${r.turns.toFixed(1)} turnos</small></div>${detail}</div>`;
     }).join("");
-    panel.innerHTML = `<h3>Teste de combate: ${esc(mon.nick || sp.name)} <small class="muted">300 lutas contra cada um · escolha outro na lista do time</small></h3>
+    panel.innerHTML = `<h3>Luta a luta: ${esc(mon.nick || sp.name)}</h3><p class="muted small">Escolha outro Pokémon na lista do time para ver as lutas dele. Clique num adversário para ver uma luta inteira.</p>
         <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
         ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
         <p class="muted small">Conta a ability e o item de cada um (Leftovers, Life Orb, Choice, Focus Sash...). Os dois jogam como treinadores espertos: setup quando é seguro, Toxic + Protect, cura na hora certa. É uma estimativa: sem trocas. Clique numa linha para ver uma luta.</p>`;
