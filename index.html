@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remnant · Team Builder</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=7">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -25,23 +25,33 @@
   <header class="top">
     <div class="brand">Remnant <span>Team Builder</span></div>
     <div class="settings">
-      <label title="O líder do ginásio N abre o que pede até N insígnias e tem 1 ponto a mais do que quem chega sem grind">Líder do ginásio
-        <select id="set-leader"></select>
-      </label>
-      <label>Insígnias
-        <select id="set-badges"></select>
-      </label>
-      <label class="check"><input id="set-league" type="checkbox"> Liga vencida</label>
-      <label title="1 ponto a cada 10 treinadores ou 20 selvagens vencidos, até 7">Pontos das lutas
-        <select id="set-steps"></select>
+      <label class="moment" title="Quantas insígnias você tem: decide quantos pontos cada Pokémon tem e o que abre na árvore">Momento do jogo
+        <select id="set-moment"></select>
       </label>
       <span id="points-total" class="pill"></span>
+      <details class="menu" id="tune">
+        <summary class="ghost-btn">Ajustes</summary>
+        <div class="menu-body">
+          <label>Pontos das lutas
+            <select id="set-steps"></select>
+            <small>1 ponto a cada 10 treinadores ou 20 selvagens vencidos, até 7.</small>
+          </label>
+          <label>Montar como líder do ginásio
+            <select id="set-leader"></select>
+            <small>O líder N abre o que pede até N insígnias e tem 1 ponto a mais do que quem chega sem grind.</small>
+          </label>
+        </div>
+      </details>
     </div>
     <div class="actions">
       <button id="btn-export">Exportar time</button>
-      <button id="btn-import">Importar</button>
+      <button id="btn-import" class="ghost">Importar</button>
       <button id="btn-new" class="ghost">Novo time</button>
     </div>
+    <nav class="tabs" role="tablist">
+      <button id="tab-build" role="tab" class="tab">Montar</button>
+      <button id="tab-analyze" role="tab" class="tab">Analisar o time</button>
+    </nav>
   </header>
 
   <div id="problems" class="problems" hidden></div>
@@ -81,6 +91,6 @@
   </div>
 </dialog>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>

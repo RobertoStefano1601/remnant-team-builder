@@ -20,6 +20,7 @@ const CAT = { P: "Físico", S: "Especial", X: "Status" };
 const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
 
 let G, team, selected = 0, selectedNode = 0, pending = null, popNode = -1;
+let view = sessionStorage.getItem("remnant-view") || "build", fichaOpen = false;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -123,7 +124,7 @@ function settle(mon) {
 // ---------------------------------------------------------------- o topo
 
 function setupHeader() {
-    $("set-badges").innerHTML = [...Array(9).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
+    setupMoment();      // (uma escolha só: quantas insígnias, ou a Liga vencida)
     $("set-steps").innerHTML = [...Array(8).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
     // (mudar as insígnias não apaga nada: o que não cabe fica guardado e volta se elas voltarem, até a próxima edição)
     const sync = () => {
@@ -135,12 +136,22 @@ function setupHeader() {
     $("set-leader").innerHTML = `<option value="0">Não</option>` + [...Array(8).keys()].map((i) => `<option value="${i + 1}">Ginásio ${i + 1}</option>`).join("");
     const hidePop = () => { if (popNode >= 0) { popNode = -1; $("node-pop").hidden = true; } };
     document.addEventListener("click", hidePop);
+    // (os menus de ajustes e de mais ações fecham ao clicar fora)
+    document.addEventListener("click", (e) => {
+        for (const d of document.querySelectorAll("details.menu[open]")) if (!d.contains(e.target)) d.open = false;
+    });
     document.addEventListener("keydown", (e) => e.key === "Escape" && hidePop());
     document.addEventListener("scroll", (e) => performance.now() > (render.quiet || 0) && !$("node-pop").contains(e.target) && hidePop(), true);
     $("set-leader").onchange = (e) => { team.settings.leader = +e.target.value; sync(); };
-    $("set-badges").onchange = (e) => { team.settings.badges = +e.target.value; sync(); };
+    $("set-moment").onchange = (e) => {
+        const v = e.target.value;
+        team.settings.league = v === "league";
+        team.settings.badges = v === "league" ? 8 : +v;
+        sync();
+    };
     $("set-steps").onchange = (e) => { team.settings.steps = +e.target.value; sync(); };
-    $("set-league").onchange = (e) => { team.settings.league = e.target.checked; if (team.settings.league) team.settings.badges = 8; sync(); };
+    $("tab-build").onclick = () => setView("build");
+    $("tab-analyze").onclick = () => setView("analyze");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -158,20 +169,43 @@ function setupHeader() {
     $("picker-type").onchange = renderPicker;
 }
 
+function setupMoment() {
+    $("set-moment").innerHTML = [...Array(9).keys()].map((b) => `<option value="${b}">${b === 0 ? "Começo (0 insígnias)" : b + (b === 1 ? " insígnia" : " insígnias")}</option>`).join("") +
+        `<option value="league">Liga vencida</option>`;
+}
+
+function setView(v) {
+    view = v;
+    sessionStorage.setItem("remnant-view", v);
+    popNode = -1;
+    $("node-pop").hidden = true;
+    render();
+    scrollTo(0, 0);
+}
+
 function renderHeader() {
     const s = team.settings;
     $("set-leader").value = s.leader || 0;
-    $("set-badges").value = s.leader ? s.leader : s.badges;
-    $("set-badges").disabled = s.league || !!s.leader;
+    const moment = $("set-moment");
+    if (s.leader) {
+        moment.innerHTML = `<option>Líder do ginásio ${s.leader}</option>`;
+        moment.disabled = true;
+    } else {
+        if (moment.disabled) { moment.disabled = false; setupMoment(); }
+        moment.value = s.league ? "league" : String(s.badges);
+    }
     $("set-steps").value = s.steps;
     $("set-steps").disabled = !!s.leader;
-    $("set-league").checked = s.league && !s.leader;
-    $("set-league").disabled = !!s.leader;
+    $("tune").classList.toggle("on", !!s.leader || s.steps !== 7);
+    $("tab-build").classList.toggle("on", view === "build");
+    $("tab-analyze").classList.toggle("on", view === "analyze");
+    $("tab-build").setAttribute("aria-selected", view === "build");
+    $("tab-analyze").setAttribute("aria-selected", view === "analyze");
     $("team-name").value = team.name || "";
     const b = G.badges(s);
-    $("points-total").textContent = s.leader
-        ? `Líder do ginásio ${s.leader}: abre o que pede até ${b} insígnia${b === 1 ? "" : "s"}, ${G.total(s)} pontos (quem chega sem grind tem ${G.total(s) - 1})`
-        : `${G.total(s)} pontos por Pokémon` + (s.league ? " · topo aberto" : ` · teto ${G.R.cap[b]}`);
+    $("points-total").innerHTML = s.leader
+        ? `<b>${G.total(s)}</b> pontos por Pokémon <span class="muted">· abre o que pede até ${b} insígnia${b === 1 ? "" : "s"}</span>`
+        : `<b>${G.total(s)}</b> pontos por Pokémon` + (s.league ? ` <span class="muted">· topo aberto</span>` : ` <span class="muted">· teto ${G.R.cap[b]}</span>`);
 }
 
 // ---------------------------------------------------------------- a lista do time
@@ -265,48 +299,64 @@ function render() {
     const tree = G.treeOf(state.species);
     const gender = mon.gender === 255 ? undefined : mon.gender;
     const points = G.points(state, team.settings);
-    ed.innerHTML = `
+    const head = `
       <div class="mon-head">
         ${icon(sp, 64)}
         <div class="mon-title">
-          <h2>${esc(sp.name)} ${[...new Set(sp.types)].map(typeChip).join("")}</h2>
-          <div class="muted">${esc(tree.key)} · caminho natural ${tree.path}</div>
+          <h2>${esc(mon.nick || sp.name)} ${[...new Set(sp.types)].map(typeChip).join("")}</h2>
+          <div class="muted">${esc(tree.key.replace(/ > /g, " → "))}</div>
         </div>
         <div class="mon-points"><b>${points}</b><span>pontos livres</span><small>${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
-      </div>
-      <div class="mon-fields">
-        <label>Apelido<input id="f-nick" value="${esc(mon.nick)}" maxlength="12"></label>
-        <label>Gênero<select id="f-gender">${genderOptions(G.E.species[mon.start], mon.gender)}</select></label>
-        <label>Natureza<select id="f-nature">${NATURES.map((n, i) => `<option value="${i}" ${i === mon.nature ? "selected" : ""}>${n}${natureNote(i)}</option>`).join("")}</select></label>
-        <label>Habilidade<select id="f-ability">${sp.abilities.map((a) => `<option value="${a}" ${a === mon.ability ? "selected" : ""}>${esc(G.E.abilities[a]?.name || a)}</option>`).join("")}</select></label>
-        <label>Item<input id="f-item" list="item-list" value="${esc(mon.item)}" placeholder="item segurado"><datalist id="item-list">${ITEM_LIST.map((i) => `<option value="${i}">`).join("")}</datalist></label>
-        <div class="mon-buttons">
-          <button id="f-export" class="ghost">Exportar este</button>
-          <button id="f-change" class="ghost">Trocar espécie</button>
-          <button id="f-reset" class="ghost">Zerar árvore</button>
-          <button id="f-remove" class="ghost danger">Tirar do time</button>
+        <details class="menu mon-menu">
+          <summary class="ghost-btn" aria-label="Mais ações">Mais</summary>
+          <div class="menu-body">
+            <button id="f-change" class="ghost">Trocar espécie</button>
+            <button id="f-export" class="ghost">Exportar só este</button>
+            <button id="f-reset" class="ghost">Zerar a árvore</button>
+            <button id="f-remove" class="ghost danger">Tirar do time</button>
+          </div>
+        </details>
+      </div>`;
+    if (view === "analyze") {
+        ed.innerHTML = `
+          <div class="panel team-panel" id="team-fight"><h3>Quem vence o líder</h3><p class="muted">Calculando…</p></div>
+          <div class="panel" id="fight-panel"><h3>Teste de combate</h3><p class="muted">Calculando…</p></div>`;
+        wireMenu(mon);
+        clearTimeout(render.fight);
+        render.fight = setTimeout(() => { teamPanel(); fightPanel(mon, state); }, 30);
+        if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
+        return;
+    }
+    const natureShort = NATURES[mon.nature] + natureNote(mon.nature);
+    ed.innerHTML = head + `
+      <details class="ficha" id="ficha" ${fichaOpen ? "open" : ""}>
+        <summary><span>Ficha</span><span class="ficha-sum muted">${esc(natureShort)} · ${esc(G.E.abilities[mon.ability]?.name || "sem habilidade")} · ${mon.item ? esc(mon.item) : "sem item"}${mon.nick ? " · " + esc(sp.name) : ""}</span></summary>
+        <div class="mon-fields">
+          <label>Apelido<input id="f-nick" value="${esc(mon.nick)}" maxlength="12" placeholder="${esc(sp.name)}"></label>
+          <label>Gênero<select id="f-gender">${genderOptions(G.E.species[mon.start], mon.gender)}</select></label>
+          <label>Natureza<select id="f-nature">${NATURES.map((n, i) => `<option value="${i}" ${i === mon.nature ? "selected" : ""}>${n}${natureNote(i)}</option>`).join("")}</select></label>
+          <label>Habilidade<select id="f-ability">${sp.abilities.map((a) => `<option value="${a}" ${a === mon.ability ? "selected" : ""}>${esc(G.E.abilities[a]?.name || a)}</option>`).join("")}</select></label>
+          <label>Item<input id="f-item" list="item-list" value="${esc(mon.item)}" placeholder="nenhum"><datalist id="item-list">${ITEM_LIST.map((i) => `<option value="${i}">`).join("")}</datalist></label>
         </div>
-      </div>
-      <p class="muted ability-desc">${esc(G.E.abilities[mon.ability]?.desc || "")}</p>
+        <p class="muted ability-desc">${esc(G.E.abilities[mon.ability]?.desc || "")}</p>
+      </details>
       <div class="work">
-        <div class="tree-wrap"><div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>
-          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado</div>
+        <div class="tree-wrap">
+          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez
+            <span class="legend-hint"><span class="hint-mouse">Passe o mouse para ver o que dá · clique para abrir ou fechar</span><span class="hint-touch">Toque num nó para abrir ou fechar · o que ele dá aparece ao lado</span></span></div>
+          <div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>
         </div>
         <div class="side">
           <div class="panel" id="node-panel">${nodePanel(mon, state, gender)}</div>
           <div class="panel">${statsPanel(mon, state)}</div>
           <div class="panel">${movesPanel(mon, state)}</div>
-          <div class="panel" id="fight-panel"><h3>Teste de combate</h3><p class="muted">Calculando…</p></div>
         </div>
-      </div>
-      <div class="panel team-panel" id="team-fight"><h3>Quem vence o líder</h3><p class="muted">Calculando…</p></div>`;
+      </div>`;
     wireEditor(mon, state, gender);
-    clearTimeout(render.fight);
-    render.fight = setTimeout(() => { fightPanel(mon, state); teamPanel(); }, 30);
     const node = tree.layout.nodes[selectedNode];
     const scroll = $("tree-scroll");
     if (scroll && keepTree !== undefined && render.keptFor === mon) scroll.scrollTop = keepTree;
-    else if (scroll && node) scroll.scrollTop = node.y * TILE - scroll.clientHeight / 2;
+    else if (scroll && node) scroll.scrollTop = node.y * TILE * ZOOM - scroll.clientHeight / 2;
     render.keptFor = mon;
     render.quiet = performance.now() + 200;
     if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
@@ -329,7 +379,7 @@ function natureNote(i) {
 
 // ---------------------------------------------------------------- a árvore
 
-const TILE = 12, NODE_W = 54, NODE_H = 21;
+const TILE = 12, NODE_W = 54, NODE_H = 21, ZOOM = 1.4;   // (a árvore aparece 40% maior que o desenho)
 
 function nodeState(state, gender, id) {
     const layout = G.treeOf(state.species).layout;
@@ -390,14 +440,16 @@ function treeSvg(state, gender, sp) {
         const sel = i === selectedNode ? " sel" : "";
         const style = st === "open" ? `style="--lit:${lit}"` : "";
         if (SMALL.has(n.kind)) {
-            return `<g class="nd ${st}${sel}" data-id="${i}" ${style}><circle cx="${px(n)}" cy="${py(n)}" r="10"/><text x="${px(n)}" y="${py(n) + 3}">${esc(label)}</text></g>`;
+            // (o nome inteiro, não a sigla: VIGOR, REFLEX, GUARD...)
+            const full = KIND_NAME[n.kind];
+            return `<g class="nd small ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - 23}" y="${py(n) - 9}" width="46" height="18" rx="9"/><text x="${px(n)}" y="${py(n) + 2.5}">${esc(full)}</text></g>`;
         }
         const w = n.kind === "EVOLVE" ? 68 : NODE_W, h = n.kind === "EVOLVE" ? 24 : NODE_H;
         return `<g class="nd big ${n.kind.toLowerCase()} ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="7"/>` +
             `<text x="${px(n)}" y="${py(n) + 3}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
     }).join("");
     const cols = [["DEFENSE", 5], ["SUPPORT", 15], ["ATTACK", 25]].map(([t, x]) => `<text class="col" x="${x * TILE}" y="${TILE * 0.9}">${t}</text>`).join("");
-    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${lines.join("")}${nodes}</svg>`;
+    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W * ZOOM}" height="${H * ZOOM}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${lines.join("")}${nodes}</svg>`;
 }
 
 // ---------------------------------------------------------------- o painel do nó
@@ -663,7 +715,7 @@ function fightPanel(mon, state) {
             <div class="fight-row">${icon(fsp)}<div class="fight-name"><b>${ROLES[f.role].key}</b><small>${esc(fsp.name)}</small></div>
             <div class="fight-bar"><i style="width:${pct}%"></i></div><b class="${cls}">${pct}%</b><small class="muted">${r.turns.toFixed(1)} turnos</small></div>${detail}</div>`;
     }).join("");
-    panel.innerHTML = `<h3>Teste de combate <small class="muted">300 lutas contra cada um</small></h3>
+    panel.innerHTML = `<h3>Teste de combate: ${esc(mon.nick || sp.name)} <small class="muted">300 lutas contra cada um · escolha outro na lista do time</small></h3>
         <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
         ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
         <p class="muted small">Conta a ability e o item de cada um (Leftovers, Life Orb, Choice, Focus Sash...). Os dois jogam como treinadores espertos: setup quando é seguro, Toxic + Protect, cura na hora certa. É uma estimativa: sem trocas. Clique numa linha para ver uma luta.</p>`;
@@ -752,13 +804,9 @@ function wireActions(mon, state, gender, root) {
     }
 }
 
-function wireEditor(mon, state, gender) {
-    const changed = (lost = 0) => { save(); render(); if (lost) toast(`${lost} nó(s) fecharam junto.`); };
-    $("f-nick").oninput = (e) => { mon.nick = e.target.value; save(); renderTeam(); };
-    $("f-item").onchange = (e) => { mon.item = e.target.value; save(); render(); };
-    $("f-nature").onchange = (e) => { mon.nature = +e.target.value; changed(); };
-    $("f-ability").onchange = (e) => { mon.ability = e.target.value; changed(); };
-    $("f-gender").onchange = (e) => { mon.gender = +e.target.value; changed(settle(mon)); };
+function wireMenu(mon) {
+    const changed = () => { save(); render(); };
+    if (!$("f-change")) return;
     $("f-export").onclick = () => exportDialog({ ...team, mons: [mon] }, "pokemon");
     $("f-change").onclick = () => openPicker(selected);
     $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.history = []; mon.moves = []; selectedNode = 0; changed(); } };
@@ -768,6 +816,17 @@ function wireEditor(mon, state, gender) {
         selected = Math.max(0, selected - 1);
         changed();
     };
+}
+
+function wireEditor(mon, state, gender) {
+    const changed = (lost = 0) => { save(); render(); if (lost) toast(`${lost} nó(s) fecharam junto.`); };
+    $("f-nick").oninput = (e) => { mon.nick = e.target.value; save(); renderTeam(); };
+    $("f-item").onchange = (e) => { mon.item = e.target.value; save(); render(); };
+    $("f-nature").onchange = (e) => { mon.nature = +e.target.value; changed(); };
+    $("f-ability").onchange = (e) => { mon.ability = e.target.value; changed(); };
+    $("f-gender").onchange = (e) => { mon.gender = +e.target.value; changed(settle(mon)); };
+    wireMenu(mon);
+    $("ficha").ontoggle = (e) => { fichaOpen = e.target.open; };
     const tip = $("node-tip");
     for (const g of document.querySelectorAll(".nd")) {
         g.onclick = (e) => { e.stopPropagation(); tip.hidden = true; clickNode(mon, state, gender, +g.dataset.id); };
