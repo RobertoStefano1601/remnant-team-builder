@@ -1,0 +1,1410 @@
+{
+"BULBASAUR": {
+"text": "Leech Seed drains a quarter of the foe's HP each turn, not an eighth.",
+"gives": [
+"MOVE_LEECH_SEED"
+]
+},
+"IVYSAUR": {
+"text": "In the sun, it heals an eighth of its HP each turn.",
+"gives": []
+},
+"CHARMANDER": {
+"text": "Its tail flame never goes out: never burned, and rain doesn't dim its fire.",
+"gives": []
+},
+"CHARMELEON": {
+"text": "When hit, a 50% chance that its Attack goes up.",
+"gives": []
+},
+"SQUIRTLE": {
+"text": "Never takes a critical hit. Withdraw raises its Sp. Def too.",
+"gives": [
+"MOVE_WITHDRAW"
+]
+},
+"WARTORTLE": {
+"text": "A sign of long life: its Defense goes up every 3 turns out (3 times at most).",
+"gives": []
+},
+"CATERPIE": {
+"text": "String Shot also keeps the foe from switching out.",
+"gives": [
+"MOVE_STRING_SHOT"
+]
+},
+"METAPOD": {
+"text": "Harden raises its Defense and Sp. Def by two stages each.",
+"gives": [
+"MOVE_HARDEN"
+]
+},
+"WEEDLE": {
+"text": "Poison Sting always poisons.",
+"gives": [
+"MOVE_POISON_STING"
+]
+},
+"KAKUNA": {
+"text": "Harden also heals a quarter of its HP.",
+"gives": [
+"MOVE_HARDEN"
+]
+},
+"PIDGEY": {
+"text": "It can never be trapped and always flees. Quick Attack is 50% stronger.",
+"gives": [
+"MOVE_QUICK_ATTACK"
+]
+},
+"PIDGEOTTO": {
+"text": "Knocking a foe out raises its Speed.",
+"gives": []
+},
+"RATTATA": {
+"text": "Super Fang goes first.",
+"gives": [
+"MOVE_SUPER_FANG"
+]
+},
+"SPEAROW": {
+"text": "Pursuit goes first.",
+"gives": [
+"MOVE_PURSUIT"
+]
+},
+"EKANS": {
+"text": "Glare never misses, and its moves hit paralyzed foes 50% harder.",
+"gives": [
+"MOVE_GLARE"
+]
+},
+"PIKACHU": {
+"text": "It comes charged: its first Electric move in a battle hits for double.",
+"gives": []
+},
+"SANDSHREW": {
+"text": "Defense Curl raises its Defense by two and heals an eighth of its HP.",
+"gives": [
+"MOVE_DEFENSE_CURL"
+]
+},
+"NIDORAN_F": {
+"text": "Double Kick poisons 30% of the time.",
+"gives": [
+"MOVE_DOUBLE_KICK"
+]
+},
+"NIDORINA": {
+"text": "Coming in, it scatters toxic spikes on the foe's side.",
+"gives": []
+},
+"NIDORAN_M": {
+"text": "Its horn moves are 50% stronger.",
+"gives": [
+"MOVE_HORN_ATTACK"
+]
+},
+"NIDORINO": {
+"text": "Knocking a foe out raises its Attack.",
+"gives": []
+},
+"CLEFAIRY": {
+"text": "Metronome only picks moves of 80 power or more.",
+"gives": [
+"MOVE_METRONOME"
+]
+},
+"VULPIX": {
+"text": "Will-O-Wisp never misses.",
+"gives": [
+"MOVE_WILL_O_WISP"
+]
+},
+"JIGGLYPUFF": {
+"text": "Sing hits 90% of the time.",
+"gives": [
+"MOVE_SING"
+]
+},
+"ZUBAT": {
+"text": "Supersonic never misses.",
+"gives": [
+"MOVE_SUPERSONIC"
+]
+},
+"GOLBAT": {
+"text": "Draining moves give back all of the damage they do.",
+"gives": [
+"MOVE_LEECH_LIFE"
+]
+},
+"ODDISH": {
+"text": "Sleep Powder, Stun Spore and Poison Powder never miss.",
+"gives": [
+"MOVE_SLEEP_POWDER",
+"MOVE_STUN_SPORE",
+"MOVE_POISON_POWDER"
+]
+},
+"GLOOM": {
+"text": "Coming in, its smell lowers the foe's Attack and Sp. Atk.",
+"gives": []
+},
+"PARAS": {
+"text": "Its mushrooms feed: each turn it takes a 16th of the foe's HP for itself.",
+"gives": []
+},
+"VENONAT": {
+"text": "Radar eyes: its accuracy never drops, and it ignores the foe's evasion.",
+"gives": []
+},
+"DIGLETT": {
+"text": "Dig hits at once, with no turn underground.",
+"gives": [
+"MOVE_DIG"
+]
+},
+"MEOWTH": {
+"text": "Pay Day has 80 power, and using it doubles the prize money.",
+"gives": [
+"MOVE_PAY_DAY"
+]
+},
+"PSYDUCK": {
+"text": "Never hurts itself in confusion, and confused, its Sp. Atk is 50% higher.",
+"gives": []
+},
+"MANKEY": {
+"text": "Fury Swipes always hits 5 times.",
+"gives": [
+"MOVE_FURY_SWIPES"
+]
+},
+"GROWLITHE": {
+"text": "Loyal: with a teammate down, it comes in with its Attack and Speed up.",
+"gives": []
+},
+"POLIWAG": {
+"text": "Hypnosis hits 80% of the time.",
+"gives": [
+"MOVE_HYPNOSIS"
+]
+},
+"POLIWHIRL": {
+"text": "Belly Drum costs a quarter of its HP, not half.",
+"gives": [
+"MOVE_BELLY_DRUM"
+]
+},
+"ABRA": {
+"text": "Once a battle, it teleports away from the hit that would knock it out.",
+"gives": []
+},
+"KADABRA": {
+"text": "Its Reflect and Light Screen last 8 turns.",
+"gives": [
+"MOVE_REFLECT",
+"MOVE_LIGHT_SCREEN"
+]
+},
+"MACHOP": {
+"text": "Its Fighting moves break screens, and foes can never lower its stats.",
+"gives": []
+},
+"MACHOKE": {
+"text": "Below half HP it takes the belt off: Attack up two stages (once).",
+"gives": []
+},
+"BELLSPROUT": {
+"text": "Vine Whip goes first.",
+"gives": [
+"MOVE_VINE_WHIP"
+]
+},
+"WEEPINBELL": {
+"text": "Acid always lowers the foe's Sp. Def.",
+"gives": [
+"MOVE_ACID"
+]
+},
+"TENTACOOL": {
+"text": "Its Water moves poison 20% of the time.",
+"gives": []
+},
+"GEODUDE": {
+"text": "Once a battle, it lives through its own Explosion, with 1 HP.",
+"gives": [
+"MOVE_EXPLOSION"
+]
+},
+"GRAVELER": {
+"text": "Rollout starts at double power and never misses.",
+"gives": [
+"MOVE_ROLLOUT"
+]
+},
+"PONYTA": {
+"text": "Each Fire move it uses raises its Speed.",
+"gives": []
+},
+"SLOWPOKE": {
+"text": "It ignores what the foe has raised.",
+"gives": []
+},
+"MAGNEMITE": {
+"text": "Electric moves heal it a quarter of its HP instead of hurting it.",
+"gives": []
+},
+"MAGNETON": {
+"text": "Zap Cannon never misses.",
+"gives": [
+"MOVE_ZAP_CANNON"
+]
+},
+"DODUO": {
+"text": "Two heads: its beak moves hit twice, with half the power each.",
+"gives": [
+"MOVE_PECK",
+"MOVE_DRILL_PECK"
+]
+},
+"SEEL": {
+"text": "Headbutt is 50% stronger and flinches twice as often.",
+"gives": [
+"MOVE_HEADBUTT"
+]
+},
+"GRIMER": {
+"text": "Minimize also heals a quarter of its HP.",
+"gives": [
+"MOVE_MINIMIZE"
+]
+},
+"SHELLDER": {
+"text": "Clamp always holds 5 turns, taking a sixth of the foe's HP each.",
+"gives": [
+"MOVE_CLAMP"
+]
+},
+"GASTLY": {
+"text": "Curse costs it no HP, and its Ghost moves keep the foe from switching.",
+"gives": [
+"MOVE_CURSE"
+]
+},
+"HAUNTER": {
+"text": "Its Ghost moves go through Protect and substitutes.",
+"gives": []
+},
+"ONIX": {
+"text": "Each physical hit it takes raises its Defense.",
+"gives": []
+},
+"DROWZEE": {
+"text": "Dream Eater gives back all of the damage it does.",
+"gives": [
+"MOVE_DREAM_EATER"
+]
+},
+"KRABBY": {
+"text": "Crabhammer is always a critical hit.",
+"gives": [
+"MOVE_CRABHAMMER"
+]
+},
+"VOLTORB": {
+"text": "It looks like a Poké Ball: the first hit on it in a battle misses.",
+"gives": []
+},
+"EXEGGCUTE": {
+"text": "Barrage and Bullet Seed always hit 5 times.",
+"gives": [
+"MOVE_BARRAGE",
+"MOVE_BULLET_SEED"
+]
+},
+"CUBONE": {
+"text": "The bone: its physical moves are 50% stronger.",
+"gives": []
+},
+"LICKITUNG": {
+"text": "Lick always paralyzes.",
+"gives": [
+"MOVE_LICK"
+]
+},
+"KOFFING": {
+"text": "Smog always poisons.",
+"gives": [
+"MOVE_SMOG"
+]
+},
+"RHYHORN": {
+"text": "At full HP, it lives through any hit with 1 HP.",
+"gives": []
+},
+"RHYDON": {
+"text": "Its Ground moves hit foes that fly or float.",
+"gives": []
+},
+"CHANSEY": {
+"text": "Soft-Boiled also cures its status.",
+"gives": [
+"MOVE_SOFT_BOILED"
+]
+},
+"TANGELA": {
+"text": "A physical hit tears off vines: its Speed goes up.",
+"gives": []
+},
+"HORSEA": {
+"text": "Smokescreen lowers accuracy by two and raises its own Speed.",
+"gives": [
+"MOVE_SMOKESCREEN"
+]
+},
+"SEADRA": {
+"text": "Agility raises its Sp. Atk too.",
+"gives": [
+"MOVE_AGILITY"
+]
+},
+"GOLDEEN": {
+"text": "Megahorn never misses.",
+"gives": [
+"MOVE_MEGAHORN"
+]
+},
+"STARYU": {
+"text": "Below half HP, its core heals a 16th of its HP each turn.",
+"gives": []
+},
+"SCYTHER": {
+"text": "Its slicing moves are 30% stronger.",
+"gives": []
+},
+"ELECTABUZZ": {
+"text": "Thunder Punch is 50% stronger and paralyzes 30% of the time.",
+"gives": [
+"MOVE_THUNDER_PUNCH"
+]
+},
+"MAGMAR": {
+"text": "Its body is 1,200 degrees: Ice moves do half, and it never freezes.",
+"gives": []
+},
+"MAGIKARP": {
+"text": "Once a battle it lives through a hit with 1 HP: then Flail is at its best.",
+"gives": [
+"MOVE_FLAIL"
+]
+},
+"EEVEE": {
+"text": "Coming in, it takes the type of the eeveelution that best resists the foe.",
+"gives": []
+},
+"PORYGON": {
+"text": "Conversion raises its Sp. Atk and Speed too.",
+"gives": [
+"MOVE_CONVERSION"
+]
+},
+"OMANYTE": {
+"text": "Shell Smash only lowers its Defense.",
+"gives": [
+"MOVE_SHELL_SMASH"
+]
+},
+"KABUTO": {
+"text": "Ancient Power always raises all its stats.",
+"gives": [
+"MOVE_ANCIENT_POWER"
+]
+},
+"DRATINI": {
+"text": "Outrage never leaves it confused.",
+"gives": [
+"MOVE_OUTRAGE"
+]
+},
+"DRAGONAIR": {
+"text": "Rain Dance, Sunny Day or Hail raise its Sp. Atk and Speed.",
+"gives": [
+"MOVE_RAIN_DANCE"
+]
+},
+"CHIKORITA": {
+"text": "Sweet Scent also lowers the foe's Attack.",
+"gives": [
+"MOVE_SWEET_SCENT"
+]
+},
+"BAYLEEF": {
+"text": "Aromatherapy also heals a quarter of its HP.",
+"gives": [
+"MOVE_AROMATHERAPY"
+]
+},
+"CYNDAQUIL": {
+"text": "Below half HP its flames flare up: its Speed goes up (once).",
+"gives": []
+},
+"QUILAVA": {
+"text": "Coming in, its heat lowers the foe's Speed.",
+"gives": []
+},
+"TOTODILE": {
+"text": "Its biting moves are 50% stronger.",
+"gives": [
+"MOVE_BITE"
+]
+},
+"CROCONAW": {
+"text": "Once it bites it won't let go: Bite and Crunch keep the foe in.",
+"gives": [
+"MOVE_BITE",
+"MOVE_CRUNCH"
+]
+},
+"SENTRET": {
+"text": "Always on the lookout: it never flinches.",
+"gives": []
+},
+"HOOTHOOT": {
+"text": "Its inner clock: it always wakes up the next turn.",
+"gives": []
+},
+"LEDYBA": {
+"text": "Comet Punch always hits 5 times.",
+"gives": [
+"MOVE_COMET_PUNCH"
+]
+},
+"SPINARAK": {
+"text": "Coming in, it spins a sticky web on the foe's side.",
+"gives": []
+},
+"CHINCHOU": {
+"text": "Confuse Ray never misses, and Spark paralyzes 30% of the time.",
+"gives": [
+"MOVE_CONFUSE_RAY",
+"MOVE_SPARK"
+]
+},
+"PICHU": {
+"text": "Its Electric moves hit for double, but it takes an 8th of its HP back.",
+"gives": []
+},
+"CLEFFA": {
+"text": "Charm lowers the foe's Attack by three.",
+"gives": [
+"MOVE_CHARM"
+]
+},
+"IGGLYBUFF": {
+"text": "A bouncy body: moves that touch it lose 30% of their power.",
+"gives": []
+},
+"TOGEPI": {
+"text": "Wish heals three quarters of the HP, not half.",
+"gives": [
+"MOVE_WISH"
+]
+},
+"TOGETIC": {
+"text": "Coming in, it cures the whole team's status (once a battle).",
+"gives": []
+},
+"NATU": {
+"text": "Future Sight lands the very next turn.",
+"gives": [
+"MOVE_FUTURE_SIGHT"
+]
+},
+"MAREEP": {
+"text": "Its wool charges up: after a hit, its next Electric move hits for double.",
+"gives": []
+},
+"FLAAFFY": {
+"text": "Thunder Wave never misses.",
+"gives": [
+"MOVE_THUNDER_WAVE"
+]
+},
+"MARILL": {
+"text": "Its tail floats: Ground moves and spikes don't touch it.",
+"gives": []
+},
+"HOPPIP": {
+"text": "Light as a feather: holding nothing, its Speed is 50% higher.",
+"gives": []
+},
+"SKIPLOOM": {
+"text": "In the sun its flower opens: its Sp. Atk is 50% higher.",
+"gives": []
+},
+"AIPOM": {
+"text": "Covet and Thief are 50% stronger.",
+"gives": [
+"MOVE_COVET",
+"MOVE_THIEF"
+]
+},
+"SUNKERN": {
+"text": "Endure always works, even used again and again.",
+"gives": [
+"MOVE_ENDURE"
+]
+},
+"YANMA": {
+"text": "Double Team raises its evasion by two.",
+"gives": [
+"MOVE_DOUBLE_TEAM"
+]
+},
+"WOOPER": {
+"text": "Its slimy skin: whoever touches it loses Speed.",
+"gives": []
+},
+"MURKROW": {
+"text": "A bad omen: whoever knocks it out loses Attack and Sp. Atk.",
+"gives": []
+},
+"MISDREAVUS": {
+"text": "Astonish flinches twice as often.",
+"gives": [
+"MOVE_ASTONISH"
+]
+},
+"PINECO": {
+"text": "Coming in, it scatters spikes on the foe's side.",
+"gives": []
+},
+"GLIGAR": {
+"text": "It glides in: on its first turn out, its contact moves are 50% stronger.",
+"gives": []
+},
+"SNUBBULL": {
+"text": "Scary Face never misses and lowers the foe's Attack too.",
+"gives": [
+"MOVE_SCARY_FACE"
+]
+},
+"SNEASEL": {
+"text": "An ambush: acting first in a turn, its Dark moves are 50% stronger.",
+"gives": [
+"MOVE_FEINT_ATTACK"
+]
+},
+"TEDDIURSA": {
+"text": "Fake Tears also lowers the foe's Attack.",
+"gives": [
+"MOVE_FAKE_TEARS"
+]
+},
+"SLUGMA": {
+"text": "A body of lava: whoever touches it loses an 8th of its HP.",
+"gives": []
+},
+"SWINUB": {
+"text": "In hail or snow, its Speed doubles.",
+"gives": []
+},
+"PILOSWINE": {
+"text": "It charges blind: Take Down and Ice Fang never miss, no Take Down recoil.",
+"gives": [
+"MOVE_TAKE_DOWN",
+"MOVE_ICE_FANG"
+]
+},
+"REMORAID": {
+"text": "A sure aim: Water Gun, Bubble Beam and Hydro Pump never miss.",
+"gives": [
+"MOVE_WATER_GUN",
+"MOVE_BUBBLE_BEAM",
+"MOVE_HYDRO_PUMP"
+]
+},
+"HOUNDOUR": {
+"text": "Howl raises its Sp. Atk too.",
+"gives": [
+"MOVE_HOWL"
+]
+},
+"PHANPY": {
+"text": "A super effective hit raises its Defense.",
+"gives": []
+},
+"PORYGON2": {
+"text": "It learns: after a hit of a type, it takes half from that type.",
+"gives": []
+},
+"TYROGUE": {
+"text": "It trains as it fights: each hit it lands raises its Attack (twice at most).",
+"gives": []
+},
+"SMOOCHUM": {
+"text": "Sweet Kiss never misses.",
+"gives": [
+"MOVE_SWEET_KISS"
+]
+},
+"ELEKID": {
+"text": "Charge raises its Sp. Atk too.",
+"gives": [
+"MOVE_CHARGE"
+]
+},
+"MAGBY": {
+"text": "Hot breath: Smog burns 40% of the time, instead of poisoning.",
+"gives": [
+"MOVE_SMOG"
+]
+},
+"LARVITAR": {
+"text": "It eats soil: Ground moves heal it a quarter of its HP.",
+"gives": []
+},
+"PUPITAR": {
+"text": "Iron Defense raises its Speed too: the gas in its shell.",
+"gives": [
+"MOVE_IRON_DEFENSE"
+]
+},
+"TREECKO": {
+"text": "Its feet cling: nothing can force it to switch out.",
+"gives": []
+},
+"GROVYLE": {
+"text": "Its slicing moves land critical hits more often.",
+"gives": [
+"MOVE_LEAF_BLADE"
+]
+},
+"TORCHIC": {
+"text": "Ember burns 30% of the time, and it never freezes.",
+"gives": [
+"MOVE_EMBER"
+]
+},
+"COMBUSKEN": {
+"text": "Its kicks are 30% stronger.",
+"gives": [
+"MOVE_DOUBLE_KICK",
+"MOVE_BLAZE_KICK"
+]
+},
+"MUDKIP": {
+"text": "Its fin senses them coming: moves that go first can't touch it.",
+"gives": []
+},
+"MARSHTOMP": {
+"text": "Mud Shot lowers the foe's Speed by two.",
+"gives": [
+"MOVE_MUD_SHOT"
+]
+},
+"POOCHYENA": {
+"text": "Its biting moves make the foe flinch more often.",
+"gives": [
+"MOVE_BITE"
+]
+},
+"ZIGZAGOON": {
+"text": "The zigzag: it comes in with its evasion up.",
+"gives": []
+},
+"WURMPLE": {
+"text": "String Shot lowers the foe's Speed by three.",
+"gives": [
+"MOVE_STRING_SHOT"
+]
+},
+"SILCOON": {
+"text": "Still in its cocoon: its Sp. Def goes up every 2 turns (3 times at most).",
+"gives": []
+},
+"CASCOON": {
+"text": "Whoever hits it is poisoned 20% of the time.",
+"gives": []
+},
+"LOTAD": {
+"text": "Absorb and Mega Drain are 50% stronger.",
+"gives": [
+"MOVE_ABSORB",
+"MOVE_MEGA_DRAIN"
+]
+},
+"LOMBRE": {
+"text": "Fake Out works on any turn.",
+"gives": [
+"MOVE_FAKE_OUT"
+]
+},
+"SEEDOT": {
+"text": "It looks like a nut: Grass moves don't touch it, and above half HP it takes less.",
+"gives": []
+},
+"NUZLEAF": {
+"text": "Grass Whistle hits 80%, sleeping foes take 50% more, and it heals a little.",
+"gives": [
+"MOVE_GRASS_WHISTLE"
+]
+},
+"TAILLOW": {
+"text": "Brave: its moves are 30% stronger on foes with more max HP than it.",
+"gives": []
+},
+"WINGULL": {
+"text": "Its Tailwind lasts 6 turns.",
+"gives": [
+"MOVE_TAILWIND"
+]
+},
+"RALTS": {
+"text": "It feels the hit coming: super effective moves do a quarter less.",
+"gives": []
+},
+"KIRLIA": {
+"text": "At full HP, its Psychic moves are 30% stronger.",
+"gives": []
+},
+"SURSKIT": {
+"text": "It skates on water: Water moves do half to it.",
+"gives": []
+},
+"SHROOMISH": {
+"text": "Its draining moves give back all the damage and cure it; it heals a little.",
+"gives": [
+"MOVE_MEGA_DRAIN"
+]
+},
+"SLAKOTH": {
+"text": "Rest puts it to sleep for one turn only.",
+"gives": [
+"MOVE_REST"
+]
+},
+"VIGOROTH": {
+"text": "It can't sit still: each turn it attacks, its Speed goes up.",
+"gives": []
+},
+"NINCADA": {
+"text": "Coming in, it leaves its old shell as a substitute, at no cost (once).",
+"gives": []
+},
+"WHISMUR": {
+"text": "Its sound moves are 30% stronger.",
+"gives": [
+"MOVE_UPROAR"
+]
+},
+"LOUDRED": {
+"text": "Stomp flinches twice as often.",
+"gives": [
+"MOVE_STOMP"
+]
+},
+"MAKUHITA": {
+"text": "Arm Thrust always hits 5 times.",
+"gives": [
+"MOVE_ARM_THRUST"
+]
+},
+"AZURILL": {
+"text": "Splash raises its Defense and Sp. Def.",
+"gives": [
+"MOVE_SPLASH"
+]
+},
+"NOSEPASS": {
+"text": "Its Rock moves never miss.",
+"gives": []
+},
+"SKITTY": {
+"text": "Attract works on anyone, whatever the gender.",
+"gives": [
+"MOVE_ATTRACT"
+]
+},
+"ARON": {
+"text": "It eats iron: Steel moves heal it a quarter of its HP.",
+"gives": []
+},
+"LAIRON": {
+"text": "Iron Head and Head Smash are 30% stronger.",
+"gives": [
+"MOVE_IRON_HEAD"
+]
+},
+"MEDITITE": {
+"text": "Meditate raises its Attack by two.",
+"gives": [
+"MOVE_MEDITATE"
+]
+},
+"ELECTRIKE": {
+"text": "Friction: each contact move it lands raises its Speed.",
+"gives": []
+},
+"ROSELIA": {
+"text": "Its Grass moves poison 20% of the time.",
+"gives": []
+},
+"GULPIN": {
+"text": "Stockpile also heals an eighth of its HP.",
+"gives": [
+"MOVE_STOCKPILE"
+]
+},
+"CARVANHA": {
+"text": "Its bites are 50% stronger on foes below half HP.",
+"gives": []
+},
+"WAILMER": {
+"text": "Water Spout always has its full power.",
+"gives": [
+"MOVE_WATER_SPOUT"
+]
+},
+"NUMEL": {
+"text": "Magnitude is always 7 or more.",
+"gives": [
+"MOVE_MAGNITUDE"
+]
+},
+"SPOINK": {
+"text": "Bounce hits at once, with no turn in the air.",
+"gives": [
+"MOVE_BOUNCE"
+]
+},
+"TRAPINCH": {
+"text": "Sand Tomb always holds 5 turns, taking a sixth of the foe's HP each.",
+"gives": [
+"MOVE_SAND_TOMB"
+]
+},
+"VIBRAVA": {
+"text": "Screech lowers the foe's Defense by three.",
+"gives": [
+"MOVE_SCREECH"
+]
+},
+"CACNEA": {
+"text": "In a sandstorm it takes no damage and heals an eighth each turn.",
+"gives": []
+},
+"SWABLU": {
+"text": "Its Safeguard and Mist last 8 turns.",
+"gives": [
+"MOVE_SAFEGUARD",
+"MOVE_MIST"
+]
+},
+"BARBOACH": {
+"text": "It feels the quakes coming: Ground moves do half to it.",
+"gives": []
+},
+"CORPHISH": {
+"text": "Vice Grip and Crabhammer never miss.",
+"gives": [
+"MOVE_CRABHAMMER"
+]
+},
+"BALTOY": {
+"text": "Rapid Spin raises its Defense too.",
+"gives": [
+"MOVE_RAPID_SPIN"
+]
+},
+"LILEEP": {
+"text": "Ingrain heals an eighth of its HP each turn.",
+"gives": [
+"MOVE_INGRAIN"
+]
+},
+"ANORITH": {
+"text": "Metal Claw always raises its Attack.",
+"gives": [
+"MOVE_METAL_CLAW"
+]
+},
+"FEEBAS": {
+"text": "Each turn it cures its own status and heals an eighth of its HP.",
+"gives": []
+},
+"SHUPPET": {
+"text": "A grudge: the move that knocks it out loses all its PP.",
+"gives": []
+},
+"DUSKULL": {
+"text": "Disable never misses and lasts until the foe leaves.",
+"gives": [
+"MOVE_DISABLE"
+]
+},
+"DUSCLOPS": {
+"text": "A hollow body: Ghost moves heal it a quarter of its HP.",
+"gives": []
+},
+"WYNAUT": {
+"text": "Counter and Mirror Coat strike back 2.5 times as hard.",
+"gives": [
+"MOVE_COUNTER",
+"MOVE_MIRROR_COAT"
+]
+},
+"SNORUNT": {
+"text": "Hail doesn't hurt it, and Powder Snow freezes 30% of the time.",
+"gives": [
+"MOVE_POWDER_SNOW"
+]
+},
+"SPHEAL": {
+"text": "Its Rollout is an Ice move.",
+"gives": [
+"MOVE_ROLLOUT"
+]
+},
+"SEALEO": {
+"text": "Encore never misses and lasts 6 turns.",
+"gives": [
+"MOVE_ENCORE"
+]
+},
+"CLAMPERL": {
+"text": "Its shell: above half HP, physical moves do half to it.",
+"gives": []
+},
+"BAGON": {
+"text": "Headbutt and Zen Headbutt never miss.",
+"gives": [
+"MOVE_HEADBUTT",
+"MOVE_ZEN_HEADBUTT"
+]
+},
+"SHELGON": {
+"text": "Protect always works, even used again and again.",
+"gives": [
+"MOVE_PROTECT"
+]
+},
+"BELDUM": {
+"text": "Each Take Down raises its Defense.",
+"gives": [
+"MOVE_TAKE_DOWN"
+]
+},
+"METANG": {
+"text": "Its Magnet Rise lasts until it leaves.",
+"gives": [
+"MOVE_MAGNET_RISE"
+]
+},
+"TURTWIG": {
+"text": "Withdraw also heals a quarter of its HP.",
+"gives": [
+"MOVE_WITHDRAW"
+]
+},
+"GROTLE": {
+"text": "Leech Seed also lowers the foe's Speed.",
+"gives": [
+"MOVE_LEECH_SEED"
+]
+},
+"CHIMCHAR": {
+"text": "Ember and Flame Wheel burn 30% of the time.",
+"gives": [
+"MOVE_EMBER",
+"MOVE_FLAME_WHEEL"
+]
+},
+"MONFERNO": {
+"text": "Mach Punch is 50% stronger.",
+"gives": [
+"MOVE_MACH_PUNCH"
+]
+},
+"PIPLUP": {
+"text": "Bubble always lowers the foe's Speed.",
+"gives": [
+"MOVE_BUBBLE"
+]
+},
+"PRINPLUP": {
+"text": "Fury Attack always hits 5 times.",
+"gives": [
+"MOVE_FURY_ATTACK"
+]
+},
+"STARLY": {
+"text": "Wing Attack is 50% stronger.",
+"gives": [
+"MOVE_WING_ATTACK"
+]
+},
+"STARAVIA": {
+"text": "Whirlwind never misses and raises its Speed.",
+"gives": [
+"MOVE_WHIRLWIND"
+]
+},
+"BIDOOF": {
+"text": "Yawn puts the foe to sleep at the end of that same turn.",
+"gives": [
+"MOVE_YAWN"
+]
+},
+"KRICKETOT": {
+"text": "Bug Bite is 50% stronger and heals an eighth of its HP.",
+"gives": [
+"MOVE_BUG_BITE"
+]
+},
+"SHINX": {
+"text": "Spark is 50% stronger.",
+"gives": [
+"MOVE_SPARK"
+]
+},
+"LUXIO": {
+"text": "Thunder Fang paralyzes and flinches 30% of the time each.",
+"gives": [
+"MOVE_THUNDER_FANG"
+]
+},
+"BUDEW": {
+"text": "A closed bud: at full HP, special moves do half to it.",
+"gives": []
+},
+"CRANIDOS": {
+"text": "Its head moves are 30% stronger.",
+"gives": [
+"MOVE_HEADBUTT",
+"MOVE_ZEN_HEADBUTT"
+]
+},
+"SHIELDON": {
+"text": "Its face is a shield: physical moves do a quarter less to it.",
+"gives": []
+},
+"COMBEE": {
+"text": "Bug Bite heals a quarter of its HP.",
+"gives": [
+"MOVE_BUG_BITE"
+]
+},
+"BUIZEL": {
+"text": "Aqua Jet is 50% stronger.",
+"gives": [
+"MOVE_AQUA_JET"
+]
+},
+"CHERUBI": {
+"text": "Morning Sun always heals two thirds of its HP.",
+"gives": [
+"MOVE_MORNING_SUN"
+]
+},
+"DRIFLOON": {
+"text": "Ominous Wind always raises all its stats.",
+"gives": [
+"MOVE_OMINOUS_WIND"
+]
+},
+"BUNEARY": {
+"text": "Jump Kick doesn't hurt it when it misses.",
+"gives": [
+"MOVE_JUMP_KICK"
+]
+},
+"GLAMEOW": {
+"text": "Slash is always a critical hit.",
+"gives": [
+"MOVE_SLASH"
+]
+},
+"CHINGLING": {
+"text": "Its sound moves never miss.",
+"gives": []
+},
+"STUNKY": {
+"text": "Whoever touches it gets sprayed: its accuracy goes down.",
+"gives": []
+},
+"BRONZOR": {
+"text": "Gyro Ball always has its full power.",
+"gives": [
+"MOVE_GYRO_BALL"
+]
+},
+"BONSLY": {
+"text": "Water moves do half to it.",
+"gives": []
+},
+"MIME_JR": {
+"text": "The move it copies with Mimic is 50% stronger.",
+"gives": [
+"MOVE_MIMIC"
+]
+},
+"HAPPINY": {
+"text": "Its round stone: physical moves do a third less to it.",
+"gives": []
+},
+"GIBLE": {
+"text": "In a sandstorm, its Dragon moves are 50% stronger.",
+"gives": []
+},
+"GABITE": {
+"text": "Dragon Claw is always a critical hit.",
+"gives": [
+"MOVE_DRAGON_CLAW"
+]
+},
+"MUNCHLAX": {
+"text": "Coming in, it eats something: a quarter of its HP back (once).",
+"gives": []
+},
+"RIOLU": {
+"text": "Force Palm paralyzes 50% of the time, and Counter never misses.",
+"gives": [
+"MOVE_FORCE_PALM",
+"MOVE_COUNTER"
+]
+},
+"HIPPOPOTAS": {
+"text": "Sand Attack lowers accuracy by two and raises its Defense.",
+"gives": [
+"MOVE_SAND_ATTACK"
+]
+},
+"SKORUPI": {
+"text": "Poison Fang, Poison Sting and Cross Poison always badly poison.",
+"gives": [
+"MOVE_POISON_FANG"
+]
+},
+"CROAGUNK": {
+"text": "Taunt raises its Attack too.",
+"gives": [
+"MOVE_TAUNT"
+]
+},
+"FINNEON": {
+"text": "Coming in, its glow lowers the foe's accuracy.",
+"gives": []
+},
+"MANTYKE": {
+"text": "It never gets confused, and Water Pulse confuses 50% of the time.",
+"gives": [
+"MOVE_WATER_PULSE"
+]
+},
+"SNOVER": {
+"text": "In hail or snow, it heals an eighth of its HP each turn.",
+"gives": []
+},
+"BURMY": {
+"text": "Its cloak: the first hit it takes in a battle does half.",
+"gives": []
+},
+"SHELLOS": {
+"text": "Recover also cures its status.",
+"gives": [
+"MOVE_RECOVER"
+]
+},
+"ZAPDOS": {
+"text": "Thunder hits 85% of the time, rain or not.",
+"gives": [
+"MOVE_THUNDER"
+]
+},
+"GIRATINA": {
+"text": "Its Ghost moves keep the foe from switching out.",
+"gives": [
+"MOVE_SHADOW_CLAW"
+]
+},
+"DARKRAI": {
+"text": "Whoever it puts to sleep sleeps for three turns at least.",
+"gives": [
+"MOVE_HYPNOSIS"
+]
+},
+"HO_OH": {
+"text": "Sacred Fire burns 70% of the time.",
+"gives": [
+"MOVE_SACRED_FIRE"
+]
+},
+"LATIAS": {
+"text": "Mist Ball always lowers the foe's Sp. Atk.",
+"gives": [
+"MOVE_MIST_BALL"
+]
+},
+"RAIKOU": {
+"text": "It never gets paralyzed.",
+"gives": []
+},
+"DIALGA": {
+"text": "Its Reflect, Light Screen and Trick Room last 8 turns.",
+"gives": [
+"MOVE_TRICK_ROOM"
+]
+},
+"MEWTWO": {
+"text": "Recover also cures its status.",
+"gives": [
+"MOVE_RECOVER"
+]
+},
+"LATIOS": {
+"text": "Luster Purge always lowers the foe's Sp. Def.",
+"gives": [
+"MOVE_LUSTER_PURGE"
+]
+},
+"KYOGRE": {
+"text": "In the rain it heals a sixteenth of its HP each turn.",
+"gives": []
+},
+"CELEBI": {
+"text": "Leaf Storm doesn't lower its Sp. Atk.",
+"gives": [
+"MOVE_LEAF_STORM"
+]
+},
+"RAYQUAZA": {
+"text": "Outrage never leaves it confused.",
+"gives": [
+"MOVE_OUTRAGE"
+]
+},
+"PALKIA": {
+"text": "Spacial Rend never misses and lands critical hits more often.",
+"gives": [
+"MOVE_SPACIAL_REND"
+]
+},
+"HEATRAN": {
+"text": "Magma Storm always holds 5 turns, taking a sixth of the foe's HP each.",
+"gives": [
+"MOVE_MAGMA_STORM"
+]
+},
+"ARCEUS": {
+"text": "Judgment takes the type that hits the foe hardest.",
+"gives": [
+"MOVE_JUDGMENT"
+]
+},
+"ARTICUNO": {
+"text": "Coming in, it brings a hailstorm that lasts 8 turns.",
+"gives": []
+},
+"LUGIA": {
+"text": "Aeroblast is always a critical hit.",
+"gives": [
+"MOVE_AEROBLAST"
+]
+},
+"SUICUNE": {
+"text": "While above half HP, no status condition sticks to it.",
+"gives": []
+},
+"MOLTRES": {
+"text": "Reborn from the ashes: once, it lives through a hit and heals half its HP.",
+"gives": []
+},
+"JIRACHI": {
+"text": "Wish heals three quarters, and Doom Desire lands the next turn.",
+"gives": [
+"MOVE_WISH",
+"MOVE_DOOM_DESIRE"
+]
+},
+"MEW": {
+"text": "Coming in, its best stat goes up.",
+"gives": []
+},
+"SHAYMIN": {
+"text": "Seed Flare always lowers Sp. Def by two, and it heals a little each turn.",
+"gives": [
+"MOVE_SEED_FLARE"
+]
+},
+"REGICE": {
+"text": "Ice Beam freezes 30% of the time, and special moves do a quarter less to it.",
+"gives": [
+"MOVE_ICE_BEAM"
+]
+},
+"REGISTEEL": {
+"text": "Every move does a quarter less to it.",
+"gives": []
+},
+"CRESSELIA": {
+"text": "It heals a sixteenth of its HP each turn, and Psychic is 30% stronger.",
+"gives": [
+"MOVE_PSYCHIC"
+]
+},
+"GROUDON": {
+"text": "Its Ground moves are 50% stronger, and the rain doesn't weaken its Fire.",
+"gives": [
+"MOVE_EARTHQUAKE"
+]
+},
+"ENTEI": {
+"text": "Its Fire moves are 50% stronger.",
+"gives": [
+"MOVE_FLAMETHROWER"
+]
+},
+"AZELF": {
+"text": "Coming in, its Attack and Sp. Atk go up.",
+"gives": []
+},
+"MESPRIT": {
+"text": "Coming in, it lowers the foe's Attack and Sp. Atk.",
+"gives": []
+},
+"REGIROCK": {
+"text": "Physical moves do half to it, and its Rock moves are 30% stronger.",
+"gives": [
+"MOVE_ROCK_SLIDE"
+]
+},
+"DEOXYS": {
+"text": "Coming in, it changes its form: to strike a slower foe, or to hold a faster one.",
+"gives": []
+},
+"REGIGIGAS": {
+"text": "It starts at full strength, with no Slow Start.",
+"gives": []
+},
+"UXIE": {
+"text": "Amnesia raises its Defense too, and the move that knocks it out is disabled.",
+"gives": [
+"MOVE_AMNESIA"
+]
+},
+"MANAPHY": {
+"text": "Tail Glow raises its Speed too.",
+"gives": [
+"MOVE_TAIL_GLOW"
+]
+},
+"PHIONE": {
+"text": "In the rain its Speed doubles and it heals an eighth each turn.",
+"gives": [
+"MOVE_RAIN_DANCE"
+]
+}
+}

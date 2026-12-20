@@ -31,6 +31,7 @@ const MASTERY_ARG = {
     NO_CHARGE: "move", NO_RECHARGE: "move", PRIORITY: "move", FIVE_HITS: "move", STAB: "type", DOUBLE_EFFECT: "move",
     ACCURACY: "move", POWER: "move", FIRST_CRIT: "", WEATHER_DAMAGE: "weather", KO_HEAL: "", IMMUNE: "status", CRIT: "move",
     EFFECT: "move", MORE_PP: "", START_ACCURACY: "", START_EVASION: "", RESIST: "type", BERRY: "",
+    UNIQUE: "unique",       // (a form's own: engine.json unique, from tools/unique.py)
 };
 const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL: "granizo" };
 const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
@@ -91,6 +92,7 @@ export class Game {
             value = this.byName[arg.toLowerCase()] || "MOVE_" + arg.toUpperCase().replace(/[ -]/g, "_");
             if (!this.E.moves[value]) this.problems.push(`${where}: golpe "${arg}" da maestria não existe`);
         }
+        if (MASTERY_ARG[kind] === "unique" && !this.E.unique?.[arg]) this.problems.push(`${where}: maestria única "${arg}" não existe`);
         return { kind, arg: value };
     }
 
@@ -262,6 +264,7 @@ export class Game {
         if (isMove(K[node.kind])) this.nodeMoves(tree, state.nodes, node).forEach(add);
         if (node.kind === "EVOLVE") (tree.gains[node.tier] || []).forEach(add);
         if (node.kind === "MASTERY" && MASTERY_ARG[tree.mastery[node.tier]?.kind] === "move") add(tree.mastery[node.tier].arg);
+        if (node.kind === "MASTERY" && tree.mastery[node.tier]?.kind === "UNIQUE") (this.E.unique?.[tree.mastery[node.tier].arg]?.gives || []).forEach(add);
         add(this.nodeExtra(tree, id));
         return out;
     }
@@ -296,6 +299,7 @@ export class Game {
             case "START_EVASION": return "Entra na batalha com a evasão aumentada.";
             case "RESIST": return `Leva 25% menos de golpes ${a}.`;
             case "BERRY": return "A berry que segura cura o dobro.";
+            case "UNIQUE": return `Só dela: ${this.E.unique?.[a]?.text || a}`;
         }
         return m.kind;
     }
