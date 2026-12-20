@@ -11,7 +11,7 @@ Um site simples para montar o time do Pokémon Remnant fora do jogo: escolher os
 2. Escolha as insígnias (ou "Liga vencida") e os pontos das lutas: isso decide quantos pontos cada Pokémon tem e o que abre.
    Para líder de ginásio: escolha "Líder do ginásio" de 1 a 8. O líder N abre na árvore o que pede até N insígnias
    e tem 1 ponto a mais do que o jogador que chega (com N-1 insígnias) tem sem grind, só com os pontos das insígnias
-   (ginásio 1: 3 pontos, ginásio 8: 10).
+   (ginásio 1: 3 pontos, ginásio 8: 12).
 3. Adicione até 6 Pokémon. Clique num nó da árvore para ver o que ele dá e abrir (1 ponto cada).
 4. **Exportar time** gera um código (`RMN1.…`): mande para quem quiser. **Importar** aceita o código ou o `.json`.
 
@@ -47,6 +47,15 @@ python3 tools/generate.py ../pokemon-remnant     # caminho do repositório do jo
 ```
 
 As contas dos status são as de `src/remnant_tree.c` (level 50, IV 31, sem EV), portadas em `js/engine.js`.
+
+## Ao publicar
+
+Trocar o número do `?v=` nos três arquivos de uma vez (o atual pelo seguinte), para o navegador não misturar um arquivo
+antigo que ele guardou com os dados novos:
+
+```bash
+sed -i '' 's/?v=17"/?v=18"/g' index.html js/app.js js/battle.js
+```
 
 ## Rodar no computador
 

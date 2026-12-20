@@ -145,12 +145,12 @@ export class Game {
     // (os pontos das insígnias, sem os das lutas)
     leaderPoints(leader) {
         const b = leader - 1;
-        return Math.min(this.R.start + b * this.R.perBadge, this.R.cap[b]) + 1;
+        return Math.min(this.R.base[b], this.R.cap[b]) + 1;
     }
     total(settings) {
         if (settings.leader) return this.leaderPoints(settings.leader);
         const b = settings.league ? 8 : settings.badges;
-        const total = this.R.start + b * this.R.perBadge + Math.min(settings.steps, this.R.maxSteps);
+        const total = this.R.base[b] + Math.min(settings.steps, this.R.maxSteps);
         return settings.league ? Math.min(total + this.R.league, this.R.leagueCap) : Math.min(total, this.R.cap[b]);
     }
     spent(state) { return popcount(state.nodes & ~1); }

@@ -1,5 +1,6 @@
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js";
+// (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=17";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=17";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -92,6 +93,7 @@ function load() {
     try { team = JSON.parse(localStorage.getItem(STORE)) || emptyTeam(); } catch { team = emptyTeam(); }
     team.mons = (team.mons || []).filter((m) => G.E.species[m.start]).slice(0, 6);
     team.settings = { ...emptyTeam().settings, ...team.settings };
+    team.settings.steps = Math.min(team.settings.steps, G.R.maxSteps);      // (as lutas já deram até 5)
     if (renew(team)) { save(); setTimeout(() => toast("As árvores mudaram: os nós fecharam e os pontos voltaram para você distribuir de novo."), 600); }
     selected = Math.min(selected, Math.max(0, team.mons.length - 1));
 }
