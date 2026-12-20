@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=20";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=20";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=21";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=21";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
