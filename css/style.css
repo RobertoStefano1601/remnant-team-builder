@@ -333,3 +333,43 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .bar.door { stroke: #6b4a12; }
 .ln.turn { stroke: #7a52b8; stroke-dasharray: 4 4; }
 .lg.turn { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed #7a52b8; vertical-align: middle; }
+
+/* árvore mais amigável (como no jogo): trilhas com cor, andares em cartões, a porta no vão entre dois, a virada numa faixa */
+svg.tree { background: color-mix(in srgb, var(--back) 8%, #121317); }
+.card { fill: color-mix(in srgb, var(--back) 13%, #21232b); }
+.band { fill: #7a52b8; fill-opacity: .24; }
+.band-arrow { fill: #a98be0; fill-opacity: .75; }
+.gate-mark { fill: var(--amber); }
+.rail { fill: none; stroke: #4a4d58; stroke-width: 2; }
+.rail-end { fill: #4a4d58; }
+.rail.door { stroke: var(--amber); stroke-opacity: .85; }
+.rail-end.door { fill: var(--amber); }
+.ln { stroke: #4a4d58; }
+.ln.on { stroke: var(--green); stroke-width: 3; }
+.ln.turn { stroke: #8f6ad0; stroke-dasharray: none; stroke-width: 2; }
+.ln.dots { stroke-dasharray: 2 5; }
+.lanes-bar { position: sticky; top: 0; z-index: 2; pointer-events: none; background: linear-gradient(var(--panel) 78%, transparent); padding-bottom: 6px; margin-bottom: -6px; }
+svg.lanes { display: block; margin: 0 auto -4px; }
+svg.lanes rect { fill: var(--lane); }
+svg.lanes text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: middle; letter-spacing: 1px; }
+.lane-def { --lane: #4884e8; }
+.lane-sup { --lane: #3aa860; }
+.lane-atk { --lane: #e05442; }
+.nd.lane rect, .nd.lane circle, .nd.lane.broke rect, .nd.lane.broke circle { fill: color-mix(in srgb, var(--lane) 24%, #262830); stroke: color-mix(in srgb, var(--lane) 52%, #3c3f48); stroke-width: 1.5; }
+.nd.lane text, .nd.lane.broke text { fill: color-mix(in srgb, var(--lane) 40%, #c9c9cf); }
+.nd.lane.ready rect, .nd.lane.ready circle { fill: #3b3220; stroke: var(--amber); stroke-width: 2.5; }
+.nd.lane.ready text { fill: #ffe2a6; }
+.nd.lane.ready.broke rect, .nd.lane.ready.broke circle { fill: color-mix(in srgb, var(--lane) 24%, #262830); stroke: color-mix(in srgb, var(--lane) 52%, #3c3f48); stroke-width: 1.5; }
+.nd.lane.ready.broke text { fill: color-mix(in srgb, var(--lane) 40%, #c9c9cf); }
+.nd.lane.open rect, .nd.lane.open circle { fill: var(--lane); stroke: var(--green); stroke-width: 2.5; }
+.nd.lane.open text { fill: #fff; }
+.nd.open rect, .nd.open circle { fill: #2f7d3c; stroke: var(--green); stroke-width: 2.5; }
+.nd.open text { fill: #fff; }
+.nd.lane.open rect, .nd.lane.open circle { fill: var(--lane); }
+.nd.sel rect, .nd.sel circle, .nd.lane.sel rect, .nd.lane.sel circle { stroke: #fff; stroke-width: 3; }
+.nd.small circle.dot, .nd.small.lane circle.dot, .nd.small.lane.open circle.dot, .nd.small.lane.sel circle.dot, .nd.small.lane.ready circle.dot { fill: #0009; stroke: none; }
+.nd.small.lane.ready circle.dot { fill: var(--amber); }
+.lg.open { background: #2f7d3c; border: 2px solid var(--green); }
+.lg.turn { width: 18px; height: 10px; border: 0; border-radius: 5px; background: #7a52b855; vertical-align: baseline; }
+.lg.gate { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--amber); vertical-align: middle; }
+@media (max-width: 700px) { svg.lanes { max-width: 100%; height: auto; } }

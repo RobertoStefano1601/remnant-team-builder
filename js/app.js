@@ -354,9 +354,9 @@ function render() {
       <div class="work">
         <div class="tree-wrap">
           <div class="tree-points"><b>${points}</b> <span>pontos livres</span> <small class="muted">${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
-          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez <span class="lg turn"></span>virada: troca de trilha
+          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez <span class="lg turn"></span>virada: troca de trilha <span class="lg gate"></span>porta
             <span class="legend-hint"><span class="hint-mouse">Passe o mouse para ver o que dá · clique para abrir ou fechar</span><span class="hint-touch">Toque num nó para abrir ou fechar · o que ele dá aparece ao lado</span></span></div>
-          <div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>
+          <div class="tree-scroll" id="tree-scroll"><div class="lanes-bar">${lanesSvg()}</div>${treeSvg(state, gender, sp)}</div>
         </div>
         <div class="side">
           <div class="panel" id="node-panel">${nodePanel(mon, state, gender)}</div>
@@ -425,56 +425,98 @@ function nodeName(state, gender, node, short = false) {
     return name;
 }
 
+// As três trilhas, da esquerda para a direita, cada uma com a sua cor (as mesmas do jogo)
+const LANES = [["DEFENSE", 5, "def"], ["SUPPORT", 15, "sup"], ["ATTACK", 25, "atk"]];
+const ON_LANE = new Set(["ATTACK", "DEFENSE", "SUPPORT", "DEF", "ATK", "SPD", "TANK", "ASSASSIN"]);
+const laneOf = (n) => (ON_LANE.has(n.kind) ? LANES.find((l) => l[1] === n.x)?.[2] : null);
+const GATE = 26;        // (o vão de uma porta entre dois cartões: tantos px acima e abaixo do meio dela)
+
+// Os nomes das trilhas: ficam presos no topo enquanto a árvore rola
+function lanesSvg() {
+    const W = 30 * TILE;
+    return `<svg class="lanes" viewBox="0 0 ${W} 20" width="${W * ZOOM}" height="${20 * ZOOM}">${LANES.map(([name, x, key]) =>
+        `<g class="lane-${key}"><rect x="${x * TILE - 34}" y="2" width="68" height="15" rx="7.5"/><text x="${x * TILE}" y="13">${name}</text></g>`).join("")}</svg>`;
+}
+
 function treeSvg(state, gender, sp) {
     const layout = G.treeOf(state.species).layout;
     const W = 30 * TILE, H = (layout.height + 2) * TILE * SQUEEZE + TILE;
     const types = [...new Set(sp.types)];
-    const lit = TYPE_COLORS[types[1] || types[0]] || "#c9a227";
     const px = (n) => n.x * TILE, py = (n) => (n.y * SQUEEZE + 1.5) * TILE;
-    // As linhas, como no jogo: cada trilha sobe reta por trás das barras; porta, troca e classe ficam numa barra que
-    // cruza as três (abrem pelo último nó abaixo, em qualquer trilha, e não levam a lugar nenhum); a virada, de um
-    // pacote 2 para a trilha de outro lado, é tracejada até ser usada
-    const lines = [], bars = [], lit_ = [];
+    const open = (i) => has(state.nodes, i);
     const isPack2 = (n) => ["ATTACK", "DEFENSE", "SUPPORT"].includes(n.kind) && n.tier === 1;
+    // Atrás de tudo: um cartão por andar, e entre dois o vão onde fica a porta (a evolução ou a maestria)
+    const doors = [...new Set(layout.nodes.filter((n) => n.kind === "EVOLVE").map((n) => n.y))].sort((x, y) => y - x);
+    const shut = (row) => !layout.nodes.some((n, i) => n.y === row && (n.kind === "EVOLVE" || n.kind === "MASTERY") && open(i));
+    const back = [];
+    let bottom = H - 6;
+    for (const row of doors) {
+        const y = py({ y: row });
+        back.push(`<rect class="card" x="6" y="${y + GATE}" width="${W - 12}" height="${bottom - y - GATE}" rx="12"/>`);
+        for (const x of [15, W - 15]) {
+            back.push(`<path class="gate-mark" d="M${x},${y - 7}l5,5h-10z M${x},${y}l5,5h-10z"/>`);
+        }
+        bottom = y - GATE;
+    }
+    back.push(`<rect class="card" x="6" y="6" width="${W - 12}" height="${bottom - 6}" rx="12"/>`);
+    // A virada: a fileira logo acima dos pacotes 2. Dali cada trilha continua subindo por qualquer uma das três
+    const pack2 = layout.nodes.find(isPack2);
+    const turnRow = Math.max(...layout.nodes.filter((n) => n.y < pack2.y).map((n) => n.y));
+    const turnY = py({ y: turnRow }), rung = (turnY + py(pack2)) / 2;
+    back.push(`<rect class="band" x="20" y="${turnY - 15}" width="${W - 40}" height="${rung + 6 - (turnY - 15)}" rx="13"/>`);
+    for (const x of [10, 20]) {
+        const c = x * TILE;
+        back.push(`<path class="band-arrow" d="M${c - 3},${turnY - 5}v10l-6,-5z M${c + 3},${turnY - 5}v10l6,-5z"/>`);
+    }
+    back.push(`<path class="ln turn" d="M${5 * TILE},${rung}H${25 * TILE}"/>`);
+    // As linhas, como no jogo: cada trilha sobe reta; porta, troca e classe ficam num trilho que cruza as três (abrem
+    // pelo último nó abaixo, em qualquer trilha, e não levam a lugar nenhum); passando por uma porta fechada, a trilha
+    // fica pontilhada
+    const lines = [], rails = [], lit = [];
     layout.nodes.forEach((a, i) => {
         if (onBar(a)) {
-            const door = a.kind === "EVOLVE" || (a.kind === "MASTERY" && layout.floors > 1);
-            bars.push(`<path class="bar${door ? " door" : ""}" d="M${4 * TILE},${py(a)}H${26 * TILE}"/>`);
+            const door = a.kind === "EVOLVE" || (a.kind === "MASTERY" && layout.floors > 1) ? " door" : "";
+            rails.push(`<path class="rail${door}" d="M${30},${py(a)}H${W - 30}"/><circle class="rail-end${door}" cx="30" cy="${py(a)}" r="2.5"/><circle class="rail-end${door}" cx="${W - 30}" cy="${py(a)}" r="2.5"/>`);
             return;
         }
         for (const j of a.any) {
             const b = layout.nodes[j];
             if (b.y < a.y || (b.y === a.y && j < i)) continue;       // (cada linha uma vez: de quem está abaixo)
-            const on = has(state.nodes, i) && has(state.nodes, j);
-            const half = has(state.nodes, i) || has(state.nodes, j);
-            const turn = !on && a.x !== b.x && a.y !== b.y && isPack2(b);
-            const cls = on ? "ln on" : turn ? "ln turn" : half ? "ln half" : "ln";
-            const to = on ? lit_ : lines;       // (as tomadas por cima das outras)
+            const on = open(i) && open(j);
+            const half = open(i) || open(j);
+            if (!on && a.x !== b.x && a.y !== b.y && isPack2(b)) continue;      // (a virada ainda não usada: é o degrau violeta)
+            const cls = on ? "ln on" : half ? "ln half" : "ln";
+            const to = on ? lit : lines;        // (as tomadas por cima das outras)
+            const gate = a.x === b.x ? doors.find((row) => row > a.y && row < b.y && shut(row)) : undefined;
             if (a.y === b.y) to.push(`<path class="${cls}" d="M${px(a)},${py(a)}H${px(b)}"/>`);
-            else {
+            else if (gate !== undefined) {
+                const y = py({ y: gate });
+                to.push(`<path class="${cls}" d="M${px(b)},${py(b)}V${y + GATE}M${px(b)},${y - GATE}V${py(a)}"/><path class="${cls} dots" d="M${px(b)},${y + GATE}V${y - GATE}"/>`);
+            } else {
                 const mid = (py(a) + py(b)) / 2;
                 to.push(`<path class="${cls}" d="M${px(b)},${py(b)}V${mid}H${px(a)}V${py(a)}"/>`);
             }
         }
     });
-    lines.push(...lit_);
+    lines.push(...lit);
     const broke = G.points(state, team.settings) <= 0;   // (sem pontos: o que dava para abrir fica apagado)
     const nodes = layout.nodes.map((n, i) => {
         const st0 = nodeState(state, gender, i);
         const st = st0 === "ready" && broke ? "ready broke" : st0;
         const label = nodeName(state, gender, n, true);
         const sel = i === selectedNode ? " sel" : "";
-        const style = st === "open" ? `style="--lit:${lit}"` : "";
+        const lane = laneOf(n) ? ` lane lane-${laneOf(n)}` : "";
         if (SMALL.has(n.kind)) {
-            // (como no jogo: só a bolinha; o nome aparece ao passar o mouse)
-            return `<g class="nd small ${st}${sel}" data-id="${i}" ${style}><title>${esc(KIND_NAME[n.kind])}</title><circle cx="${px(n)}" cy="${py(n)}" r="8"/></g>`;
+            // (como no jogo: só a bolinha, com um ponto nos cruzamentos; o nome aparece ao passar o mouse)
+            const dot = n.kind === "TANK" || n.kind === "ASSASSIN" ? `<circle class="dot" cx="${px(n)}" cy="${py(n)}" r="2.6"/>` : "";
+            return `<g class="nd small${lane} ${st}${sel}" data-id="${i}"><title>${esc(KIND_NAME[n.kind])}</title><circle cx="${px(n)}" cy="${py(n)}" r="8"/>${dot}</g>`;
         }
-        const w = n.kind === "EVOLVE" ? 68 : NODE_W, h = n.kind === "EVOLVE" ? 24 : NODE_H;
-        return `<g class="nd big ${n.kind.toLowerCase()} ${st}${sel}" data-id="${i}" ${style}><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="7"/>` +
+        // (um pacote é uma pílula na cor da trilha; a porta é a maior; o que é de todas as trilhas, um quadrado arredondado)
+        const w = n.kind === "EVOLVE" ? 68 : NODE_W, h = n.kind === "EVOLVE" ? 26 : lane ? 22 : NODE_H;
+        return `<g class="nd big ${n.kind.toLowerCase()}${lane} ${st}${sel}" data-id="${i}"><rect x="${px(n) - w / 2}" y="${py(n) - h / 2}" width="${w}" height="${h}" rx="${n.kind === "EVOLVE" ? 13 : lane ? 11 : 7}"/>` +
             `<text x="${px(n)}" y="${py(n) + 3}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
     }).join("");
-    const cols = [["DEFENSE", 5], ["SUPPORT", 15], ["ATTACK", 25]].map(([t, x]) => `<text class="col" x="${x * TILE}" y="${TILE * 0.9}">${t}</text>`).join("");
-    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W * ZOOM}" height="${H * ZOOM}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${bars.join("")}${lines.join("")}${nodes}</svg>`;
+    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W * ZOOM}" height="${H * ZOOM}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${back.join("")}${rails.join("")}${lines.join("")}${nodes}</svg>`;
 }
 
 // ---------------------------------------------------------------- o painel do nó
