@@ -327,3 +327,9 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .facts { margin: 6px 0 12px; padding-left: 18px; font-size: 14px; line-height: 1.5; }
 .more-fights > summary { cursor: pointer; font-weight: 600; }
 .more-fights[open] > summary { margin-bottom: 8px; }
+
+/* as trilhas: a barra das portas, das trocas e da classe, e a virada */
+.bar { fill: none; stroke: #2c2e36; stroke-width: 7; stroke-linecap: round; }
+.bar.door { stroke: #6b4a12; }
+.ln.turn { stroke: #7a52b8; stroke-dasharray: 4 4; }
+.lg.turn { width: 16px; height: 0; border-radius: 0; border-top: 2px dashed #7a52b8; vertical-align: middle; }

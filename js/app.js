@@ -1,4 +1,4 @@
-import { Game, NATURES, ROLES, STATS, NODES, has } from "./engine.js";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js";
 import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
@@ -85,17 +85,29 @@ function readSheet(buffer) {
 // ---------------------------------------------------------------- o time
 
 function emptyTeam() {
-    return { name: "", settings: { badges: 8, league: false, steps: 7, leader: 0 }, mons: [] };
+    return { name: "", trees: G.R.trees, settings: { badges: 8, league: false, steps: G.R.maxSteps, leader: 0 }, mons: [] };
 }
 
 function load() {
     try { team = JSON.parse(localStorage.getItem(STORE)) || emptyTeam(); } catch { team = emptyTeam(); }
     team.mons = (team.mons || []).filter((m) => G.E.species[m.start]).slice(0, 6);
     team.settings = { ...emptyTeam().settings, ...team.settings };
+    if (renew(team)) { save(); setTimeout(() => toast("As árvores mudaram: os nós fecharam e os pontos voltaram para você distribuir de novo."), 600); }
     selected = Math.min(selected, Math.max(0, team.mons.length - 1));
 }
 
 function save() { localStorage.setItem(STORE, JSON.stringify(team)); }
+
+// Um time montado no desenho antigo das árvores: os nós ficavam em outro lugar, então as árvores voltam ao começo
+// (como no jogo) e os pontos voltam. Diz se mexeu em alguma coisa
+function renew(t) {
+    if (t.trees === G.R.trees) return false;
+    const had = (t.mons || []).some((m) => (m.history || []).length);
+    for (const m of t.mons || []) { m.history = []; m.moves = []; }
+    t.trees = G.R.trees;
+    if (t.settings) t.settings.steps = Math.min(t.settings.steps ?? G.R.maxSteps, G.R.maxSteps);
+    return had;
+}
 
 function newMon(species) {
     const sp = G.E.species[species];
@@ -125,7 +137,7 @@ function settle(mon) {
 
 function setupHeader() {
     setupMoment();      // (uma escolha só: quantas insígnias, ou a Liga vencida)
-    $("set-steps").innerHTML = [...Array(8).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
+    $("set-steps").innerHTML = [...Array(G.R.maxSteps + 1).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
     // (mudar as insígnias não apaga nada: o que não cabe fica guardado e volta se elas voltarem, até a próxima edição)
     const sync = () => {
         const lost = team.mons.reduce((n, m) => n + stateOf(m).dropped.length, 0);
@@ -196,7 +208,7 @@ function renderHeader() {
     }
     $("set-steps").value = s.steps;
     $("set-steps").disabled = !!s.leader;
-    $("tune").classList.toggle("on", !!s.leader || s.steps !== 7);
+    $("tune").classList.toggle("on", !!s.leader || s.steps !== G.R.maxSteps);
     $("tab-build").classList.toggle("on", view === "build");
     $("tab-analyze").classList.toggle("on", view === "analyze");
     $("tab-build").setAttribute("aria-selected", view === "build");
@@ -342,7 +354,7 @@ function render() {
       <div class="work">
         <div class="tree-wrap">
           <div class="tree-points"><b>${points}</b> <span>pontos livres</span> <small class="muted">${G.spent(state)} de ${G.total(team.settings)} gastos</small></div>
-          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez
+          <div class="legend"><span class="lg open"></span>aberto <span class="lg ready"></span>dá para abrir <span class="lg locked"></span>bloqueado <span class="lg shut"></span>fechado de vez <span class="lg turn"></span>virada: troca de trilha
             <span class="legend-hint"><span class="hint-mouse">Passe o mouse para ver o que dá · clique para abrir ou fechar</span><span class="hint-touch">Toque num nó para abrir ou fechar · o que ele dá aparece ao lado</span></span></div>
           <div class="tree-scroll" id="tree-scroll">${treeSvg(state, gender, sp)}</div>
         </div>
@@ -419,21 +431,33 @@ function treeSvg(state, gender, sp) {
     const types = [...new Set(sp.types)];
     const lit = TYPE_COLORS[types[1] || types[0]] || "#c9a227";
     const px = (n) => n.x * TILE, py = (n) => (n.y * SQUEEZE + 1.5) * TILE;
-    const lines = [];
+    // As linhas, como no jogo: cada trilha sobe reta por trás das barras; porta, troca e classe ficam numa barra que
+    // cruza as três (abrem pelo último nó abaixo, em qualquer trilha, e não levam a lugar nenhum); a virada, de um
+    // pacote 2 para a trilha de outro lado, é tracejada até ser usada
+    const lines = [], bars = [], lit_ = [];
+    const isPack2 = (n) => ["ATTACK", "DEFENSE", "SUPPORT"].includes(n.kind) && n.tier === 1;
     layout.nodes.forEach((a, i) => {
+        if (onBar(a)) {
+            const door = a.kind === "EVOLVE" || (a.kind === "MASTERY" && layout.floors > 1);
+            bars.push(`<path class="bar${door ? " door" : ""}" d="M${4 * TILE},${py(a)}H${26 * TILE}"/>`);
+            return;
+        }
         for (const j of a.any) {
-            if (j < i) continue;
             const b = layout.nodes[j];
+            if (b.y < a.y || (b.y === a.y && j < i)) continue;       // (cada linha uma vez: de quem está abaixo)
             const on = has(state.nodes, i) && has(state.nodes, j);
             const half = has(state.nodes, i) || has(state.nodes, j);
-            const cls = on ? "ln on" : half ? "ln half" : "ln";
-            if (a.y === b.y) lines.push(`<path class="${cls}" d="M${px(a)},${py(a)}H${px(b)}"/>`);
+            const turn = !on && a.x !== b.x && a.y !== b.y && isPack2(b);
+            const cls = on ? "ln on" : turn ? "ln turn" : half ? "ln half" : "ln";
+            const to = on ? lit_ : lines;       // (as tomadas por cima das outras)
+            if (a.y === b.y) to.push(`<path class="${cls}" d="M${px(a)},${py(a)}H${px(b)}"/>`);
             else {
                 const mid = (py(a) + py(b)) / 2;
-                lines.push(`<path class="${cls}" d="M${px(a)},${py(a)}V${mid}H${px(b)}V${py(b)}"/>`);
+                to.push(`<path class="${cls}" d="M${px(b)},${py(b)}V${mid}H${px(a)}V${py(a)}"/>`);
             }
         }
     });
+    lines.push(...lit_);
     const broke = G.points(state, team.settings) <= 0;   // (sem pontos: o que dava para abrir fica apagado)
     const nodes = layout.nodes.map((n, i) => {
         const st0 = nodeState(state, gender, i);
@@ -450,7 +474,7 @@ function treeSvg(state, gender, sp) {
             `<text x="${px(n)}" y="${py(n) + 3}">${esc(label.length > 11 ? label.slice(0, 10) + "…" : label)}</text></g>`;
     }).join("");
     const cols = [["DEFENSE", 5], ["SUPPORT", 15], ["ATTACK", 25]].map(([t, x]) => `<text class="col" x="${x * TILE}" y="${TILE * 0.9}">${t}</text>`).join("");
-    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W * ZOOM}" height="${H * ZOOM}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${lines.join("")}${nodes}</svg>`;
+    return `<svg class="tree" viewBox="0 0 ${W} ${H}" width="${W * ZOOM}" height="${H * ZOOM}" style="--back:${TYPE_COLORS[types[0]] || "#555"}">${cols}${bars.join("")}${lines.join("")}${nodes}</svg>`;
 }
 
 // ---------------------------------------------------------------- o painel do nó
@@ -893,7 +917,7 @@ function toast(text) {
 // ---------------------------------------------------------------- exportar e importar
 
 function packOf(t) {
-    return { v: 1, game: "pokemon-remnant", name: t.name || "", settings: t.settings,
+    return { v: 1, trees: G.R.trees, game: "pokemon-remnant", name: t.name || "", settings: t.settings,
         mons: t.mons.map((m) => ({ start: m.start, nick: m.nick, gender: m.gender, nature: m.nature, ability: m.ability, item: m.item, moves: m.moves, history: m.history })) };
 }
 
@@ -969,12 +993,14 @@ function importDialog() {
         try { data = decode($("io-text").value); } catch (err) { return toast("Não entendi: " + err.message); }
         const mons = (data.mons || []).filter((m) => G.E.species[m.start]).map((m) => ({ ...newMon(m.start), ...m, history: m.history || [], moves: m.moves || [] }));
         if (!mons.length) return toast("Não achei nenhum Pokémon aí.");
+        const old = renew({ trees: data.trees, mons });
         if (mons.length === 1 && team.mons.length < 6 && team.mons.length) {
             team.mons.push(mons[0]);
             selected = team.mons.length - 1;
         } else {
             if (team.mons.length && !confirm("Substituir o time atual por este?")) return;
-            team = { name: data.name || "", settings: { ...emptyTeam().settings, ...data.settings }, mons: mons.slice(0, 6) };
+            team = { name: data.name || "", trees: G.R.trees, settings: { ...emptyTeam().settings, ...data.settings }, mons: mons.slice(0, 6) };
+            team.settings.steps = Math.min(team.settings.steps, G.R.maxSteps);
             selected = 0;
         }
         const lost = team.mons.reduce((n, m) => n + settle(m), 0);
@@ -982,7 +1008,8 @@ function importDialog() {
         $("io").close();
         selectedNode = 0;
         render();
-        toast(lost ? `Importado. ${lost} nó(s) não couberam e ficaram fechados.` : "Importado.");
+        toast(old ? "Importado. Era do desenho antigo das árvores: os nós vieram fechados, com os pontos para distribuir de novo."
+            : lost ? `Importado. ${lost} nó(s) não couberam e ficaram fechados.` : "Importado.");
     };
     $("io").showModal();
 }

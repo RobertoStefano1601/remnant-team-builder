@@ -36,10 +36,17 @@ const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL:
 const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
 
 const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 80;
-const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_GUARD = 11, OWN_OTHER = 9, OWN_BESIDE = 5, CHOICE_BESIDE = 2;
+const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_OTHER = 9, CHOICE_BESIDE = 2;
 const WORTH_FOOT = 40, WORTH_TOP = 160, WORTH_START = 76;
 const NODE_STATS = { [K.ROOT]: [2, 0, 0, 0], [K.TANK]: [5, 1, 1, -2], [K.ASSASSIN]: [3, 3, -2, 4] };
-const OWN_TANK = [7, 1, 5, -2];
+const OWN_TANK = [7, 1, 5, -2], OWN_ASSASSIN = [4, 6, -2, 4];
+// Os nós pequenos do caminho da própria linha (OwnChoice no jogo): o que ganha o status escolhido, o que ganha o HP
+// quando é ele o escolhido, e o HP que vem junto de qualquer outro
+const OWN_CHOICE = {
+    DEFENSE: { [K.DEF]: [11, CHOICE_HP, 5] },
+    ATTACK: { [K.ATK]: [6, CHOICE_HP, 3], [K.REFLEX]: [5, CHOICE_HP, CHOICE_BESIDE] },
+    SUPPORT: { [K.SPD]: [8, 9, 4], [K.REFLEX]: [6, CHOICE_HP, 3] },
+};
 const NO_FORM = 3;
 
 const bit = (n) => (1 << n) >>> 0;
@@ -138,12 +145,12 @@ export class Game {
     // (os pontos das insígnias, sem os das lutas)
     leaderPoints(leader) {
         const b = leader - 1;
-        return Math.min(this.R.start + Math.floor((b * 3) / 2), this.R.cap[b]) + 1;
+        return Math.min(this.R.start + b * this.R.perBadge, this.R.cap[b]) + 1;
     }
     total(settings) {
         if (settings.leader) return this.leaderPoints(settings.leader);
         const b = settings.league ? 8 : settings.badges;
-        const total = this.R.start + Math.floor((b * 3) / 2) + settings.steps;
+        const total = this.R.start + b * this.R.perBadge + Math.min(settings.steps, this.R.maxSteps);
         return settings.league ? Math.min(total + this.R.league, this.R.leagueCap) : Math.min(total, this.R.cap[b]);
     }
     spent(state) { return popcount(state.nodes & ~1); }
@@ -174,6 +181,13 @@ export class Game {
 
     isNear(state, node) { return node.any.length === 0 || node.any.some((i) => has(state.nodes, i)); }
 
+    // As trilhas passam pela porta, não por dentro dela: o que está acima pede a porta, a evolução ou uma maestria
+    // (FloorIsOpen no jogo). A porta fica no andar a que ela leva
+    floorIsOpen(layout, nodes, node) {
+        const floor = node.floor - (isDoor(node) && node.floor ? 1 : 0);
+        return floor === 0 || layout.nodes.some((n, i) => has(nodes, i) && n.floor === floor && isDoor(n));
+    }
+
     targets(species, gender) {
         return this.E.evolutions.filter((e) => e.from === species && (e.gender === null || gender === undefined || e.gender === gender));
     }
@@ -186,7 +200,7 @@ export class Game {
     isReachable(state, settings, id, gender) {
         const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[id];
         if (has(state.nodes, id) || this.isShut(layout, state.nodes, id) || !this.isNear(state, node)
-            || this.badges(settings) < this.nodeBadges(tree, node) || (this.isTop(layout, node) && !(settings.league && !settings.leader)))
+            || !this.floorIsOpen(layout, state.nodes, node) || this.badges(settings) < this.nodeBadges(tree, node) || (this.isTop(layout, node) && !(settings.league && !settings.leader)))
             return false;
         if (node.kind === "EVOLVE") return this.readyTargets(state, settings, gender).length > 0;
         if (node.kind === "ROLE") return state.role !== 0 || bestRole(layout, state.nodes) !== 0;
@@ -209,7 +223,8 @@ export class Game {
         const b = this.nodeBadges(tree, node);
         if (this.badges(settings) < b) return `Pede ${b} insígnia${b === 1 ? "" : "s"}`;
         if (node.kind === "ROLE" && state.role === 0 && bestRole(layout, state.nodes) === 0) return "Pede um nó de um caminho";
-        return "Pede um nó vizinho aberto";
+        if (!this.floorIsOpen(layout, state.nodes, node)) return this.stayedForm(layout, state.nodes) !== NO_FORM ? "Pede a MAESTRIA abaixo" : "Pede a EVOLUÇÃO abaixo";
+        return onBar(node) ? "Pede um nó logo abaixo, em qualquer trilha" : "Pede um nó vizinho aberto";
     }
 
     stayedForm(layout, nodes) {
@@ -298,19 +313,17 @@ export class Game {
         const attack = betterAttack(base), weaker = attack === ATK ? SPA : ATK;
         const defense = betterDefense(base), other = defense === DEF ? SPD : DEF;
         const quarters = [0, 0, 0, 0, 0, 0];
-        const own = tree.path === "DEFENSE";
         for (let i = 0; i < NODES; i++) {
             if (!has(state.nodes, i)) continue;
             const node = layout.nodes[i], k = K[node.kind];
             const worth = nodeWorth(layout, i);
             if (k >= K.HP && k <= K.SPD) {
                 const stat = choiceStat(base, k, has(state.choices, i));
-                if (stat === HP) quarters[HP] += CHOICE_HP * worth;
-                else if (k === K.DEF) {
-                    quarters[stat] += (own ? OWN_GUARD : CHOICE_STAT) * worth;
-                    quarters[stat === DEF ? SPD : DEF] += (own ? OWN_OTHER : CHOICE_OTHER) * worth;
-                } else quarters[stat] += (stat === attack ? CHOICE_ATTACK : CHOICE_STAT) * worth;
-                if (stat !== HP && worth > WORTH_START) quarters[HP] += (own && k === K.DEF ? OWN_BESIDE : CHOICE_BESIDE) * worth;
+                const mine = (OWN_CHOICE[tree.path] || {})[k];
+                if (stat === HP) quarters[HP] += (mine ? mine[1] : CHOICE_HP) * worth;
+                else quarters[stat] += (mine ? mine[0] : stat === attack ? CHOICE_ATTACK : CHOICE_STAT) * worth;
+                if (k === K.DEF) quarters[stat === DEF ? SPD : DEF] += (mine ? OWN_OTHER : CHOICE_OTHER) * worth;
+                if (stat !== HP && worth > WORTH_START) quarters[HP] += (mine ? mine[2] : CHOICE_BESIDE) * worth;
                 continue;
             }
             if (this.packIsEmpty(tree, state.nodes, node)) {
@@ -320,7 +333,8 @@ export class Game {
                 else { quarters[DEF] += CHOICE_BESIDE * worth; quarters[SPD] += CHOICE_BESIDE * worth; }
                 continue;
             }
-            const stats = own && k === K.TANK ? OWN_TANK : (NODE_STATS[k] || [0, 0, 0, 0]);
+            const stats = tree.path === "DEFENSE" && k === K.TANK ? OWN_TANK
+                : tree.path === "ATTACK" && k === K.ASSASSIN ? OWN_ASSASSIN : (NODE_STATS[k] || [0, 0, 0, 0]);
             quarters[HP] += stats[0] * worth;
             quarters[attack] += stats[1] * worth;
             quarters[DEF] += stats[2] * worth;
@@ -328,7 +342,8 @@ export class Game {
             quarters[SPE] += stats[3] * worth;
         }
         quarters[weaker] = Math.min(0, quarters[attack]);
-        const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE, 12);
+        // (seis nós: eram doze enquanto os pontos iam até 22; com 14 e 16 cada nó vale o dobro)
+        const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE, 6);
         for (let i = 0; i < 6; i++) base[i] = changeStat(base[i], share, quarters[i]);
         const whole = hasNode(layout, state.nodes, K.ROLE, 1) ? 100 : 200;
         const percent = state.role ? ROLES[state.role].percent : [0, 0, 0, 0, 0];
@@ -436,6 +451,9 @@ export class Game {
 // ---------------------------------------------------------------- as contas do jogo
 
 function isMove(k) { return k === K.ATTACK || k === K.DEFENSE || k === K.SUPPORT; }
+function isDoor(node) { return node.kind === "EVOLVE" || node.kind === "MASTERY"; }
+// (o que é de todas as trilhas: portas, trocas e a classe ficam numa barra que cruza as três)
+export function onBar(node) { return node.kind === "EVOLVE" || node.kind === "MASTERY" || node.kind === "SWAP" || node.kind === "ROLE"; }
 
 export function groupFloor(sizes, tier) {
     const last = sizes.length - 1;

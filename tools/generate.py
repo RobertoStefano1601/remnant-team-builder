@@ -187,7 +187,9 @@ def main():
         source="pokemon-remnant",
         layouts=layouts, lines=out_lines, abilities={k: v for k, v in ability_names.items()
                                                        if any(k in s["abilities"] for s in species.values())}, species=species, evolutions=evolutions, moves=moves,
-        rules=dict(start=3, cap=list(rules.CAP), league=4, leagueCap=rules.LEAGUE_CAP, maxSteps=7, tierBadges=list(rules.TIER_BADGES), roleBadges=5),
+        # (as do jogo, remnant_tree.c: START_POINTS, BADGE_POINTS, LEAGUE_POINTS, MAX_STEP_POINTS; trees é a versão do desenho das árvores)
+        rules=dict(start=2, perBadge=1, cap=list(rules.CAP), league=2, leagueCap=rules.LEAGUE_CAP, maxSteps=5, tierBadges=list(rules.TIER_BADGES), roleBadges=5,
+                   trees=2),
     )
     with open(os.path.join(OUT, "data", "engine.json"), "w", encoding="utf-8") as f:
         json.dump(engine, f, ensure_ascii=False, separators=(",", ":"))
