@@ -201,6 +201,50 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 40px); background: #2e3038; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; opacity: 0; transition: .25s; pointer-events: none; z-index: 20; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+.toast.act { display: flex; gap: 14px; align-items: center; }
+.toast.on.act { pointer-events: auto; }
+.toast button { padding: 4px 12px; font-size: 13px; }
+
+/* o momento do jogo: de quem é o time, as insígnias clicáveis e o que dá */
+#moment { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; flex: 1; }
+.seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { background: none; color: var(--muted); font-weight: 600; padding: 5px 11px; border-radius: 7px; font-size: 13px; }
+.seg button.on { background: var(--accent); color: #1a1a1a; }
+.moment-main { display: grid; gap: 5px; }
+.badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.badges-label { font-size: 13px; color: var(--muted); margin-right: 4px; }
+.badge { width: 30px; height: 30px; border-radius: 50%; padding: 0; background: #22242b; border: 2px dashed #4a4d57; color: #6d707a;
+  font-size: 12px; font-weight: 800; display: grid; place-items: center; transition: transform .1s; }
+.badge.on { background: radial-gradient(circle at 34% 30%, #ffffffa0 0 16%, transparent 17%), var(--c); border: 2px solid color-mix(in srgb, var(--c) 55%, #000); color: #1a1a1a; }
+.badge:hover { transform: scale(1.12); filter: none; }
+.badge.league { width: auto; border-radius: 99px; padding: 0 11px; margin-left: 4px; --c: #e8b04a; }
+.moment-line { font-size: 13px; color: var(--muted); display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; }
+.moment-line b.pts { color: var(--amber); font-size: 16px; }
+.grind { display: inline-flex; gap: 6px; align-items: center; color: var(--text); cursor: pointer; }
+.grind input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+
+/* o time: 6 vagas, tirar e trocar na própria vaga, arrastar para reordenar */
+.team-title { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 2px 6px; }
+.team-hint { font-size: 12px; margin: 8px 2px 0; }
+.slot-txt { flex: 1; min-width: 0; }
+.slot-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-btns { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.slot:hover .slot-btns, .slot.on .slot-btns, .slot:focus-within .slot-btns { opacity: 1; }
+@media (hover: none) { .slot-btns { opacity: 1; } }
+.slot-btn { background: none; color: var(--muted); padding: 3px 7px; font-size: 14px; border-radius: 6px; font-weight: 700; line-height: 1.2; }
+.slot-btn:hover { background: #ffffff14; color: var(--text); filter: none; }
+.slot-btn.x:hover { color: var(--red); }
+.grip { width: 6px; align-self: stretch; margin: 4px 0; flex: none; cursor: grab;
+  background: radial-gradient(circle, #5a5d68 1px, transparent 1.5px) 0 0 / 3px 4px; }
+.slot.dragging { opacity: .4; }
+.slot.drop { outline: 2px dashed var(--accent); outline-offset: 1px; }
+.slot.free { opacity: .5; }
+.slot.add:hover { border-color: var(--accent); }
+.in-team { color: var(--green); font-size: 11px; font-weight: 700; margin-left: 4px; }
+@media (max-width: 700px) {
+  .team .slot { flex: 0 0 180px; } .team-hint { display: none; }
+  #moment { flex-basis: 100%; } .badges-label { flex-basis: 100%; } .badge { width: 32px; height: 32px; }
+}
 
 @media (max-width: 1100px) {
   .top { position: static; }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remnant · Team Builder</title>
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -24,25 +24,7 @@
   <div id="node-pop" class="node-tip node-pop" hidden></div>
   <header class="top">
     <div class="brand">Remnant <span>Team Builder</span></div>
-    <div class="settings">
-      <label class="moment" title="Quantas insígnias você tem: decide quantos pontos cada Pokémon tem e o que abre na árvore">Momento do jogo
-        <select id="set-moment"></select>
-      </label>
-      <span id="points-total" class="pill"></span>
-      <details class="menu" id="tune">
-        <summary class="ghost-btn">Ajustes</summary>
-        <div class="menu-body">
-          <label>Pontos das lutas
-            <select id="set-steps"></select>
-            <small>1 ponto extra depois de 10 treinadores ou 20 selvagens vencidos.</small>
-          </label>
-          <label>Montar como líder do ginásio
-            <select id="set-leader"></select>
-            <small>O líder N abre o que pede até N insígnias e tem 1 ponto a mais do que quem chega sem grind.</small>
-          </label>
-        </div>
-      </details>
-    </div>
+    <div class="settings" id="moment"></div>
     <div class="actions">
       <button id="btn-export">Exportar time</button>
       <button id="btn-import" class="ghost">Importar</button>
@@ -61,7 +43,9 @@
       <div class="team-head">
         <input id="team-name" placeholder="Nome do time">
       </div>
+      <div class="team-title"><span>Time</span><span id="team-count"></span></div>
       <ol id="team-list"></ol>
+      <p class="team-hint muted">Arraste para mudar a ordem</p>
     </aside>
 
     <section id="editor" class="editor"></section>
@@ -91,6 +75,6 @@
   </div>
 </dialog>
 
-<script type="module" src="js/app.js?v=22"></script>
+<script type="module" src="js/app.js?v=23"></script>
 </body>
 </html>

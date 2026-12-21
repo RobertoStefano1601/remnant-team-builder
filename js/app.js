@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=22";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=22";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=23";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=23";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -137,17 +137,15 @@ function settle(mon) {
 
 // ---------------------------------------------------------------- o topo
 
+// (mudar as insígnias não apaga nada: o que não cabe fica guardado e volta se elas voltarem, até a próxima edição)
+function syncSettings() {
+    const lost = team.mons.reduce((n, m) => n + stateOf(m).dropped.length, 0);
+    save();
+    render();
+    if (lost) toast(`${lost} nó(s) ficam fechados com isso. Voltam se você voltar as insígnias antes de mexer na árvore.`);
+}
+
 function setupHeader() {
-    setupMoment();      // (uma escolha só: quantas insígnias, ou a Liga vencida)
-    $("set-steps").innerHTML = [...Array(G.R.maxSteps + 1).keys()].map((b) => `<option value="${b}">${b}</option>`).join("");
-    // (mudar as insígnias não apaga nada: o que não cabe fica guardado e volta se elas voltarem, até a próxima edição)
-    const sync = () => {
-        const lost = team.mons.reduce((n, m) => n + stateOf(m).dropped.length, 0);
-        save();
-        render();
-        if (lost) toast(`${lost} nó(s) ficam fechados com isso. Voltam se você voltar as insígnias antes de mexer na árvore.`);
-    };
-    $("set-leader").innerHTML = `<option value="0">Não</option>` + [...Array(8).keys()].map((i) => `<option value="${i + 1}">Ginásio ${i + 1}</option>`).join("");
     const hidePop = () => { if (popNode >= 0) { popNode = -1; $("node-pop").hidden = true; } };
     document.addEventListener("click", hidePop);
     // (os menus de ajustes e de mais ações fecham ao clicar fora)
@@ -156,14 +154,6 @@ function setupHeader() {
     });
     document.addEventListener("keydown", (e) => e.key === "Escape" && hidePop());
     document.addEventListener("scroll", (e) => performance.now() > (render.quiet || 0) && !$("node-pop").contains(e.target) && hidePop(), true);
-    $("set-leader").onchange = (e) => { team.settings.leader = +e.target.value; sync(); };
-    $("set-moment").onchange = (e) => {
-        const v = e.target.value;
-        team.settings.league = v === "league";
-        team.settings.badges = v === "league" ? 8 : +v;
-        sync();
-    };
-    $("set-steps").onchange = (e) => { team.settings.steps = +e.target.value; sync(); };
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
@@ -183,11 +173,6 @@ function setupHeader() {
     $("picker-type").onchange = renderPicker;
 }
 
-function setupMoment() {
-    $("set-moment").innerHTML = [...Array(9).keys()].map((b) => `<option value="${b}">${b === 0 ? "Começo (0 insígnias)" : b + (b === 1 ? " insígnia" : " insígnias")}</option>`).join("") +
-        `<option value="league">Liga vencida</option>`;
-}
-
 function setView(v) {
     view = v;
     sessionStorage.setItem("remnant-view", v);
@@ -198,51 +183,133 @@ function setView(v) {
 }
 
 function renderHeader() {
-    const s = team.settings;
-    $("set-leader").value = s.leader || 0;
-    const moment = $("set-moment");
-    if (s.leader) {
-        moment.innerHTML = `<option>Líder do ginásio ${s.leader}</option>`;
-        moment.disabled = true;
-    } else {
-        if (moment.disabled) { moment.disabled = false; setupMoment(); }
-        moment.value = s.league ? "league" : String(s.badges);
-    }
-    $("set-steps").value = s.steps;
-    $("set-steps").disabled = !!s.leader;
-    $("tune").classList.toggle("on", !!s.leader || s.steps !== G.R.maxSteps);
+    renderMoment();
     $("tab-build").classList.toggle("on", view === "build");
     $("tab-analyze").classList.toggle("on", view === "analyze");
     $("tab-build").setAttribute("aria-selected", view === "build");
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
     $("team-name").value = team.name || "";
-    const b = G.badges(s);
-    $("points-total").innerHTML = s.leader
-        ? `<b>${G.total(s)}</b> pontos por Pokémon <span class="muted">· abre o que pede até ${b} insígnia${b === 1 ? "" : "s"}</span>`
-        : `<b>${G.total(s)}</b> pontos por Pokémon` + (s.league ? ` <span class="muted">· topo aberto</span>` : ` <span class="muted">· teto ${G.R.cap[b]}</span>`);
+}
+
+// As insígnias do jogo, na ordem dos ginásios (a cor é só para o site)
+const BADGES = [["YIELD", "#e2b33c"], ["GRIT", "#b9875c"], ["CLEAR", "#53b3e6"], ["CIRCUIT", "#d8d23c"],
+    ["RUSH", "#e06aa0"], ["MINT", "#5fd3a0"], ["ANCHOR", "#7090e6"], ["STILL", "#c4b3ee"]];
+
+// O momento do jogo: de quem é o time, as insígnias (clicáveis) e o que isso dá
+function renderMoment() {
+    const s = team.settings, lead = !!s.leader, b = G.badges(s), total = G.total(s);
+    const lit = (k) => (lead ? k === s.leader : s.league || k <= s.badges);
+    const medals = BADGES.map(([name, col], i) => {
+        const k = i + 1;
+        const title = lead ? `Líder do ginásio ${k} (${name})` : `${k}ª insígnia: ${name}` + (lit(k) && !s.league && k === s.badges ? " · clique de novo para tirar" : "");
+        return `<button class="badge${lit(k) ? " on" : ""}" data-b="${k}" style="--c:${col}" title="${title}" aria-pressed="${lit(k)}"><span>${k}</span></button>`;
+    }).join("");
+    const league = lead ? "" : `<button class="badge league${s.league ? " on" : ""}" data-b="league" title="Liga vencida: abre o topo das árvores e dá ${G.R.league} pontos a mais" aria-pressed="${!!s.league}">Liga</button>`;
+    const pts = `<b class="pts">${total}</b> pontos por Pokémon`;
+    const line = lead
+        ? `<span title="O líder tem 1 ponto a mais do que quem chega sem grind">Ginásio ${s.leader} (${BADGES[s.leader - 1][0]}): ${pts}, abre até ${b} insígnia${b === 1 ? "" : "s"}.</span>`
+        : s.league ? `Liga vencida: ${pts}, com o topo das árvores aberto.`
+        : s.badges ? `Com ${s.badges} insígnia${s.badges === 1 ? "" : "s"}: ${pts}.`
+        : `No começo, sem insígnias: ${pts}.`;
+    const grind = lead ? ""
+        : G.R.maxSteps === 1
+        ? `<label class="grind" title="1 ponto extra depois de vencer 10 treinadores ou 20 selvagens"><input type="checkbox" id="m-steps" ${s.steps ? "checked" : ""}>+1 ponto das lutas (grind)</label>`
+        : `<label class="grind" title="Pontos extras por lutar">Pontos das lutas <select id="m-steps">${[...Array(G.R.maxSteps + 1).keys()].map((v) => `<option value="${v}" ${v === s.steps ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+    $("moment").innerHTML = `
+      <div class="seg" role="group" aria-label="De quem é o time">
+        <button data-who="player" class="${lead ? "" : "on"}">Meu time</button><button data-who="leader" class="${lead ? "on" : ""}">Time de líder</button>
+      </div>
+      <div class="moment-main">
+        <div class="badges"><span class="badges-label">${lead ? "Qual ginásio?" : "Suas insígnias"}</span>${medals}${league}</div>
+        <div class="moment-line"><span>${line}</span>${grind}</div>
+      </div>`;
+    for (const btn of $("moment").querySelectorAll(".seg button")) btn.onclick = () => {
+        if (btn.dataset.who === "leader") { if (!s.leader) s.leader = Math.min(8, Math.max(1, s.badges)); }
+        else s.leader = 0;
+        syncSettings();
+    };
+    for (const btn of $("moment").querySelectorAll(".badge")) btn.onclick = () => {
+        const v = btn.dataset.b;
+        if (s.leader) s.leader = +v;
+        else if (v === "league") { s.league = !s.league; s.badges = 8; }
+        else {
+            const k = +v;
+            s.badges = !s.league && s.badges === k ? k - 1 : k;     // (clicar na última acesa tira ela)
+            s.league = false;
+        }
+        syncSettings();
+    };
+    const steps = $("m-steps");
+    if (steps) steps.onchange = () => { s.steps = steps.type === "checkbox" ? (steps.checked ? 1 : 0) : +steps.value; syncSettings(); };
 }
 
 // ---------------------------------------------------------------- a lista do time
 
+let dragFrom = -1;
 function renderTeam() {
     const list = $("team-list");
     list.innerHTML = "";
-    team.mons.forEach((mon, i) => {
+    $("team-count").textContent = `${team.mons.length}/6`;
+    $("team-list").nextElementSibling.hidden = team.mons.length < 2;
+    for (let i = 0; i < 6; i++) {
+        const mon = team.mons[i];
+        const li = document.createElement("li");
+        if (!mon) {
+            li.className = "slot add" + (i > team.mons.length ? " free" : "");
+            li.innerHTML = `<span class="plus">+</span><div class="slot-txt"><b>${i === team.mons.length ? "Adicionar Pokémon" : "Vaga livre"}</b><small>vaga ${i + 1}</small></div>`;
+            li.onclick = () => openPicker();
+            li.ondragover = (e) => { if (dragFrom < 0) return; e.preventDefault(); li.classList.add("drop"); };
+            li.ondragleave = () => li.classList.remove("drop");
+            li.ondrop = (e) => { e.preventDefault(); moveMon(dragFrom, team.mons.length - 1); };
+            list.appendChild(li);
+            continue;
+        }
         const { state } = stateOf(mon);
         const sp = G.E.species[state.species];
-        const li = document.createElement("li");
         li.className = "slot" + (i === selected ? " on" : "");
-        li.innerHTML = `${icon(sp)}<div><b>${esc(mon.nick || sp.name)}</b><small>${G.spent(state)}/${G.total(team.settings)} pontos${state.role ? " · " + ROLES[state.role].key : ""}</small></div>`;
-        li.onclick = () => { selected = i; selectedNode = 0; pending = null; popNode = -1; render(); };
-        list.appendChild(li);
-    });
-    if (team.mons.length < 6) {
-        const li = document.createElement("li");
-        li.className = "slot add";
-        li.innerHTML = `<span class="plus">+</span><div><b>Adicionar Pokémon</b><small>${team.mons.length}/6</small></div>`;
-        li.onclick = () => openPicker();
+        li.draggable = true;
+        li.innerHTML = `<span class="grip" aria-hidden="true"></span>${icon(sp)}<div class="slot-txt"><b>${esc(mon.nick || sp.name)}</b><small>${G.spent(state)}/${G.total(team.settings)} pontos${state.role ? " · " + ROLES[state.role].key : ""}</small></div>
+            <span class="slot-btns"><button class="slot-btn" data-act="swap" title="Trocar por outro Pokémon" aria-label="Trocar por outro Pokémon">⇄</button><button class="slot-btn x" data-act="remove" title="Tirar do time" aria-label="Tirar do time">✕</button></span>`;
+        li.onclick = (e) => {
+            const act = e.target.closest("[data-act]")?.dataset.act;
+            if (act === "remove") return removeMon(i);
+            if (act === "swap") return openPicker(i);
+            selected = i; selectedNode = 0; pending = null; popNode = -1; render();
+        };
+        li.ondragstart = (e) => { dragFrom = i; li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); };
+        li.ondragend = () => { dragFrom = -1; li.classList.remove("dragging"); list.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop")); };
+        li.ondragover = (e) => { if (dragFrom < 0 || dragFrom === i) return; e.preventDefault(); li.classList.add("drop"); };
+        li.ondragleave = () => li.classList.remove("drop");
+        li.ondrop = (e) => { e.preventDefault(); moveMon(dragFrom, i); };
         list.appendChild(li);
     }
+}
+
+function moveMon(from, to) {
+    if (from < 0 || from === to) return;
+    const cur = team.mons[selected];
+    const [m] = team.mons.splice(from, 1);
+    team.mons.splice(to, 0, m);
+    selected = Math.max(0, team.mons.indexOf(cur));
+    save();
+    render();
+}
+
+// Tira na hora; o aviso embaixo tem "Desfazer"
+function removeMon(i) {
+    const cur = team.mons[selected];
+    const [gone] = team.mons.splice(i, 1);
+    selected = cur === gone ? Math.min(i, Math.max(0, team.mons.length - 1)) : team.mons.indexOf(cur);
+    selectedNode = 0; pending = null; popNode = -1;
+    save();
+    render();
+    toast(`${gone.nick || G.E.species[gone.start].name} saiu do time.`, "Desfazer", () => {
+        if (team.mons.length >= 6) return toast("O time já está cheio.");
+        team.mons.splice(Math.min(i, team.mons.length), 0, gone);
+        selected = team.mons.indexOf(gone);
+        save();
+        render();
+    });
 }
 
 function icon(sp, size = 32) {
@@ -267,11 +334,12 @@ function renderPicker() {
     const gen = +$("picker-gen").value, type = $("picker-type").value;
     const genOf = (dex) => (dex <= 151 ? 1 : dex <= 251 ? 2 : dex <= 386 ? 3 : 4);
     const out = [];
+    const inTeam = new Set(team.mons.map((m) => m.start));
     for (const [k, sp] of Object.entries(G.E.species)) {
         if (q && !sp.name.includes(q) && !sp.types.includes(q) && String(sp.dex) !== q) continue;
         if (gen && genOf(sp.dex) !== gen) continue;
         if (type && !sp.types.includes(type)) continue;
-        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}</span>${[...new Set(sp.types)].map(typeChip).join("")}</button>`);
+        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}${inTeam.has(k) ? ' <small class="in-team">no time</small>' : ""}</span>${[...new Set(sp.types)].map(typeChip).join("")}</button>`);
     }
     $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nenhum Pokémon com esses filtros.</p>';
     for (const b of $("picker-list").querySelectorAll(".pick")) b.onclick = () => choose(b.dataset.k);
@@ -897,12 +965,7 @@ function wireMenu(mon) {
     $("f-export").onclick = () => exportDialog({ ...team, mons: [mon] }, "pokemon");
     $("f-change").onclick = () => openPicker(selected);
     $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.history = []; mon.moves = []; selectedNode = 0; changed(); } };
-    $("f-remove").onclick = () => {
-        if (!confirm("Tirar este Pokémon do time?")) return;
-        team.mons.splice(selected, 1);
-        selected = Math.max(0, selected - 1);
-        changed();
-    };
+    $("f-remove").onclick = () => removeMon(selected);
 }
 
 function wireEditor(mon, state, gender) {
@@ -949,13 +1012,20 @@ function wireEditor(mon, state, gender) {
 }
 
 let toastTimer;
-function toast(text) {
+function toast(text, label, fn) {
     let t = document.querySelector(".toast");
     if (!t) { t = document.createElement("div"); t.className = "toast"; document.body.appendChild(t); }
     t.textContent = text;
+    if (label) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = (e) => { e.stopPropagation(); t.classList.remove("on"); fn(); };
+        t.appendChild(b);
+    }
+    t.classList.toggle("act", !!label);
     t.classList.add("on");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("on"), 3500);
+    toastTimer = setTimeout(() => t.classList.remove("on"), label ? 6000 : 3500);
 }
 
 // ---------------------------------------------------------------- exportar e importar
