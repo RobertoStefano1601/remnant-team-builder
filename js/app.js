@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=27";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=27";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=28";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=28";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -672,8 +672,8 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         default:
             if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
                 const opts = G.choiceOptions(state, id);
-                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? " ATTACK e SP. ATK são iguais, então dá para subir qualquer um dos dois." : ""}</p><div class="choices">` +
-                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ special: o.lean === 2 ? ((state.special || 0) | (1 << id)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
+                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? (node.kind === "HP" ? " DEFENSE e SP. DEF" : " ATTACK e SP. ATK") + " são iguais, então dá para subir qualquer um dos dois." : ""}</p><div class="choices">` +
+                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ special: o.lean === 2 || o.guard === 2 ? ((state.special || 0) | (1 << id)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
             } else body = statBlock();
             body += movesHtml;
     }
@@ -696,8 +696,8 @@ function actions(mon, state, gender, node, st, points) {
     switch (node.kind) {
         case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
             const cur = G.stats(state, mon.nature), on = (state.nodes | (1 << selectedNode)) >>> 0;
-            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, special: o.lean === 2 ? ((state.special || 0) | (1 << selectedNode)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
-            return `<div class="act">` + G.choiceOptions(state, selectedNode).map((o) => `<button data-open='${JSON.stringify({ choice: o.choice, lean: o.lean })}'>${STATS[o.stat]} <small>${gain(o)}</small></button>`).join("") + `</div>`;
+            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, special: o.lean === 2 || o.guard === 2 ? ((state.special || 0) | (1 << selectedNode)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
+            return `<div class="act">` + G.choiceOptions(state, selectedNode).map((o) => `<button data-open='${JSON.stringify({ choice: o.choice, lean: o.lean, guard: o.guard })}'>${STATS[o.stat]} <small>${gain(o)}</small></button>`).join("") + `</div>`;
         }
         case "SWAP": {
             const pick = pending?.swap;
@@ -718,8 +718,8 @@ function actions(mon, state, gender, node, st, points) {
             return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
                 const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r }, mon.nature);
                 const name = ROLES[r].key + (r === G.bestRole(state) ? " ★" : "");
-                const pick = needsAttack(state, selectedNode, { role: r }) ? [1, 2].map((lean) => `<button data-open='{"role":${r},"lean":${lean}}'>${name} · ${lean === 1 ? "ATTACK" : "SP. ATK"}</button>`).join("")
-                    : `<button data-open='{"role":${r}}'>${name}</button>`;
+                const leans = needsAttack(state, selectedNode, { role: r }) ? [1, 2] : [0], guards = G.guardIsToPick(state) && G.raisesDefense(state, selectedNode, { role: r }) ? [1, 2] : [0];
+                const pick = leans.flatMap((lean) => guards.map((guard) => `<button data-open='${JSON.stringify({ role: r, lean: lean || undefined, guard: guard || undefined })}'>${name}${["", " · ATTACK", " · SP. ATK"][lean]}${["", " · DEFENSE", " · SP. DEF"][guard]}</button>`)).join("");
                 return `<div class="role-opt">${pick}<small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
             }).join("") + `</div>`;
         case "EVOLVE":
@@ -949,6 +949,7 @@ function clickNode(mon, state, gender, id) {
 function openNode(mon, state, gender, action) {
     // (TANK, ASSASSIN e a classe guardam o ataque que seguiram: fechar o primeiro nó não perde a escolha)
     if (state.lean && G.raisesAttack(state, action.id, action)) action = { ...action, lean: state.lean };
+    if (state.guard && G.raisesDefense(state, action.id, action)) action = { ...action, guard: state.guard };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
     settle(mon);
