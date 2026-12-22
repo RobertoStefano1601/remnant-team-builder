@@ -338,7 +338,8 @@ function formsOf(species) {
     return out;
 }
 
-// Só as primeiras formas: a evolução se abre na árvore, como no jogo. Procurar GENGAR acha o GASTLY
+// Sem procurar, só as primeiras formas. Procurar GENGAR acha o GASTLY e o GENGAR já evoluído, que chega com as evoluções
+// pagas, como quem é pego assim no jogo (ele acha certo, 2026-12-22)
 function renderPicker() {
     const q = $("picker-search").value.trim().toUpperCase();
     const gen = +$("picker-gen").value, type = $("picker-type").value;
@@ -347,11 +348,10 @@ function renderPicker() {
     const inTeam = new Set(team.mons.map((m) => baseOf(m.start)));
     const fits = (sp) => (!q || sp.name.includes(q) || sp.types.includes(q) || String(sp.dex) === q) && (!gen || genOf(sp.dex) === gen) && (!type || sp.types.includes(type));
     for (const [k, sp] of Object.entries(G.E.species)) {
-        if (parentOf(k)) continue;
-        const forms = formsOf(k).map((f) => G.E.species[f]);
-        if (!forms.some(fits)) continue;
+        const evolved = !!parentOf(k), forms = formsOf(k).map((f) => G.E.species[f]);
+        if (evolved ? !(q && (sp.name.includes(q) || String(sp.dex) === q) && fits(sp)) : !forms.some(fits)) continue;
         const later = forms.slice(1).map((f) => f.name).join(", ");
-        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}${inTeam.has(k) ? ' <small class="in-team">no time</small>' : ""}${later ? `<small class="later">vira ${esc(later)}</small>` : ""}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`);
+        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}${inTeam.has(k) ? ' <small class="in-team">no time</small>' : ""}${evolved ? `<small class="later">já evoluído, ${sp.stage} ponto${sp.stage === 1 ? "" : "s"} gasto${sp.stage === 1 ? "" : "s"}</small>` : ""}${later ? `<small class="later">vira ${esc(later)}</small>` : ""}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`);
     }
     $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nenhum Pokémon com esses filtros.</p>';
     for (const b of $("picker-list").querySelectorAll(".pick")) b.onclick = () => choose(b.dataset.k);
