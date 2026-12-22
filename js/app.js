@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=28";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=28";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=29";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=29";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -672,19 +672,19 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         default:
             if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
                 const opts = G.choiceOptions(state, id);
-                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? (node.kind === "HP" ? " DEFENSE e SP. DEF" : " ATTACK e SP. ATK") + " são iguais, então dá para subir qualquer um dos dois." : ""}</p><div class="choices">` +
-                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ special: o.lean === 2 || o.guard === 2 ? ((state.special || 0) | (1 << id)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
+                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:</p><div class="choices">` +
+                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ picked: (state.picked | (1 << id)) >>> 0, special: o.lean === 2 || o.guard === 2 ? (state.special | (1 << id)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
             } else body = statBlock();
             body += movesHtml;
     }
     return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : st === "open" && id !== 0 ? '<p class="muted small">Clique para fechar.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
 }
 
-// ATTACK e SP. ATK iguais: o primeiro nó que sobe um deles pergunta qual cresce
+// TANK, ASSASSIN e a classe: sem um ataque escolhido ainda, perguntam qual cresce
 function needsAttack(state, id, action) { return G.attackIsToPick(state) && G.raisesAttack(state, id, action); }
 function attackButtons(mon, state) {
     const cur = G.stats(state, mon.nature), nodes = (state.nodes | (1 << selectedNode)) >>> 0;
-    return `<div class="act col"><small>ATTACK e SP. ATK são iguais. Qual cresce daqui em diante?</small><div class="act">` + [1, 2].map((lean) => {
+    return `<div class="act col"><small>Qual ataque cresce?</small><div class="act">` + [1, 2].map((lean) => {
         const i = lean === 1 ? 1 : 4;
         return `<button data-open='{"lean":${lean}}'>${STATS[i]} <small>${cur[i]} → ${G.stats({ ...state, nodes, lean }, mon.nature)[i]}</small></button>`;
     }).join("") + `</div></div>`;
@@ -696,7 +696,7 @@ function actions(mon, state, gender, node, st, points) {
     switch (node.kind) {
         case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
             const cur = G.stats(state, mon.nature), on = (state.nodes | (1 << selectedNode)) >>> 0;
-            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, special: o.lean === 2 || o.guard === 2 ? ((state.special || 0) | (1 << selectedNode)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
+            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, picked: (state.picked | (1 << selectedNode)) >>> 0, special: o.lean === 2 || o.guard === 2 ? (state.special | (1 << selectedNode)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
             return `<div class="act">` + G.choiceOptions(state, selectedNode).map((o) => `<button data-open='${JSON.stringify({ choice: o.choice, lean: o.lean, guard: o.guard })}'>${STATS[o.stat]} <small>${gain(o)}</small></button>`).join("") + `</div>`;
         }
         case "SWAP": {

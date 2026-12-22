@@ -16,7 +16,7 @@ const NATURE_ORDER = [ATK, DEF, SPE, SPA, SPD];
 
 export const ROLES = [
     null,
-    { key: "SLAYER", node: K.ATTACK, percent: [5, 15, 0, 0, -10], text: "Melhor ataque +15%, HP +5%, SPEED -10%. Bate 20% mais forte em quem está com a vida cheia." },
+    { key: "SLAYER", node: K.ATTACK, percent: [5, 15, 0, 0, -10], text: "Ataque escolhido +15%, HP +5%, SPEED -10%. Bate 20% mais forte em quem está com a vida cheia." },
     { key: "WALL", node: K.DEFENSE, percent: [20, -10, 25, 5, 0], text: "HP +20%, defesas +25% e +5%, ataques -10%. Leva 25% menos de golpe super efetivo." },
     { key: "RACER", node: K.SUPPORT, percent: [15, -5, -10, -10, 20], text: "SPEED +20%, HP +15%, ataques -5%, defesas -10%. Bate 20% mais forte quando age primeiro." },
     { key: "TANK", node: K.TANK, percent: [25, 5, 10, 0, -15], text: "HP +25%, defesa +10%, ataque +5%, SPEED -15%. Leva 25% menos dano abaixo de metade da vida." },
@@ -140,7 +140,7 @@ export class Game {
         const layout = this.treeOf(species).layout;
         let nodes = 1;
         for (let i = 0; i < this.stageOf(species); i++) nodes |= bit(findNode(layout, K.EVOLVE, i));
-        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0, guard: 0 };
+        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0, picked: 0, guard: 0 };
     }
 
     // Líder do ginásio N: 1 ponto a mais do que quem chega (N-1 insígnias) sem grind
@@ -322,7 +322,7 @@ export class Game {
             const node = layout.nodes[i], k = K[node.kind];
             const worth = nodeWorth(layout, i);
             if (k >= K.HP && k <= K.SPD) {
-                const stat = choiceStat(base, k, has(state.choices, i), has(state.special || 0, i) ? 2 : 1);
+                const stat = choiceStat(base, k, has(state.choices, i), leanOf(state, i));
                 const mine = (OWN_CHOICE[tree.path] || {})[k];
                 if (stat === HP) quarters[HP] += (mine ? mine[1] : CHOICE_HP) * worth;
                 else quarters[stat] += (mine ? mine[0] : stat === ATK || stat === SPA ? CHOICE_ATTACK : CHOICE_STAT) * worth;
@@ -345,7 +345,6 @@ export class Game {
             quarters[SPD] += stats[2] * worth;
             quarters[SPE] += stats[3] * worth;
         }
-        if (base[weaker] !== base[attack]) quarters[weaker] = Math.min(0, quarters[attack]);
         // (seis nós: eram doze enquanto os pontos iam até 22; com 14 e 16 cada nó vale o dobro)
         const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE * 2, 9);
         for (let i = 0; i < 6; i++) base[i] = changeStat(base[i], share, quarters[i]);
@@ -398,38 +397,24 @@ export class Game {
         return [choiceStat(base, k, false, state.lean), choiceStat(base, k, true, state.lean)];
     }
 
-    // ATTACK e SP. ATK base iguais: POWER e REFLEX perguntam sempre qual dos dois (state.special: os que foram para SP. ATK);
-    // TANK, ASSASSIN e a classe seguem o primeiro escolhido (state.lean: 1 ou 2), e perguntam se ainda não há nenhum
-    attacksAreTheSame(state) { const b = this.swappedBase(state); return b[ATK] === b[SPA]; }
-    swappedBase(state) {
-        const sp = this.E.species[state.species], base = sp.stats.slice(), tree = this.treeOf(state.species);
-        this.growStayed(tree, tree.layout, state.nodes, sp.stage, base.reduce((x, y) => x + y, 0), base);
-        swapStats(base, state.swaps & 0xF);
-        swapStats(base, state.swaps >> 4);
-        return base;
+    // POWER e REFLEX perguntam sempre se sobem ATTACK ou SP. ATK, e VIGOR qual defesa, sejam quais forem os status base (state.special:
+    // os que foram para o especial; state.picked: os que alguém escolheu). TANK, ASSASSIN e a classe seguem o primeiro ataque escolhido
+    // (state.lean: 1 ou 2), e a classe a primeira defesa de VIGOR ou GUARD (state.guard), ou perguntam se ainda não há.
+    // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
+    keep(s, state, id, key, value) {
+        const k = K[this.treeOf(state.species).layout.nodes[id].kind];
+        if (key === "lean" ? k === K.ATK || k === K.REFLEX : k === K.HP) {
+            s.picked = ((state.picked || 0) | bit(id)) >>> 0;
+            if (value === 2) s.special = ((state.special || 0) | bit(id)) >>> 0;
+        }
+        if (!state[key]) s[key] = value === 2 ? 2 : 1;
     }
-    // O ataque que subiu fica anotado, escolhido ou não: a próxima forma pode ter os dois iguais, e continua daí
-    keepAttack(s, state, id, lean) {
-        const base = this.swappedBase(state), k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        const special = base[ATK] === base[SPA] ? lean === 2 : base[SPA] > base[ATK];
-        if ((k === K.ATK || k === K.REFLEX) && special) s.special = ((state.special || 0) | bit(id)) >>> 0;
-        if (!state.lean) s.lean = special ? 2 : 1;
-    }
-    // As duas defesas, do mesmo jeito: VIGOR pergunta (também em state.special), e a classe segue a primeira escolhida em VIGOR ou
-    // GUARD (state.guard: 1 ou 2), ou pergunta
-    defensesAreTheSame(state) { const b = this.swappedBase(state); return b[DEF] === b[SPD]; }
-    keepDefense(s, state, id, guard) {
-        const base = this.swappedBase(state), k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        const special = k === K.DEF || base[DEF] === base[SPD] ? guard === 2 : base[SPD] > base[DEF];
-        if (k === K.HP && special) s.special = ((state.special || 0) | bit(id)) >>> 0;
-        if (!state.guard) s.guard = special ? 2 : 1;
-    }
-    guardIsToPick(state) { return !state.guard && this.defensesAreTheSame(state); }
+    guardIsToPick(state) { return !state.guard; }
     raisesDefense(state, id, action = {}) {
         const node = this.treeOf(state.species).layout.nodes[id], p = ROLES[action.role || 0]?.percent;
         return node.kind === "ROLE" && !state.role && !!p && p[2] !== p[3];
     }
-    attackIsToPick(state) { return !state.lean && this.attacksAreTheSame(state); }
+    attackIsToPick(state) { return !state.lean; }
     raisesAttack(state, id, action = {}) {
         const tree = this.treeOf(state.species), node = tree.layout.nodes[id], k = K[node.kind];
         if (k === K.TANK || k === K.ASSASSIN) return true;
@@ -437,13 +422,14 @@ export class Game {
         if (k === K.ROLE) return ROLES[state.role || action.role || 0]?.percent?.[1] > 0;
         return false;
     }
-    // As opções de um nó pequeno: [{choice, lean?, stat}], três quando os dois ataques (ou, em VIGOR, as duas defesas) são iguais
+    // As opções de um nó pequeno: [{choice, lean?, stat}], três nos que sobem um ataque ou, em VIGOR, uma defesa
     choiceOptions(state, id) {
         const [a, b] = this.choiceStats(state, id);
         const out = [{ choice: 0, stat: a }, { choice: 1, stat: b }];
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        if ((k === K.ATK || k === K.REFLEX) && this.attacksAreTheSame(state)) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
-        if (k === K.HP && this.defensesAreTheSame(state)) out.splice(1, 1, { choice: 1, guard: 1, stat: DEF }, { choice: 1, guard: 2, stat: SPD });
+        if (k === K.ATK || k === K.REFLEX) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
+        if (k === K.HP) out.splice(1, 1, { choice: 1, guard: 1, stat: DEF }, { choice: 1, guard: 2, stat: SPD });
+        if (k === K.DEF) { out[0].guard = 1; out[1].guard = 2; }
         return out;
     }
 
@@ -471,9 +457,8 @@ export class Game {
         const s = { ...state, nodes: (state.nodes | bit(action.id)) >>> 0 };
         const k = K[node.kind];
         if (k >= K.HP && k <= K.SPD) {
-            if ((k === K.ATK || k === K.REFLEX) && !action.choice) this.keepAttack(s, state, action.id, action.lean);
-            if (k === K.DEF) this.keepDefense(s, state, action.id, action.choice ? 2 : 1);
-            if (k === K.HP && action.choice) this.keepDefense(s, state, action.id, action.guard);
+            if ((k === K.ATK || k === K.REFLEX) && !action.choice && action.lean) this.keep(s, state, action.id, "lean", action.lean);
+            if ((k === K.DEF || (k === K.HP && action.choice)) && action.guard) this.keep(s, state, action.id, "guard", action.guard);
             s.choices = action.choice ? (state.choices | bit(action.id)) >>> 0 : (state.choices & ~bit(action.id)) >>> 0;
         } else if (k === K.SWAP) {
             const pair = action.pair | 0, p = SWAP_PAIRS[pair];
@@ -489,8 +474,8 @@ export class Game {
             if (!t) return null;
             s.species = t.to;
         }
-        if (this.raisesAttack(state, action.id, action) && !state.lean && (action.lean || !this.attacksAreTheSame(state))) this.keepAttack(s, state, action.id, action.lean);
-        if (this.raisesDefense(state, action.id, action) && !state.guard && (action.guard || !this.defensesAreTheSame(state))) this.keepDefense(s, state, action.id, action.guard);
+        if (action.lean && this.raisesAttack(state, action.id, action)) this.keep(s, state, action.id, "lean", action.lean);
+        if (action.guard && this.raisesDefense(state, action.id, action)) this.keep(s, state, action.id, "guard", action.guard);
         return s;
     }
 
@@ -553,8 +538,10 @@ function swapStats(base, pair) {
     if (base[a] >= base[b]) base[a] = div(base[a] * 9, 10);
     else base[b] = div(base[b] * 9, 10);
 }
-function betterAttack(base, lean) { return base[SPA] === base[ATK] ? (lean === 2 ? SPA : ATK) : base[SPA] > base[ATK] ? SPA : ATK; }
-function betterDefense(base, guard) { return base[SPD] === base[DEF] ? (guard === 2 ? SPD : DEF) : base[SPD] > base[DEF] ? SPD : DEF; }
+// (1 ATTACK, 2 SP. ATK; 0 sem escolha: o maior)
+function betterAttack(base, lean) { return lean ? (lean === 2 ? SPA : ATK) : base[SPA] > base[ATK] ? SPA : ATK; }
+function betterDefense(base, guard) { return guard ? (guard === 2 ? SPD : DEF) : base[SPD] > base[DEF] ? SPD : DEF; }
+function leanOf(state, id) { return has(state.picked || 0, id) ? (has(state.special || 0, id) ? 2 : 1) : 0; }
 function choiceStat(base, k, second, lean) {
     switch (k) {
         case K.DEF: return second ? SPD : DEF;
