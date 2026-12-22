@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=32";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=32";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=33";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=33";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -682,6 +682,17 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
 
 // TANK e ASSASSIN: sem um ataque escolhido ainda, perguntam qual cresce
 function needsAttack(state, id) { return G.attackIsToPick(state) && G.raisesAttack(state, id); }
+// A classe: um botão, ou um para cada escolha quando ATTACK e SP. ATK (ou DEFENSE e SP. DEF) estão iguais
+function roleButtons(mon, state, role, name) {
+    const ask = G.roleAsks(state, role), cur = G.stats(state, mon.nature), out = [];
+    for (const power of ask.power ? [1, 2] : [0]) for (const guard of ask.guard ? [1, 2] : [0]) {
+        const act = { role, power: power || undefined, guard: guard || undefined };
+        const label = [name, ["", "ATTACK", "SP. ATK"][power], ["", "DEFENSE", "SP. DEF"][guard]].filter(Boolean).join(" · ");
+        const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: state.role || role, ...G.roleTakes(state, act) }, mon.nature);
+        out.push(`<button data-open='${JSON.stringify(act)}'>${label}</button>${statDiff(cur, after)}`);
+    }
+    return (out.length > 1 ? `<small>Iguais: qual cresce?</small>` : "") + out.join("");
+}
 function attackButtons(mon, state) {
     const cur = G.stats(state, mon.nature), nodes = (state.nodes | (1 << selectedNode)) >>> 0;
     return `<div class="act col"><small>Qual ataque cresce?</small><div class="act">` + [1, 2].map((lean) => {
@@ -714,12 +725,10 @@ function actions(mon, state, gender, node, st, points) {
             return `<div class="act col"><small>${pick === undefined ? "Escolha o primeiro status" : "Agora o segundo"}</small><div class="grid3">${opts}</div>${preview}</div>`;
         }
         case "ROLE":
-            if (state.role) return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+            if (state.role) return `<div class="act col">${roleButtons(mon, state, state.role, "Abrir (1 ponto)")}</div>`;
             return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
-                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r, ...G.higherOnes(state) }, mon.nature);
                 const name = ROLES[r].key + (r === G.bestRole(state) ? " ★" : "");
-                const pick = `<button data-open='${JSON.stringify({ role: r })}'>${name}</button>`;
-                return `<div class="role-opt">${pick}<small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
+                return `<div class="role-opt"><small>${esc(ROLES[r].text)}</small>${roleButtons(mon, state, r, name)}</div>`;
             }).join("") + `</div>`;
         case "EVOLVE":
             return `<div class="act col">` + G.readyTargets(state, team.settings, gender).map((t) => {
@@ -938,7 +947,7 @@ function clickNode(mon, state, gender, id) {
     if (st !== "ready") return render();
     if (!G.points(state, team.settings)) { toast("Sem pontos livres."); return render(); }
     const targets = node.kind === "EVOLVE" ? G.readyTargets(state, team.settings, gender) : [];
-    const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && !state.role) || targets.length > 1 || needsAttack(state, id);
+    const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && (!state.role || Object.values(G.roleAsks(state, state.role)).some(Boolean))) || targets.length > 1 || needsAttack(state, id);
     if (choose) { popNode = id; return render(); }
     const action = { id };
     if (targets.length === 1) action.target = targets[0].to;

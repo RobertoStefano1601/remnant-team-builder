@@ -400,7 +400,7 @@ export class Game {
     // POWER pergunta sempre se sobe ATTACK ou SP. ATK (REFLEX não tem ataque: HP ou SPEED), e VIGOR qual defesa, sejam quais forem os status base (state.special:
     // os que foram para o especial; state.picked: os que alguém escolheu). TANK e ASSASSIN seguem o primeiro ataque escolhido
     // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça o ataque e a defesa mais altos na hora
-    // em que o nó dela abre (state.power e state.guard: 1 ou 2), sem perguntar.
+    // em que o nó dela abre (state.power e state.guard: 1 ou 2), e só pergunta quando os dois estão iguais (ação: power, guard).
     // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
     keep(s, state, id, key, value) {
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
@@ -413,7 +413,17 @@ export class Game {
     // (como a ficha mostra, com a natureza, e sem o que a classe dá)
     higherOnes(state) {
         const now = this.stats({ ...state, role: 0 }, state.nature || 0);
-        return { guard: now[SPD] > now[DEF] ? 2 : 1, power: now[SPA] > now[ATK] ? 2 : 1 };
+        return { guard: now[SPD] > now[DEF] ? 2 : 1, power: now[SPA] > now[ATK] ? 2 : 1, tie: { guard: now[SPD] === now[DEF], power: now[SPA] === now[ATK] } };
+    }
+    // O que a classe pergunta: os pares iguais que ela mexe só de um lado
+    roleAsks(state, role) {
+        const { tie } = this.higherOnes(state), p = ROLES[state.role || role].percent;
+        return { power: tie.power && p[1] > 0, guard: tie.guard && p[2] !== p[3] };
+    }
+    // (com a escolha de quem abriu, que só vale no empate; sem ela, ATTACK e DEFENSE)
+    roleTakes(state, action) {
+        const { guard, power, tie } = this.higherOnes(state);
+        return { guard: tie.guard && action.guard === 2 ? 2 : guard, power: tie.power && action.power === 2 ? 2 : power };
     }
     attackIsToPick(state) { return !state.lean; }
     raisesAttack(state, id) {
@@ -449,7 +459,7 @@ export class Game {
 
     // ------------------------------------------------------------ abrir nós
 
-    // Uma ação: {id, lean?, guard?, choice?, pair?, role?, target?}. Devolve o novo estado, ou null se não dá
+    // Uma ação: {id, lean?, guard?, power?, choice?, pair?, role?, target?}. Devolve o novo estado, ou null se não dá
     apply(state, settings, gender, action) {
         const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[action.id];
         if (!node || !this.isReachable(state, settings, action.id, gender) || this.points(state, settings) < 1) return null;
@@ -474,7 +484,7 @@ export class Game {
             s.species = t.to;
         }
         if (action.lean && this.raisesAttack(state, action.id)) this.keep(s, state, action.id, "lean", action.lean);
-        if (k === K.ROLE) Object.assign(s, this.higherOnes(state));
+        if (k === K.ROLE) Object.assign(s, this.roleTakes(state, action));
         return s;
     }
 
