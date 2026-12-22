@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=29";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=29";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=30";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=30";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -120,7 +120,7 @@ function defaultGender(sp) { return sp.gender === 255 ? 255 : sp.gender === 254 
 
 // O estado de um Pokémon, refeito do começo com as insígnias de agora
 function stateOf(mon) {
-    const r = G.replay(mon.start, team.settings, mon.gender === 255 ? undefined : mon.gender, mon.history);
+    const r = G.replay(mon.start, team.settings, mon.gender === 255 ? undefined : mon.gender, mon.history, mon.nature);
     return r;
 }
 
@@ -716,10 +716,10 @@ function actions(mon, state, gender, node, st, points) {
         case "ROLE":
             if (state.role) return needsAttack(state, selectedNode) ? attackButtons(mon, state) : `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
             return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
-                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r }, mon.nature);
+                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r, guard: G.higherDefense(state) }, mon.nature);
                 const name = ROLES[r].key + (r === G.bestRole(state) ? " ★" : "");
-                const leans = needsAttack(state, selectedNode, { role: r }) ? [1, 2] : [0], guards = G.guardIsToPick(state) && G.raisesDefense(state, selectedNode, { role: r }) ? [1, 2] : [0];
-                const pick = leans.flatMap((lean) => guards.map((guard) => `<button data-open='${JSON.stringify({ role: r, lean: lean || undefined, guard: guard || undefined })}'>${name}${["", " · ATTACK", " · SP. ATK"][lean]}${["", " · DEFENSE", " · SP. DEF"][guard]}</button>`)).join("");
+                const leans = needsAttack(state, selectedNode, { role: r }) ? [1, 2] : [0];
+                const pick = leans.map((lean) => `<button data-open='${JSON.stringify({ role: r, lean: lean || undefined })}'>${name}${["", " · ATTACK", " · SP. ATK"][lean]}</button>`).join("");
                 return `<div class="role-opt">${pick}<small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
             }).join("") + `</div>`;
         case "EVOLVE":
@@ -949,7 +949,6 @@ function clickNode(mon, state, gender, id) {
 function openNode(mon, state, gender, action) {
     // (TANK, ASSASSIN e a classe guardam o ataque que seguiram: fechar o primeiro nó não perde a escolha)
     if (state.lean && G.raisesAttack(state, action.id, action)) action = { ...action, lean: state.lean };
-    if (state.guard && G.raisesDefense(state, action.id, action)) action = { ...action, guard: state.guard };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
     settle(mon);
@@ -1088,7 +1087,7 @@ function decode(text) {
 function summary(t) {
     const lines = [`${t.name || "Time"} · ${t.settings.leader ? "Líder do ginásio " + t.settings.leader : t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
     for (const mon of t.mons) {
-        const { state } = G.replay(mon.start, t.settings, mon.gender === 255 ? undefined : mon.gender, mon.history);
+        const { state } = G.replay(mon.start, t.settings, mon.gender === 255 ? undefined : mon.gender, mon.history, mon.nature);
         const sp = G.E.species[state.species];
         const stats = G.stats(state, mon.nature);
         lines.push(`${mon.nick ? mon.nick + " (" + sp.name + ")" : sp.name}${mon.item ? " @ " + mon.item : ""}`);

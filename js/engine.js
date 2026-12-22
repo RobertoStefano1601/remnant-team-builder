@@ -399,7 +399,8 @@ export class Game {
 
     // POWER e REFLEX perguntam sempre se sobem ATTACK ou SP. ATK, e VIGOR qual defesa, sejam quais forem os status base (state.special:
     // os que foram para o especial; state.picked: os que alguém escolheu). TANK, ASSASSIN e a classe seguem o primeiro ataque escolhido
-    // (state.lean: 1 ou 2), e a classe a primeira defesa de VIGOR ou GUARD (state.guard), ou perguntam se ainda não há.
+    // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça a defesa mais alta na hora em que o nó dela abre
+    // (state.guard), sem perguntar.
     // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
     keep(s, state, id, key, value) {
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
@@ -407,12 +408,12 @@ export class Game {
             s.picked = ((state.picked || 0) | bit(id)) >>> 0;
             if (value === 2) s.special = ((state.special || 0) | bit(id)) >>> 0;
         }
-        if (!state[key]) s[key] = value === 2 ? 2 : 1;
+        if (key === "lean" && !state.lean) s.lean = value === 2 ? 2 : 1;
     }
-    guardIsToPick(state) { return !state.guard; }
-    raisesDefense(state, id, action = {}) {
-        const node = this.treeOf(state.species).layout.nodes[id], p = ROLES[action.role || 0]?.percent;
-        return node.kind === "ROLE" && !state.role && !!p && p[2] !== p[3];
+    // (como a ficha mostra, com a natureza, e sem o que a classe dá)
+    higherDefense(state) {
+        const now = this.stats({ ...state, role: 0 }, state.nature || 0);
+        return now[SPD] > now[DEF] ? 2 : 1;
     }
     attackIsToPick(state) { return !state.lean; }
     raisesAttack(state, id, action = {}) {
@@ -429,7 +430,6 @@ export class Game {
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
         if (k === K.ATK || k === K.REFLEX) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
         if (k === K.HP) out.splice(1, 1, { choice: 1, guard: 1, stat: DEF }, { choice: 1, guard: 2, stat: SPD });
-        if (k === K.DEF) { out[0].guard = 1; out[1].guard = 2; }
         return out;
     }
 
@@ -458,7 +458,7 @@ export class Game {
         const k = K[node.kind];
         if (k >= K.HP && k <= K.SPD) {
             if ((k === K.ATK || k === K.REFLEX) && !action.choice && action.lean) this.keep(s, state, action.id, "lean", action.lean);
-            if ((k === K.DEF || (k === K.HP && action.choice)) && action.guard) this.keep(s, state, action.id, "guard", action.guard);
+            if (k === K.HP && action.choice && action.guard) this.keep(s, state, action.id, "guard", action.guard);
             s.choices = action.choice ? (state.choices | bit(action.id)) >>> 0 : (state.choices & ~bit(action.id)) >>> 0;
         } else if (k === K.SWAP) {
             const pair = action.pair | 0, p = SWAP_PAIRS[pair];
@@ -475,13 +475,13 @@ export class Game {
             s.species = t.to;
         }
         if (action.lean && this.raisesAttack(state, action.id, action)) this.keep(s, state, action.id, "lean", action.lean);
-        if (action.guard && this.raisesDefense(state, action.id, action)) this.keep(s, state, action.id, "guard", action.guard);
+        if (k === K.ROLE) s.guard = this.higherDefense(state);
         return s;
     }
 
     // Refaz tudo a partir do começo: o que não dá mais (insígnias a menos, um nó tirado) cai fora
-    replay(species, settings, gender, history) {
-        let state = this.start(species);
+    replay(species, settings, gender, history, nature = 0) {
+        let state = { ...this.start(species), nature };
         const kept = [], dropped = [];
         for (const a of history) {
             const next = this.apply(state, settings, gender, a);
