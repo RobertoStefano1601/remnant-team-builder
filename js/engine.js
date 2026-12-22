@@ -347,7 +347,7 @@ export class Game {
         }
         quarters[weaker] = Math.min(0, quarters[attack]);
         // (seis nós: eram doze enquanto os pontos iam até 22; com 14 e 16 cada nó vale o dobro)
-        const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE, 6);
+        const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE * 2, 9);
         for (let i = 0; i < 6; i++) base[i] = changeStat(base[i], share, quarters[i]);
         const whole = hasNode(layout, state.nodes, K.ROLE, 1) ? 100 : 200;
         const percent = state.role ? ROLES[state.role].percent : [0, 0, 0, 0, 0];
