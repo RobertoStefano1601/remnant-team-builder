@@ -140,7 +140,7 @@ export class Game {
         const layout = this.treeOf(species).layout;
         let nodes = 1;
         for (let i = 0; i < this.stageOf(species); i++) nodes |= bit(findNode(layout, K.EVOLVE, i));
-        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0 };
+        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0 };
     }
 
     // Líder do ginásio N: 1 ponto a mais do que quem chega (N-1 insígnias) sem grind
@@ -322,10 +322,10 @@ export class Game {
             const node = layout.nodes[i], k = K[node.kind];
             const worth = nodeWorth(layout, i);
             if (k >= K.HP && k <= K.SPD) {
-                const stat = choiceStat(base, k, has(state.choices, i), state.lean);
+                const stat = choiceStat(base, k, has(state.choices, i), has(state.special || 0, i) ? 2 : 1);
                 const mine = (OWN_CHOICE[tree.path] || {})[k];
                 if (stat === HP) quarters[HP] += (mine ? mine[1] : CHOICE_HP) * worth;
-                else quarters[stat] += (mine ? mine[0] : stat === attack ? CHOICE_ATTACK : CHOICE_STAT) * worth;
+                else quarters[stat] += (mine ? mine[0] : stat === ATK || stat === SPA ? CHOICE_ATTACK : CHOICE_STAT) * worth;
                 if (k === K.DEF) quarters[stat === DEF ? SPD : DEF] += (mine ? OWN_OTHER : CHOICE_OTHER) * worth;
                 if (stat !== HP && worth > WORTH_START) quarters[HP] += (mine ? mine[2] : CHOICE_BESIDE) * worth;
                 continue;
@@ -345,7 +345,7 @@ export class Game {
             quarters[SPD] += stats[2] * worth;
             quarters[SPE] += stats[3] * worth;
         }
-        quarters[weaker] = Math.min(0, quarters[attack]);
+        if (base[weaker] !== base[attack]) quarters[weaker] = Math.min(0, quarters[attack]);
         // (seis nós: eram doze enquanto os pontos iam até 22; com 14 e 16 cada nó vale o dobro)
         const share = div((TREE_GROWTH + Math.max(30, total < 600 ? div((600 - total) * 3, 10) : 0)) * ONE * 2, 9);
         for (let i = 0; i < 6; i++) base[i] = changeStat(base[i], share, quarters[i]);
@@ -398,27 +398,37 @@ export class Game {
         return [choiceStat(base, k, false, state.lean), choiceStat(base, k, true, state.lean)];
     }
 
-    // ATTACK e SP. ATK base iguais e nenhum escolhido ainda: o primeiro nó que sobe um deles pergunta qual (state.lean: 1 ou 2)
-    attackIsToPick(state) {
-        if (state.lean) return false;
-        const base = this.E.species[state.species].stats.slice();
+    // ATTACK e SP. ATK base iguais: POWER e REFLEX perguntam sempre qual dos dois (state.special: os que foram para SP. ATK);
+    // TANK, ASSASSIN e a classe seguem o primeiro escolhido (state.lean: 1 ou 2), e perguntam se ainda não há nenhum
+    attacksAreTheSame(state) { const b = this.swappedBase(state); return b[ATK] === b[SPA]; }
+    swappedBase(state) {
+        const sp = this.E.species[state.species], base = sp.stats.slice(), tree = this.treeOf(state.species);
+        this.growStayed(tree, tree.layout, state.nodes, sp.stage, base.reduce((x, y) => x + y, 0), base);
         swapStats(base, state.swaps & 0xF);
         swapStats(base, state.swaps >> 4);
-        return base[ATK] === base[SPA];
+        return base;
     }
+    // O ataque que subiu fica anotado, escolhido ou não: a próxima forma pode ter os dois iguais, e continua daí
+    keepAttack(s, state, id, lean) {
+        const base = this.swappedBase(state), k = K[this.treeOf(state.species).layout.nodes[id].kind];
+        const special = base[ATK] === base[SPA] ? lean === 2 : base[SPA] > base[ATK];
+        if ((k === K.ATK || k === K.REFLEX) && special) s.special = ((state.special || 0) | bit(id)) >>> 0;
+        if (!state.lean) s.lean = special ? 2 : 1;
+    }
+    attackIsToPick(state) { return !state.lean && this.attacksAreTheSame(state); }
     raisesAttack(state, id, action = {}) {
         const tree = this.treeOf(state.species), node = tree.layout.nodes[id], k = K[node.kind];
-        if (k === K.ATK || k === K.REFLEX) return !action.choice;
         if (k === K.TANK || k === K.ASSASSIN) return true;
         if (k === K.ATTACK) return this.packIsEmpty(tree, state.nodes, node);
         if (k === K.ROLE) return ROLES[state.role || action.role || 0].percent?.[1] > 0;
         return false;
     }
-    // As opções de um nó pequeno: [{choice, lean?, stat}], três quando o ataque ainda é para escolher
+    // As opções de um nó pequeno: [{choice, lean?, stat}], três quando ATTACK e SP. ATK são iguais
     choiceOptions(state, id) {
         const [a, b] = this.choiceStats(state, id);
         const out = [{ choice: 0, stat: a }, { choice: 1, stat: b }];
-        if (this.attackIsToPick(state) && this.raisesAttack(state, id, { choice: 0 })) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
+        const k = K[this.treeOf(state.species).layout.nodes[id].kind];
+        if ((k === K.ATK || k === K.REFLEX) && this.attacksAreTheSame(state)) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
         return out;
     }
 
@@ -446,6 +456,7 @@ export class Game {
         const s = { ...state, nodes: (state.nodes | bit(action.id)) >>> 0 };
         const k = K[node.kind];
         if (k >= K.HP && k <= K.SPD) {
+            if ((k === K.ATK || k === K.REFLEX) && !action.choice) this.keepAttack(s, state, action.id, action.lean);
             s.choices = action.choice ? (state.choices | bit(action.id)) >>> 0 : (state.choices & ~bit(action.id)) >>> 0;
         } else if (k === K.SWAP) {
             const pair = action.pair | 0, p = SWAP_PAIRS[pair];
@@ -461,7 +472,7 @@ export class Game {
             if (!t) return null;
             s.species = t.to;
         }
-        if (action.lean && this.attackIsToPick(state) && this.raisesAttack(state, action.id, action)) s.lean = action.lean === 2 ? 2 : 1;
+        if (this.raisesAttack(state, action.id, action) && !state.lean && (action.lean || !this.attacksAreTheSame(state))) this.keepAttack(s, state, action.id, action.lean);
         return s;
     }
 

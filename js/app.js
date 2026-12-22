@@ -672,8 +672,8 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         default:
             if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
                 const opts = G.choiceOptions(state, id);
-                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? " ATTACK e SP. ATK são iguais, e o escolhido vale para os próximos nós." : ""}</p><div class="choices">` +
-                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ lean: o.lean || state.lean, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
+                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? " ATTACK e SP. ATK são iguais, então dá para subir qualquer um dos dois." : ""}</p><div class="choices">` +
+                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ special: o.lean === 2 ? ((state.special || 0) | (1 << id)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
             } else body = statBlock();
             body += movesHtml;
     }
@@ -696,7 +696,7 @@ function actions(mon, state, gender, node, st, points) {
     switch (node.kind) {
         case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
             const cur = G.stats(state, mon.nature), on = (state.nodes | (1 << selectedNode)) >>> 0;
-            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, lean: o.lean || state.lean, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
+            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, special: o.lean === 2 ? ((state.special || 0) | (1 << selectedNode)) >>> 0 : state.special, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
             return `<div class="act">` + G.choiceOptions(state, selectedNode).map((o) => `<button data-open='${JSON.stringify({ choice: o.choice, lean: o.lean })}'>${STATS[o.stat]} <small>${gain(o)}</small></button>`).join("") + `</div>`;
         }
         case "SWAP": {
@@ -947,7 +947,7 @@ function clickNode(mon, state, gender, id) {
 }
 
 function openNode(mon, state, gender, action) {
-    // (o ataque escolhido vai em todo nó que o sobe: fechar o primeiro não perde a escolha)
+    // (TANK, ASSASSIN e a classe guardam o ataque que seguiram: fechar o primeiro nó não perde a escolha)
     if (state.lean && G.raisesAttack(state, action.id, action)) action = { ...action, lean: state.lean };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
@@ -1096,7 +1096,6 @@ function summary(t) {
         const tree = G.treeOf(state.species);
         const mast = [0, 1, 2].filter((t) => tree.layout.nodes.some((n, i) => n.kind === "MASTERY" && n.tier === t && has(state.nodes, i)));
         for (const m of mast) lines.push(`Maestria: ${G.masteryText(tree.mastery[m])}`);
-        if (state.lean) lines.push(`Ataque escolhido: ${state.lean === 2 ? "SP. ATK" : "ATTACK"}`);
         lines.push(STATS.map((s, i) => `${s} ${stats[i]}`).join(" / "));
         lines.push(`Nós: ${G.spent(state)} de ${G.total(t.settings)} pontos`);
         for (const m of mon.moves) lines.push(`- ${G.E.moves[m].name}`);
