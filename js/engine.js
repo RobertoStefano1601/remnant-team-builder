@@ -16,7 +16,7 @@ const NATURE_ORDER = [ATK, DEF, SPE, SPA, SPD];
 
 export const ROLES = [
     null,
-    { key: "SLAYER", node: K.ATTACK, percent: [5, 15, 0, 0, -10], text: "Ataque escolhido +15%, HP +5%, SPEED -10%. Bate 20% mais forte em quem está com a vida cheia." },
+    { key: "SLAYER", node: K.ATTACK, percent: [5, 15, 0, 0, -10], text: "Maior ataque +15%, HP +5%, SPEED -10%. Bate 20% mais forte em quem está com a vida cheia." },
     { key: "WALL", node: K.DEFENSE, percent: [20, -10, 25, 5, 0], text: "HP +20%, defesas +25% e +5%, ataques -10%. Leva 25% menos de golpe super efetivo." },
     { key: "RACER", node: K.SUPPORT, percent: [15, -5, -10, -10, 20], text: "SPEED +20%, HP +15%, ataques -5%, defesas -10%. Bate 20% mais forte quando age primeiro." },
     { key: "TANK", node: K.TANK, percent: [25, 5, 10, 0, -15], text: "HP +25%, defesa +10%, ataque +5%, SPEED -15%. Leva 25% menos dano abaixo de metade da vida." },
@@ -140,7 +140,7 @@ export class Game {
         const layout = this.treeOf(species).layout;
         let nodes = 1;
         for (let i = 0; i < this.stageOf(species); i++) nodes |= bit(findNode(layout, K.EVOLVE, i));
-        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0, picked: 0, guard: 0 };
+        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0, picked: 0, guard: 0, power: 0 };
     }
 
     // Líder do ginásio N: 1 ponto a mais do que quem chega (N-1 insígnias) sem grind
@@ -314,7 +314,7 @@ export class Game {
         total = this.growStayed(tree, layout, state.nodes, sp.stage, total, base);
         swapStats(base, state.swaps & 0xF);
         swapStats(base, state.swaps >> 4);
-        const attack = betterAttack(base, state.lean), weaker = attack === ATK ? SPA : ATK;
+        const attack = betterAttack(base, state.lean), strong = betterAttack(base, state.power), weaker = strong === ATK ? SPA : ATK;
         const defense = betterDefense(base, state.guard), other = defense === DEF ? SPD : DEF;
         const quarters = [0, 0, 0, 0, 0, 0];
         for (let i = 0; i < NODES; i++) {
@@ -351,7 +351,7 @@ export class Game {
         const whole = hasNode(layout, state.nodes, K.ROLE, 1) ? 100 : 200;
         const percent = state.role ? ROLES[state.role].percent : [0, 0, 0, 0, 0];
         base[HP] += div(base[HP] * percent[0], whole);
-        base[attack] += div(base[attack] * percent[1], whole);
+        base[strong] += div(base[strong] * percent[1], whole);
         if (percent[1] < 0) base[weaker] += div(base[weaker] * percent[1], whole);
         base[defense] += div(base[defense] * percent[2], whole);
         base[other] += div(base[other] * percent[3], whole);
@@ -398,9 +398,9 @@ export class Game {
     }
 
     // POWER pergunta sempre se sobe ATTACK ou SP. ATK (REFLEX não tem ataque: HP ou SPEED), e VIGOR qual defesa, sejam quais forem os status base (state.special:
-    // os que foram para o especial; state.picked: os que alguém escolheu). TANK, ASSASSIN e a classe seguem o primeiro ataque escolhido
-    // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça a defesa mais alta na hora em que o nó dela abre
-    // (state.guard), sem perguntar.
+    // os que foram para o especial; state.picked: os que alguém escolheu). TANK e ASSASSIN seguem o primeiro ataque escolhido
+    // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça o ataque e a defesa mais altos na hora
+    // em que o nó dela abre (state.power e state.guard: 1 ou 2), sem perguntar.
     // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
     keep(s, state, id, key, value) {
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
@@ -411,16 +411,15 @@ export class Game {
         if (key === "lean" && !state.lean) s.lean = value === 2 ? 2 : 1;
     }
     // (como a ficha mostra, com a natureza, e sem o que a classe dá)
-    higherDefense(state) {
+    higherOnes(state) {
         const now = this.stats({ ...state, role: 0 }, state.nature || 0);
-        return now[SPD] > now[DEF] ? 2 : 1;
+        return { guard: now[SPD] > now[DEF] ? 2 : 1, power: now[SPA] > now[ATK] ? 2 : 1 };
     }
     attackIsToPick(state) { return !state.lean; }
-    raisesAttack(state, id, action = {}) {
+    raisesAttack(state, id) {
         const tree = this.treeOf(state.species), node = tree.layout.nodes[id], k = K[node.kind];
         if (k === K.TANK || k === K.ASSASSIN) return true;
         if (k === K.ATTACK) return this.packIsEmpty(tree, state.nodes, node);
-        if (k === K.ROLE) return ROLES[state.role || action.role || 0]?.percent?.[1] > 0;
         return false;
     }
     // As opções de um nó pequeno: [{choice, lean?, stat}], três nos que sobem um ataque ou, em VIGOR, uma defesa
@@ -474,8 +473,8 @@ export class Game {
             if (!t) return null;
             s.species = t.to;
         }
-        if (action.lean && this.raisesAttack(state, action.id, action)) this.keep(s, state, action.id, "lean", action.lean);
-        if (k === K.ROLE) s.guard = this.higherDefense(state);
+        if (action.lean && this.raisesAttack(state, action.id)) this.keep(s, state, action.id, "lean", action.lean);
+        if (k === K.ROLE) Object.assign(s, this.higherOnes(state));
         return s;
     }
 

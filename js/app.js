@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=31";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=31";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=32";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=32";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -680,8 +680,8 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
     return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : st === "open" && id !== 0 ? '<p class="muted small">Clique para fechar.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
 }
 
-// TANK, ASSASSIN e a classe: sem um ataque escolhido ainda, perguntam qual cresce
-function needsAttack(state, id, action) { return G.attackIsToPick(state) && G.raisesAttack(state, id, action); }
+// TANK e ASSASSIN: sem um ataque escolhido ainda, perguntam qual cresce
+function needsAttack(state, id) { return G.attackIsToPick(state) && G.raisesAttack(state, id); }
 function attackButtons(mon, state) {
     const cur = G.stats(state, mon.nature), nodes = (state.nodes | (1 << selectedNode)) >>> 0;
     return `<div class="act col"><small>Qual ataque cresce?</small><div class="act">` + [1, 2].map((lean) => {
@@ -714,12 +714,11 @@ function actions(mon, state, gender, node, st, points) {
             return `<div class="act col"><small>${pick === undefined ? "Escolha o primeiro status" : "Agora o segundo"}</small><div class="grid3">${opts}</div>${preview}</div>`;
         }
         case "ROLE":
-            if (state.role) return needsAttack(state, selectedNode) ? attackButtons(mon, state) : `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+            if (state.role) return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
             return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
-                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r, guard: G.higherDefense(state) }, mon.nature);
+                const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r, ...G.higherOnes(state) }, mon.nature);
                 const name = ROLES[r].key + (r === G.bestRole(state) ? " ★" : "");
-                const leans = needsAttack(state, selectedNode, { role: r }) ? [1, 2] : [0];
-                const pick = leans.map((lean) => `<button data-open='${JSON.stringify({ role: r, lean: lean || undefined })}'>${name}${["", " · ATTACK", " · SP. ATK"][lean]}</button>`).join("");
+                const pick = `<button data-open='${JSON.stringify({ role: r })}'>${name}</button>`;
                 return `<div class="role-opt">${pick}<small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
             }).join("") + `</div>`;
         case "EVOLVE":
@@ -948,7 +947,7 @@ function clickNode(mon, state, gender, id) {
 
 function openNode(mon, state, gender, action) {
     // (TANK, ASSASSIN e a classe guardam o ataque que seguiram: fechar o primeiro nó não perde a escolha)
-    if (state.lean && G.raisesAttack(state, action.id, action)) action = { ...action, lean: state.lean };
+    if (state.lean && G.raisesAttack(state, action.id)) action = { ...action, lean: state.lean };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
     settle(mon);
