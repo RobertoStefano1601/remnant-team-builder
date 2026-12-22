@@ -2,7 +2,7 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { ROLES, has, NODES } from "./engine.js?v=33";
+import { ROLES, has, NODES } from "./engine.js?v=34";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -69,6 +69,7 @@ trick("HOWL MEDITATE HONE_CLAWS", { up: { [ATK]: 1 } });
 trick("IRON_DEFENSE BARRIER ACID_ARMOR", { up: { [DEF]: 2 } });
 trick("AMNESIA", { up: { [SPD]: 2 } });
 trick("COTTON_GUARD", { up: { [DEF]: 3 } });
+trick("DEFENSE_CURL", { up: { [DEF]: 1 } });
 trick("COSMIC_POWER DEFEND_ORDER STOCKPILE", { up: { [DEF]: 1, [SPD]: 1 } });
 trick("AGILITY ROCK_POLISH AUTOTOMIZE", { up: { [SPE]: 2 } });
 trick("CHARM FEATHER_DANCE", { down: { [ATK]: 2 } });
@@ -178,15 +179,21 @@ function masteries(G, state) {
     return tree.layout.nodes.map((n, i) => (n.kind === "MASTERY" && has(state.nodes, i) ? tree.mastery[n.tier] : null)).filter((m) => m && m.kind);
 }
 
-export function fighter(G, name, state, stats, moves, ability, item = "") {
+// A MASTERY 2 de quem ficou na primeira forma: a única dela (UNIQUE <FORMA>_2), só o nome da forma
+function secondOf(G, state) {
+    const m = masteries(G, state).find((x) => x.kind === "UNIQUE" && x.arg.endsWith("_2"));
+    return m ? m.arg.slice(0, -2) : "";
+}
+
+export function fighter(G, name, state, stats, moves, ability, item = "", mates = 0) {
     const sp = G.E.species[state.species];
     const key = String(item || "").toLowerCase().replace(/[^a-z]/g, "");
     return {
         item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
-        name, species: state.species, types: [...new Set(sp.types)], stats, moves,
+        evolved: G.E.evolutions.some((e) => e.to === state.species), name, species: state.species, types: [...new Set(sp.types)], stats, moves,
         ability: ability && sp.abilities.includes(ability) ? ability : sp.abilities[0] || "",
         role: state.role ? ROLES[state.role].key : "", whole: has(state.nodes, NODES - 1) && state.role !== 0,
-        mast: masteries(G, state),
+        mast: masteries(G, state), second: secondOf(G, state), mates,
     };
 }
 
@@ -232,7 +239,83 @@ const NO_TRACE = new Set(["TRACE", "IMPOSTER", "MULTITYPE", "FORECAST", "FLOWER_
 function side(b, ctx) {
     return { b, ctx, ab: b.ability, t: [...b.types], stats: [...b.stats], hp: b.stats[HP], stage: [0, 0, 0, 0, 0, 0], status: "", count: 0, conf: 0,
         seed: false, charge: null, rest: false, first: true, flinch: false, drowsy: 0, ff: false, loaf: false, turns: 0, disabled: null,
-        item: b.item || "", prot: 0, protecting: false, sub: 0, taunt: 0, encore: null, last: null, choice: null };
+        item: b.item || "", prot: 0, protecting: false, sub: 0, taunt: 0, encore: null, last: null, choice: null,
+        // (a MASTERY 2: o que aconteceu desde que entrou)
+        same: 0, acted: false, dodged: false, wasHit: false, once: false, raised: 0, seen: "", acc: 0 };
+}
+
+// ---- As MASTERY 2 (src/remnant_signatures.c). GASTLY, LARVITAR, TOGEPI e HAPPINY agem ao cair, derrubar ou trocar: nada um contra um
+const M2 = (s, name) => s.b.second === name;
+const below = (s) => s.hp * 2 < s.stats[HP];
+const better = (s) => (s.stats[SPA] > s.stats[ATK] ? SPA : ATK);
+function mend(s, h, log) {
+    h = Math.min(s.stats[HP] - s.hp, Math.max(1, Math.floor(h)));
+    if (s.hp > 0 && h > 0) { s.hp += h; say(log, `${s.b.name} recupera ${h} (MASTERY 2).`); }
+}
+function sting(s, n, log) {
+    if (s.hp <= 0 || A(s, "MAGIC_GUARD")) return;
+    const d = Math.max(1, Math.floor(s.stats[HP] / n));
+    s.hp = Math.max(0, s.hp - d);
+    say(log, `${s.b.name} perde ${d} (MASTERY 2).`);
+}
+function secondDamage(s, f, x, type, mul) {
+    let m = 1;
+    switch (s.b.second) {
+        case "POLIWAG": if (f.status === "slp") m = 1.1; break;
+        case "ODDISH": if (f.status) m = 1.15; break;
+        case "MAGBY": if (f.status === "brn") m = 1.3; break;
+        case "TREECKO": if (f.b.evolved) m = 1.2; break;
+        case "ELEKID": if (type === "ELECTRIC") m = 1 + 0.05 * Math.min(3, s.turns); break;
+        case "RHYHORN": if (s.last === x.k) m = 1 + 0.2 * Math.min(3, s.same); break;
+        case "CHIMCHAR": if (s.last && s.last !== x.k) m = 1.4; break;
+        case "GIBLE": if (!s.acted) m = 1.3; break;
+        case "SEEDOT": if (!s.acted) m = 1.5; break;
+        case "AZURILL": if (x.flags.includes("c")) m = 1.12; break;
+        case "PIPLUP": if (!below(s)) m = 1.25; break;
+        case "WHISMUR": if (below(s)) m = 1.1; break;
+        case "BAGON": if (s.wasHit) m = 1.1; break;
+        case "STARLY": m = 1 + 0.05 * Math.min(5, s.b.mates); break;
+    }
+    switch (f.b.second) {
+        case "CATERPIE": if (!f.once) m *= 0.25; break;
+        case "MUDKIP": if (!f.once && mul > 1) m *= 0.5; break;
+        case "NIDORAN_F": if (mul > 1) m *= 0.9; break;
+        case "SQUIRTLE": if (below(f)) m *= 0.7; break;
+        case "LOTAD": if (!x.phys) m *= 0.8; break;
+        case "TURTWIG": if (x.phys) m *= 0.8; break;
+        case "PORYGON": if (f.seen === type) m *= 0.7; break;
+    }
+    return m;
+}
+// Depois de um golpe que machucou: o de quem bateu e o de quem levou
+function secondAfter(G, s, f, x, dmg, mul, rnd, log) {
+    const c = x.flags.includes("c"), type = A(s, "NORMALIZE") ? "NORMAL" : x.type, first = !f.wasHit, up = (q, i, n) => boost(q, i, n, false, log, G);
+    f.wasHit = true;
+    if (s.hp > 0) {
+        if (M2(s, "TOTODILE")) { if (s.raised < 2) { s.raised++; up(s, better(s), 1); } mend(s, s.stats[HP] / 16, log); }
+        if (M2(s, "ZUBAT") && c) mend(s, dmg / 4, log);
+        if (M2(s, "BELLSPROUT") && (type === "GRASS" || type === "POISON")) mend(s, dmg / 4, log);
+        if (M2(s, "CLEFFA") && type === "FAIRY") mend(s, dmg / 8, log);
+        if (M2(s, "TORCHIC") && type === "FIRE") mend(s, s.stats[HP] / 16, log);
+        if (M2(s, "PIDGEY") && type === "FLYING" && f.hp > 0 && rnd() < 0.3) f.acc = Math.min(6, f.acc + 1);
+    }
+    if (M2(f, "PICHU")) sting(s, 12, log);
+    if (M2(f, "GEODUDE") && c) sting(s, 6, log);
+    if (M2(f, "SHINX") && c) s.acc = Math.min(6, s.acc + 1);
+    if (M2(f, "BELDUM") && c) boost(s, SPE, -1, true, log, G);
+    const give = M2(f, "WEEDLE") && c ? "psn" : M2(f, "CYNDAQUIL") && first ? "brn" : "";
+    if (give && s.hp > 0 && canAfflict(s, give)) { afflict(s, give, rnd, null, log); say(log, `${s.b.name} ${STATUS_WORDS[give]} (MASTERY 2).`); }
+    if (f.hp <= 0) return;
+    if (M2(f, "CHARMANDER") && mul > 1) up(f, better(f), 2);
+    if (M2(f, "RALTS") && first) up(f, x.phys ? DEF : SPD, 1);
+    if (M2(f, "ARON") && first) up(f, DEF, 1);
+    if (M2(f, "PORYGON")) f.seen = type;
+    if (M2(f, "MUDKIP") && mul > 1) f.once = true;
+    if (f.once) return;
+    if (M2(f, "CATERPIE")) { f.once = true; up(f, SPA, 1); up(f, SPD, 1); up(f, SPE, 1); }
+    if (M2(f, "NIDORAN_M") && f.hp * 3 < f.stats[HP]) { f.once = true; up(f, better(f), 1); }
+    if (M2(f, "SWINUB") && below(f)) { f.once = true; mend(f, f.stats[HP] / 3, log); }
+    if (M2(f, "DRATINI") && below(f)) { f.once = true; f.status = ""; up(f, SPE, 1); }
 }
 const say = (log, s) => log && log.push(s);
 const pct = (s) => Math.round((s.hp / s.stats[HP]) * 100);
@@ -317,6 +400,7 @@ function afflict(s, what, rnd, from, log) {
 
 // Golpe que a habilidade do outro absorve: o nome da habilidade
 function absorbs(s, f, type, x) {
+    if (type === "GROUND" && !x.status && M2(f, "BAGON")) return "LEVITATE";
     if (type === "GROUND" && D(s, f, "LEVITATE")) return "LEVITATE";
     if (type === "FIRE" && D(s, f, "FLASH_FIRE")) return "FLASH_FIRE";
     if (type === "WATER") for (const a of ["WATER_ABSORB", "STORM_DRAIN", "DRY_SKIN"]) if (D(s, f, a)) return a;
@@ -390,6 +474,7 @@ function calc(s, f, x, o) {
     if (f.hp >= f.stats[HP] && D(s, f, "MULTISCALE")) m *= 0.5;
     if (s.item === "lifeorb") m *= 1.3;
     if (f.b.mast.some((y) => y.kind === "RESIST" && y.arg === type)) m *= 0.5;
+    m *= secondDamage(s, f, x, type, mul);
     if (f.b.role === "WALL" && f.b.whole && mul > 1) m *= 0.75;
     if (s.b.whole && ((s.b.role === "SLAYER" && f.hp >= f.stats[HP]) || (s.b.role === "RACER" && !o.second))) m *= 1.2;
     if (f.b.whole && f.b.role === "TANK" && f.hp * 2 < f.stats[HP]) m *= 0.75;
@@ -400,11 +485,13 @@ function calc(s, f, x, o) {
 
 function critChance(s, f, x) {
     if (D(s, f, "BATTLE_ARMOR") || D(s, f, "SHELL_ARMOR")) return 0;
-    return [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, x.critStage + (A(s, "SUPER_LUCK") ? 1 : 0))];
+    return [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, (M2(s, "HORSEA") && x.type === "WATER" ? 2 : 0) + x.critStage + (A(s, "SUPER_LUCK") ? 1 : 0))];
 }
 function accuracy(s, f, x) {
-    if (x.acc === null || A(s, "NO_GUARD") || A(f, "NO_GUARD")) return 1;
-    let a = x.acc;
+    // (as que esquivam sozinhas valem até no golpe que nunca erra)
+    const slip = x.status ? 1 : M2(f, "HOPPIP") && x.flags.includes("c") ? 0.9 : M2(f, "ABRA") && !f.dodged ? 0.7 : 1;
+    if (x.acc === null || A(s, "NO_GUARD") || A(f, "NO_GUARD")) return slip;
+    let a = x.acc * slip * (s.acc ? 3 / (3 + s.acc) : 1);
     if (A(s, "COMPOUND_EYES")) a *= 1.3;
     if (A(s, "HUSTLE") && x.phys) a *= 0.8;
     const w = weather(s);
@@ -505,6 +592,10 @@ function choose(s, f, fx, fxF) {
                 v = his >= 2 ? (his - mine) * hpOf(f) * 0.12 + (t.roar && f.sub ? hpOf(f) * 0.15 : 0) : 0;
             }
         }
+        if (hpFrac < 0.8 && ((M2(s, "MAREEP") && /_COTTON_/.test(x.k)) || (M2(s, "SPHEAL") && x.k === "MOVE_DEFENSE_CURL"))) {
+            const h = Math.min(max - s.hp, max / (M2(s, "MAREEP") ? 7 : 8));
+            if (h > threat * 0.35) v += h * 1.2;
+        }
         if (v > bestV) { best = x; bestV = v; }
     }
     return best;
@@ -514,7 +605,7 @@ const STATUS_WORDS = { slp: "dormiu", par: "ficou paralisado", brn: "se queimou"
 
 function act(G, s, f, x, rnd, first, log) {
     const who = s.b.name;
-    if (A(s, "TRUANT") && s.loaf) { s.loaf = false; say(log, `${who} está com preguiça (TRUANT).`); return; }
+    if (A(s, "TRUANT") && s.loaf) { s.loaf = false; say(log, `${who} está com preguiça (TRUANT).`); if (M2(s, "SLAKOTH")) mend(s, s.stats[HP] / 8, log); return; }
     s.loaf = true;
     if (s.rest) { s.rest = false; say(log, `${who} descansa do golpe anterior.`); return; }
     if (s.status === "slp") {
@@ -546,11 +637,17 @@ function act(G, s, f, x, rnd, first, log) {
     if (x.status && s.taunt) { say(log, `${who} não consegue usar ${x.name} por causa do TAUNT.`); return; }
     if (x.charge && s.charge !== x.k && !(x.sun && weather(s) === "sun")) { s.charge = x.k; say(log, `${who} carrega ${x.name}.`); return; }
     s.charge = null;
-    s.last = x.k;
+    const before = s.last;
+    const remember = () => { s.same = before === x.k ? Math.min(3, s.same + 1) : 1; s.last = x.k; s.acted = true; };
+    const go = () => {
     if (s.item.startsWith("choice") && !s.choice) s.choice = x.k;
     if (!(x.trick && x.trick.protect)) s.prot = 0;
     if ((!x.status || onFoeTrick(x.trick)) && f.protecting) { say(log, `${who} usa ${x.name}, mas ${f.b.name} se protege.`); return; }
-    if (rnd() >= accuracy(s, f, x)) { say(log, `${who} usa ${x.name}, e erra.`); return; }
+    const misses = rnd() >= accuracy(s, f, x);
+    if (!x.status) f.dodged = true;
+    if (misses) { say(log, `${who} usa ${x.name}, e erra.`); return; }
+    if (M2(s, "MAREEP") && /_COTTON_/.test(x.k)) mend(s, s.stats[HP] / 7, log);
+    if (M2(s, "SPHEAL") && x.k === "MOVE_DEFENSE_CURL") mend(s, s.stats[HP] / 8, log);
     const t = x.trick;
     if (t) {
         // (os que vão no outro: MAGIC BOUNCE devolve)
@@ -627,6 +724,7 @@ function act(G, s, f, x, rnd, first, log) {
     let sturdy = false;
     if (dmg >= f.hp && f.hp === f.stats[HP] && D(s, f, "STURDY")) { dmg = f.hp - 1; sturdy = true; }
     else if (dmg >= f.hp && f.hp === f.stats[HP] && f.item === "focussash") { dmg = f.hp - 1; f.item = ""; say(log, `${f.b.name} aguenta com o FOCUS SASH.`); }
+    if (dmg >= f.hp && M2(f, "WURMPLE") && !f.once) { dmg = f.hp - 1; f.once = true; f.stage[SPE] = Math.min(6, f.stage[SPE] + 2); say(log, `${f.b.name} aguenta com 1 de vida e fica mais rápido (MASTERY 2).`); }
     f.hp -= dmg;
     const tag = r.mul > 1 ? " (super efetivo)" : r.mul < 1 ? " (pouco efetivo)" : "";
     say(log, `${who} usa ${x.name}${r.hits > 1 ? ` (${r.hits}x)` : ""}${crit ? ", crítico" : ""}${tag}: ${dmg} (${f.b.name} fica com ${pct(f)}%).`);
@@ -640,6 +738,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (x.recoil && !A(s, "ROCK_HEAD") && !A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(dmg / x.recoil));
     if (x.rests) s.rest = true;
     orb();
+    if (dmg > 0) secondAfter(G, s, f, x, dmg, r.mul, rnd, log);
     if (f.hp > 0 && x.k === "MOVE_KNOCK_OFF" && f.item) { say(log, `${f.b.name} perde o item.`); f.item = ""; }
     if (f.hp > 0 && x.k === "MOVE_CLEAR_SMOG") f.stage = [0, 0, 0, 0, 0, 0];
     berry(f, log);
@@ -670,8 +769,13 @@ function act(G, s, f, x, rnd, first, log) {
     if (f.hp > 0 && !A(s, "SHEER_FORCE") && !D(s, f, "SHIELD_DUST")) {
         const extra = x.extra.map(([w, c]) => [w, A(s, "SERENE_GRACE") ? Math.min(1, c * 2) : c]);
         if (A(s, "STENCH") && !extra.some(([w]) => w === "flinch")) extra.push(["flinch", 0.1]);
+        if (M2(s, "IGGLYBUFF")) extra.push(["slp", 0.1]);
+        if (M2(s, "SEEDOT") && !s.acted) extra.push(["flinch", 1]);
         for (const [what, chance] of extra) if (rnd() < chance && (what !== "flinch" || first)) afflict(f, what, rnd, s, log);
     }
+    };
+    go();
+    remember();
 }
 
 function berry(s, log) {
@@ -685,6 +789,14 @@ function berry(s, log) {
 function endOfTurn(G, s, f, log, rnd) {
     if (s.hp <= 0) return;
     s.turns++;
+    if (s.b.second) {
+        const up = (i) => boost(s, i, 1, false, log, G);
+        if (M2(s, "BULBASAUR") || (M2(s, "WEEDLE") && f.hp > 0 && (f.status === "psn" || f.status === "tox"))) mend(s, s.stats[HP] / 16, log);
+        if (M2(s, "MACHOP") && s.turns <= 2) { up(ATK); up(DEF); }
+        if (M2(s, "MAGNEMITE") && s.turns === 1) up(SPA);
+        if (M2(s, "BUDEW") && s.turns === 1) { up(SPA); up(SPD); }
+    }
+    if (M2(f, "TRAPINCH") && f.hp > 0) { sting(s, 16, log); if (s.hp <= 0) return; }
     if (s.taunt) s.taunt--;
     if (s.encore && --s.encore.turns === 0) s.encore = null;
     if (s.drowsy && --s.drowsy === 0 && canAfflict(s, "slp")) { afflict(s, "slp", rnd, null, log); say(log, `${s.b.name} adormece.`); }
@@ -762,6 +874,7 @@ export function battle(G, A_, B_, rnd, log = null) {
     const ctx = { weather: "", wturns: 0, gas: false, calm: false };
     const sides = [side(A_, ctx), side(B_, ctx)];
     start(G, sides, log, rnd);
+    sides.forEach((s, i) => { if (M2(s, "CHIKORITA")) boost(sides[1 - i], SPA, -1, true, log, G); if (M2(s, "DUSKULL")) boost(sides[1 - i], SPE, -1, true, log, G); });
     const fx = sides.map((s) => s.b.moves.map((k) => facts(G, s.b, k)));
     for (let turn = 1; turn <= 50; turn++) {
         say(log, `— Turno ${turn}`);
@@ -771,7 +884,7 @@ export function battle(G, A_, B_, rnd, log = null) {
             if (s.encore) return fx[i].find((x) => x.k === s.encore.k) || STRUGGLE;
             return choose(s, sides[1 - i], fx[i], fx[1 - i]) || STRUGGLE;
         });
-        const prio = picks.map((x, i) => x.prio + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
+        const prio = picks.map((x, i) => x.prio + (M2(sides[i], "SEEDOT") && !x.status && !sides[i].acted ? 1 : 0) + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
         const speed = sides.map((s) => (A(s, "STALL") ? -1 : statOf(s, SPE)));
         const order = prio[0] !== prio[1] ? (prio[0] > prio[1] ? [0, 1] : [1, 0])
             : speed[0] !== speed[1] ? (speed[0] > speed[1] ? [0, 1] : [1, 0]) : rnd() < 0.5 ? [0, 1] : [1, 0];

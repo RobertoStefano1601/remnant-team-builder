@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=33";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=33";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=34";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=34";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -771,14 +771,16 @@ function foesFor(settings) {
 // ---------------------------------------------------------------- quem vence o líder (o time inteiro)
 
 const winCache = new Map();
+// (quantos companheiros de pé: a MASTERY 2 do STARLY)
+const matesOf = (mon) => team.mons.filter((m) => m && m !== mon).length;
 // A vitória do Pokémon do líder contra cada um dos 6 adversários (as mesmas lutas do teste de combate)
 function winsOf(mon) {
-    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.item, mon.moves, mon.history, team.settings]);
+    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.item, mon.moves, mon.history, matesOf(mon), team.settings]);
     if (!winCache.has(key)) {
         const { state } = stateOf(mon);
         const stats = G.stats(state, mon.nature);
         const sp = G.E.species[state.species];
-        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item);
+        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item, matesOf(mon));
         winCache.set(key, foesFor(team.settings).map(({ F }) => trial(G, me, F).win));
     }
     return winCache.get(key);
@@ -885,7 +887,7 @@ function fightPanel(mon, state) {
     const stats = G.stats(state, mon.nature);
     const moves = pickMoves(G, state, stats, mon.moves);
     const sp = G.E.species[state.species];
-    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item);
+    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, matesOf(mon));
     const filled = moves.filter((m) => !mon.moves.includes(m));
     const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
         const r = trial(G, me, F);
