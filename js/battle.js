@@ -2,7 +2,7 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { ROLES, has, NODES } from "./engine.js?v=25";
+import { ROLES, has, NODES } from "./engine.js?v=26";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -389,7 +389,7 @@ function calc(s, f, x, o) {
     if (mul > 1 && (D(s, f, "FILTER") || D(s, f, "SOLID_ROCK"))) m *= 0.75;
     if (f.hp >= f.stats[HP] && D(s, f, "MULTISCALE")) m *= 0.5;
     if (s.item === "lifeorb") m *= 1.3;
-    if (f.b.mast.some((y) => y.kind === "RESIST" && y.arg === type)) m *= 0.75;
+    if (f.b.mast.some((y) => y.kind === "RESIST" && y.arg === type)) m *= 0.5;
     if (f.b.role === "WALL" && f.b.whole && mul > 1) m *= 0.75;
     if (s.b.whole && ((s.b.role === "SLAYER" && f.hp >= f.stats[HP]) || (s.b.role === "RACER" && !o.second))) m *= 1.2;
     if (f.b.whole && f.b.role === "TANK" && f.hp * 2 < f.stats[HP]) m *= 0.75;

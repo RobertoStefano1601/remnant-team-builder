@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=25";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=25";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=26";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=26";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -671,13 +671,23 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         }
         default:
             if (st !== "open" && node.kind !== "TANK" && node.kind !== "ASSASSIN" && st !== "shut") {
-                const [a, b] = G.choiceStats(state, id);
-                body = `<p>Escolha um dos dois status, para sempre:</p><div class="choices">` +
-                    [a, b].map((s, i) => `<div class="choice"><b>${STATS[s]}</b>${statDiff(cur, withNode({ choices: i ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
+                const opts = G.choiceOptions(state, id);
+                body = `<p>Escolha um dos ${opts.length === 3 ? "três" : "dois"} status, para sempre:${opts.length === 3 ? " ATTACK e SP. ATK são iguais, e o escolhido vale para os próximos nós." : ""}</p><div class="choices">` +
+                    opts.map((o) => `<div class="choice"><b>${STATS[o.stat]}</b>${statDiff(cur, withNode({ lean: o.lean || state.lean, choices: o.choice ? (state.choices | (1 << id)) >>> 0 : state.choices & ~(1 << id) }))}</div>`).join("") + `</div>`;
             } else body = statBlock();
             body += movesHtml;
     }
     return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : st === "open" && id !== 0 ? '<p class="muted small">Clique para fechar.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
+}
+
+// ATTACK e SP. ATK iguais: o primeiro nó que sobe um deles pergunta qual cresce
+function needsAttack(state, id, action) { return G.attackIsToPick(state) && G.raisesAttack(state, id, action); }
+function attackButtons(mon, state) {
+    const cur = G.stats(state, mon.nature), nodes = (state.nodes | (1 << selectedNode)) >>> 0;
+    return `<div class="act col"><small>ATTACK e SP. ATK são iguais. Qual cresce daqui em diante?</small><div class="act">` + [1, 2].map((lean) => {
+        const i = lean === 1 ? 1 : 4;
+        return `<button data-open='{"lean":${lean}}'>${STATS[i]} <small>${cur[i]} → ${G.stats({ ...state, nodes, lean }, mon.nature)[i]}</small></button>`;
+    }).join("") + `</div></div>`;
 }
 
 function actions(mon, state, gender, node, st, points) {
@@ -685,10 +695,9 @@ function actions(mon, state, gender, node, st, points) {
     if (st !== "ready" || !points) return "";
     switch (node.kind) {
         case "HP": case "REFLEX": case "DEF": case "ATK": case "SPD": {
-            const [a, b] = G.choiceStats(state, selectedNode);
             const cur = G.stats(state, mon.nature), on = (state.nodes | (1 << selectedNode)) >>> 0;
-            const gain = (c, i) => { const v = G.stats({ ...state, nodes: on, choices: c ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
-            return `<div class="act"><button data-open='{"choice":0}'>${STATS[a]} <small>${gain(0, a)}</small></button><button data-open='{"choice":1}'>${STATS[b]} <small>${gain(1, b)}</small></button></div>`;
+            const gain = (o) => { const i = o.stat, v = G.stats({ ...state, nodes: on, lean: o.lean || state.lean, choices: o.choice ? (state.choices | (1 << selectedNode)) >>> 0 : state.choices & ~(1 << selectedNode) }, mon.nature); return `${cur[i]} → ${v[i]}`; };
+            return `<div class="act">` + G.choiceOptions(state, selectedNode).map((o) => `<button data-open='${JSON.stringify({ choice: o.choice, lean: o.lean })}'>${STATS[o.stat]} <small>${gain(o)}</small></button>`).join("") + `</div>`;
         }
         case "SWAP": {
             const pick = pending?.swap;
@@ -705,10 +714,13 @@ function actions(mon, state, gender, node, st, points) {
             return `<div class="act col"><small>${pick === undefined ? "Escolha o primeiro status" : "Agora o segundo"}</small><div class="grid3">${opts}</div>${preview}</div>`;
         }
         case "ROLE":
-            if (state.role) return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+            if (state.role) return needsAttack(state, selectedNode) ? attackButtons(mon, state) : `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
             return `<div class="act col"><small>Escolha a classe (para sempre):</small>` + G.readyRoles(state).map((r) => {
                 const after = G.stats({ ...state, nodes: (state.nodes | (1 << selectedNode)) >>> 0, role: r }, mon.nature);
-                return `<div class="role-opt"><button data-open='{"role":${r}}'>${ROLES[r].key}${r === G.bestRole(state) ? " ★" : ""}</button><small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
+                const name = ROLES[r].key + (r === G.bestRole(state) ? " ★" : "");
+                const pick = needsAttack(state, selectedNode, { role: r }) ? [1, 2].map((lean) => `<button data-open='{"role":${r},"lean":${lean}}'>${name} · ${lean === 1 ? "ATTACK" : "SP. ATK"}</button>`).join("")
+                    : `<button data-open='{"role":${r}}'>${name}</button>`;
+                return `<div class="role-opt">${pick}<small>${esc(ROLES[r].text)}</small>${statDiff(G.stats(state, mon.nature), after)}</div>`;
             }).join("") + `</div>`;
         case "EVOLVE":
             return `<div class="act col">` + G.readyTargets(state, team.settings, gender).map((t) => {
@@ -716,7 +728,7 @@ function actions(mon, state, gender, node, st, points) {
                 return `<button data-open='{"target":"${t.to}"}'>${icon(sp, 24)} Evoluir para ${esc(sp.name)}${t.item ? " (" + ITEM_NAMES(t.item) + ")" : ""}</button>`;
             }).join("") + `</div>`;
         default:
-            return `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
+            return needsAttack(state, selectedNode) ? attackButtons(mon, state) : `<div class="act"><button data-open='{}'>Abrir (1 ponto)</button></div>`;
     }
 }
 
@@ -927,7 +939,7 @@ function clickNode(mon, state, gender, id) {
     if (st !== "ready") return render();
     if (!G.points(state, team.settings)) { toast("Sem pontos livres."); return render(); }
     const targets = node.kind === "EVOLVE" ? G.readyTargets(state, team.settings, gender) : [];
-    const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && !state.role) || targets.length > 1;
+    const choose = ["HP", "REFLEX", "DEF", "ATK", "SPD", "SWAP"].includes(node.kind) || (node.kind === "ROLE" && !state.role) || targets.length > 1 || needsAttack(state, id);
     if (choose) { popNode = id; return render(); }
     const action = { id };
     if (targets.length === 1) action.target = targets[0].to;
@@ -935,6 +947,8 @@ function clickNode(mon, state, gender, id) {
 }
 
 function openNode(mon, state, gender, action) {
+    // (o ataque escolhido vai em todo nó que o sobe: fechar o primeiro não perde a escolha)
+    if (state.lean && G.raisesAttack(state, action.id, action)) action = { ...action, lean: state.lean };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
     settle(mon);
@@ -1082,6 +1096,7 @@ function summary(t) {
         const tree = G.treeOf(state.species);
         const mast = [0, 1, 2].filter((t) => tree.layout.nodes.some((n, i) => n.kind === "MASTERY" && n.tier === t && has(state.nodes, i)));
         for (const m of mast) lines.push(`Maestria: ${G.masteryText(tree.mastery[m])}`);
+        if (state.lean) lines.push(`Ataque escolhido: ${state.lean === 2 ? "SP. ATK" : "ATTACK"}`);
         lines.push(STATS.map((s, i) => `${s} ${stats[i]}`).join(" / "));
         lines.push(`Nós: ${G.spent(state)} de ${G.total(t.settings)} pontos`);
         for (const m of mon.moves) lines.push(`- ${G.E.moves[m].name}`);

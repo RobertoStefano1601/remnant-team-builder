@@ -140,7 +140,7 @@ export class Game {
         const layout = this.treeOf(species).layout;
         let nodes = 1;
         for (let i = 0; i < this.stageOf(species); i++) nodes |= bit(findNode(layout, K.EVOLVE, i));
-        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0 };
+        return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0 };
     }
 
     // Líder do ginásio N: 1 ponto a mais do que quem chega (N-1 insígnias) sem grind
@@ -297,7 +297,7 @@ export class Game {
             case "MORE_PP": return "O primeiro uso de cada golpe na batalha não gasta PP.";
             case "START_ACCURACY": return "Entra na batalha com a precisão aumentada.";
             case "START_EVASION": return "Entra na batalha com a evasão aumentada.";
-            case "RESIST": return `Leva 25% menos de golpes ${a}.`;
+            case "RESIST": return `Leva metade do dano de golpes ${a}.`;
             case "BERRY": return "A berry que segura cura o dobro.";
             case "UNIQUE": return `Só dela: ${this.E.unique?.[a]?.text || a}`;
         }
@@ -314,7 +314,7 @@ export class Game {
         total = this.growStayed(tree, layout, state.nodes, sp.stage, total, base);
         swapStats(base, state.swaps & 0xF);
         swapStats(base, state.swaps >> 4);
-        const attack = betterAttack(base), weaker = attack === ATK ? SPA : ATK;
+        const attack = betterAttack(base, state.lean), weaker = attack === ATK ? SPA : ATK;
         const defense = betterDefense(base), other = defense === DEF ? SPD : DEF;
         const quarters = [0, 0, 0, 0, 0, 0];
         for (let i = 0; i < NODES; i++) {
@@ -322,7 +322,7 @@ export class Game {
             const node = layout.nodes[i], k = K[node.kind];
             const worth = nodeWorth(layout, i);
             if (k >= K.HP && k <= K.SPD) {
-                const stat = choiceStat(base, k, has(state.choices, i));
+                const stat = choiceStat(base, k, has(state.choices, i), state.lean);
                 const mine = (OWN_CHOICE[tree.path] || {})[k];
                 if (stat === HP) quarters[HP] += (mine ? mine[1] : CHOICE_HP) * worth;
                 else quarters[stat] += (mine ? mine[0] : stat === attack ? CHOICE_ATTACK : CHOICE_STAT) * worth;
@@ -395,7 +395,31 @@ export class Game {
     choiceStats(state, id) {
         const base = this.baseStats(state);
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        return [choiceStat(base, k, false), choiceStat(base, k, true)];
+        return [choiceStat(base, k, false, state.lean), choiceStat(base, k, true, state.lean)];
+    }
+
+    // ATTACK e SP. ATK base iguais e nenhum escolhido ainda: o primeiro nó que sobe um deles pergunta qual (state.lean: 1 ou 2)
+    attackIsToPick(state) {
+        if (state.lean) return false;
+        const base = this.E.species[state.species].stats.slice();
+        swapStats(base, state.swaps & 0xF);
+        swapStats(base, state.swaps >> 4);
+        return base[ATK] === base[SPA];
+    }
+    raisesAttack(state, id, action = {}) {
+        const tree = this.treeOf(state.species), node = tree.layout.nodes[id], k = K[node.kind];
+        if (k === K.ATK || k === K.REFLEX) return !action.choice;
+        if (k === K.TANK || k === K.ASSASSIN) return true;
+        if (k === K.ATTACK) return this.packIsEmpty(tree, state.nodes, node);
+        if (k === K.ROLE) return ROLES[state.role || action.role || 0].percent?.[1] > 0;
+        return false;
+    }
+    // As opções de um nó pequeno: [{choice, lean?, stat}], três quando o ataque ainda é para escolher
+    choiceOptions(state, id) {
+        const [a, b] = this.choiceStats(state, id);
+        const out = [{ choice: 0, stat: a }, { choice: 1, stat: b }];
+        if (this.attackIsToPick(state) && this.raisesAttack(state, id, { choice: 0 })) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
+        return out;
     }
 
     swapTaken(state, stat) {
@@ -415,7 +439,7 @@ export class Game {
 
     // ------------------------------------------------------------ abrir nós
 
-    // Uma ação: {id, choice?, pair?, role?, target?}. Devolve o novo estado, ou null se não dá
+    // Uma ação: {id, lean?, choice?, pair?, role?, target?}. Devolve o novo estado, ou null se não dá
     apply(state, settings, gender, action) {
         const tree = this.treeOf(state.species), layout = tree.layout, node = layout.nodes[action.id];
         if (!node || !this.isReachable(state, settings, action.id, gender) || this.points(state, settings) < 1) return null;
@@ -437,6 +461,7 @@ export class Game {
             if (!t) return null;
             s.species = t.to;
         }
+        if (action.lean && this.attackIsToPick(state) && this.raisesAttack(state, action.id, action)) s.lean = action.lean === 2 ? 2 : 1;
         return s;
     }
 
@@ -499,14 +524,14 @@ function swapStats(base, pair) {
     if (base[a] >= base[b]) base[a] = div(base[a] * 9, 10);
     else base[b] = div(base[b] * 9, 10);
 }
-function betterAttack(base) { return base[SPA] > base[ATK] ? SPA : ATK; }
+function betterAttack(base, lean) { return base[SPA] === base[ATK] ? (lean === 2 ? SPA : ATK) : base[SPA] > base[ATK] ? SPA : ATK; }
 function betterDefense(base) { return base[SPD] > base[DEF] ? SPD : DEF; }
-function choiceStat(base, k, second) {
+function choiceStat(base, k, second, lean) {
     switch (k) {
         case K.DEF: return second ? SPD : DEF;
         case K.HP: return second ? betterDefense(base) : HP;
-        case K.ATK: return second ? HP : betterAttack(base);
-        case K.REFLEX: return second ? SPE : betterAttack(base);
+        case K.ATK: return second ? HP : betterAttack(base, lean);
+        case K.REFLEX: return second ? SPE : betterAttack(base, lean);
         default: return second ? HP : SPE;
     }
 }
