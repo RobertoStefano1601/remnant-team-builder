@@ -398,8 +398,8 @@ export class Game {
     }
 
     // POWER pergunta sempre se sobe ATTACK ou SP. ATK (REFLEX não tem ataque: HP ou SPEED), e VIGOR qual defesa, sejam quais forem os status base (state.special:
-    // os que foram para o especial; state.picked: os que alguém escolheu). TANK e ASSASSIN seguem o primeiro ataque escolhido
-    // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça o ataque e a defesa mais altos na hora
+    // os que foram para o especial; state.picked: os que alguém escolheu). TANK e ASSASSIN sobem o ataque mais alto
+    // na hora em que o nó abre (state.lean: 1 ou 2), e só perguntam no empate. A classe reforça o ataque e a defesa mais altos na hora
     // em que o nó dela abre (state.power e state.guard: 1 ou 2), e só pergunta quando os dois estão iguais (ação: power, guard).
     // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
     keep(s, state, id, key, value) {
@@ -408,7 +408,6 @@ export class Game {
             s.picked = ((state.picked || 0) | bit(id)) >>> 0;
             if (value === 2) s.special = ((state.special || 0) | bit(id)) >>> 0;
         }
-        if (key === "lean" && !state.lean) s.lean = value === 2 ? 2 : 1;
     }
     // (como a ficha mostra, com a natureza, e sem o que a classe dá)
     higherOnes(state) {
@@ -425,7 +424,9 @@ export class Game {
         const { guard, power, tie } = this.higherOnes(state);
         return { guard: tie.guard && action.guard === 2 ? 2 : guard, power: tie.power && action.power === 2 ? 2 : power };
     }
-    attackIsToPick(state) { return !state.lean; }
+    attackIsToPick(state) { return this.higherOnes(state).tie.power; }
+    // (a escolha de quem abriu só vale no empate; sem ela, ATTACK)
+    leanTakes(state, action = {}) { const { power, tie } = this.higherOnes(state); return tie.power && action.lean === 2 ? 2 : power; }
     raisesAttack(state, id) {
         const tree = this.treeOf(state.species), node = tree.layout.nodes[id], k = K[node.kind];
         if (k === K.TANK || k === K.ASSASSIN) return true;
@@ -483,7 +484,7 @@ export class Game {
             if (!t) return null;
             s.species = t.to;
         }
-        if (action.lean && this.raisesAttack(state, action.id)) this.keep(s, state, action.id, "lean", action.lean);
+        if (this.raisesAttack(state, action.id)) s.lean = this.leanTakes(state, action);
         if (k === K.ROLE) Object.assign(s, this.roleTakes(state, action));
         return s;
     }

@@ -2,7 +2,7 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { ROLES, has, NODES } from "./engine.js?v=34";
+import { ROLES, has, NODES } from "./engine.js?v=35";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -816,7 +816,7 @@ function endOfTurn(G, s, f, log, rnd) {
         if (s.status === "psn") lost += Math.floor(max / 8);
         if (s.status === "tox") lost += Math.floor((max * s.count++) / 16);
     }
-    if (s.seed) { const d = Math.floor(max / 8); if (!guard) { lost += d; f.hp = Math.min(f.stats[HP], f.hp + d); } }
+    if (s.seed) { const d = Math.floor(max / 8); if (!guard) { lost += d; if (f.hp > 0) f.hp = Math.min(f.stats[HP], f.hp + d); } }
     if (s.item === "leftovers" || (s.item === "blacksludge" && s.t.includes("POISON"))) heal(16, s.item === "leftovers" ? "LEFTOVERS" : "BLACK SLUDGE");
     else if (s.item === "blacksludge") lost += Math.floor(max / 8);
     if (guard) lost = 0;

@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=34";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=34";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=35";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=35";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -626,7 +626,7 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         locked: `<span class="tag locked">${esc(G.needs(state, team.settings, id, gender))}</span>`, shut: '<span class="tag shut">FECHADO PARA SEMPRE</span>' }[st];
     let body = "";
     const cur = G.stats(state, mon.nature);
-    const withNode = (extra = {}) => G.stats({ ...state, nodes: (state.nodes | (1 << id)) >>> 0, ...extra }, mon.nature);
+    const withNode = (extra = {}) => G.stats({ ...state, nodes: (state.nodes | (1 << id)) >>> 0, ...(G.raisesAttack(state, id) ? { lean: G.leanTakes(state) } : {}), ...extra }, mon.nature);
     const without = () => G.stats({ ...state, nodes: (state.nodes & ~(1 << id)) >>> 0 }, mon.nature);
     const depends = G.dependsOnEvolution(state, node);
     const gives = depends ? [] : G.nodeGives(state, id);
@@ -680,7 +680,7 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
     return `<div class="panel-head"><h3>${esc(nodeName(state, gender, node))}</h3>${head}</div>${body}${tip ? (st === "ready" && points ? '<p class="muted small">Clique para abrir.</p>' : st === "open" && id !== 0 ? '<p class="muted small">Clique para fechar.</p>' : "") : actions(mon, state, gender, node, st, points)}`;
 }
 
-// TANK e ASSASSIN: sem um ataque escolhido ainda, perguntam qual cresce
+// TANK e ASSASSIN: sobem o ataque mais alto, e só perguntam quando os dois estão iguais
 function needsAttack(state, id) { return G.attackIsToPick(state) && G.raisesAttack(state, id); }
 // A classe: um botão, ou um para cada escolha quando ATTACK e SP. ATK (ou DEFENSE e SP. DEF) estão iguais
 function roleButtons(mon, state, role, name) {
@@ -695,7 +695,7 @@ function roleButtons(mon, state, role, name) {
 }
 function attackButtons(mon, state) {
     const cur = G.stats(state, mon.nature), nodes = (state.nodes | (1 << selectedNode)) >>> 0;
-    return `<div class="act col"><small>Qual ataque cresce?</small><div class="act">` + [1, 2].map((lean) => {
+    return `<div class="act col"><small>Iguais: qual ataque cresce?</small><div class="act">` + [1, 2].map((lean) => {
         const i = lean === 1 ? 1 : 4;
         return `<button data-open='{"lean":${lean}}'>${STATS[i]} <small>${cur[i]} → ${G.stats({ ...state, nodes, lean }, mon.nature)[i]}</small></button>`;
     }).join("") + `</div></div>`;
@@ -957,8 +957,6 @@ function clickNode(mon, state, gender, id) {
 }
 
 function openNode(mon, state, gender, action) {
-    // (TANK, ASSASSIN e a classe guardam o ataque que seguiram: fechar o primeiro nó não perde a escolha)
-    if (state.lean && G.raisesAttack(state, action.id)) action = { ...action, lean: state.lean };
     const next = G.apply(state, team.settings, gender, action);
     if (!next) return toast("Não deu para abrir.");
     settle(mon);
