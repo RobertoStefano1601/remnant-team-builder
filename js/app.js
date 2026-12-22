@@ -1,6 +1,6 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=24";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=24";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=25";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=25";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -329,17 +329,29 @@ function openPicker(replace = null) {
     $("picker-search").focus();
 }
 
+// (de onde um Pokémon vem, e tudo o que a primeira forma pode virar)
+function parentOf(species) { return G.E.evolutions.find((e) => e.to === species)?.from; }
+function baseOf(species) { for (let p; (p = parentOf(species)); ) species = p; return species; }
+function formsOf(species) {
+    const out = [species];
+    for (const f of out) for (const e of G.E.evolutions) if (e.from === f && !out.includes(e.to)) out.push(e.to);
+    return out;
+}
+
+// Só as primeiras formas: a evolução se abre na árvore, como no jogo. Procurar GENGAR acha o GASTLY
 function renderPicker() {
     const q = $("picker-search").value.trim().toUpperCase();
     const gen = +$("picker-gen").value, type = $("picker-type").value;
     const genOf = (dex) => (dex <= 151 ? 1 : dex <= 251 ? 2 : dex <= 386 ? 3 : 4);
     const out = [];
-    const inTeam = new Set(team.mons.map((m) => m.start));
+    const inTeam = new Set(team.mons.map((m) => baseOf(m.start)));
+    const fits = (sp) => (!q || sp.name.includes(q) || sp.types.includes(q) || String(sp.dex) === q) && (!gen || genOf(sp.dex) === gen) && (!type || sp.types.includes(type));
     for (const [k, sp] of Object.entries(G.E.species)) {
-        if (q && !sp.name.includes(q) && !sp.types.includes(q) && String(sp.dex) !== q) continue;
-        if (gen && genOf(sp.dex) !== gen) continue;
-        if (type && !sp.types.includes(type)) continue;
-        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}${inTeam.has(k) ? ' <small class="in-team">no time</small>' : ""}</span>${[...new Set(sp.types)].map(typeChip).join("")}</button>`);
+        if (parentOf(k)) continue;
+        const forms = formsOf(k).map((f) => G.E.species[f]);
+        if (!forms.some(fits)) continue;
+        const later = forms.slice(1).map((f) => f.name).join(", ");
+        out.push(`<button class="pick" data-k="${k}">${icon(sp)}<span>#${sp.dex} ${esc(sp.name)}${inTeam.has(k) ? ' <small class="in-team">no time</small>' : ""}${later ? `<small class="later">vira ${esc(later)}</small>` : ""}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`);
     }
     $("picker-list").innerHTML = out.join("") || '<p class="muted pad">Nenhum Pokémon com esses filtros.</p>';
     for (const b of $("picker-list").querySelectorAll(".pick")) b.onclick = () => choose(b.dataset.k);
@@ -889,6 +901,14 @@ function movesPanel(mon, state) {
 
 // ---------------------------------------------------------------- os cliques
 
+// Fecha um nó. Uma evolução com que ele já entrou no time (os times de antes de 2026-12-22) volta para a forma anterior
+function closeNode(mon, state, id) {
+    const node = G.treeOf(state.species).layout.nodes[id];
+    if (node.kind === "EVOLVE") while (G.stageOf(mon.start) > node.tier) mon.start = parentOf(mon.start);
+    mon.history = mon.history.filter((a) => a.id !== id);
+    return settle(mon);
+}
+
 // Clique no nó: abre na hora; se ele pede uma escolha (status, classe, troca, evolução), as opções aparecem do lado dele
 function clickNode(mon, state, gender, id) {
     selectedNode = id;
@@ -898,8 +918,7 @@ function clickNode(mon, state, gender, id) {
     const st = nodeState(state, gender, id);
     if (st === "open" && id !== 0) {
         // (clicar de novo fecha, e os que dependem dele fecham junto)
-        mon.history = mon.history.filter((a) => a.id !== id);
-        const lost = settle(mon);
+        const lost = closeNode(mon, state, id);
         save();
         render();
         if (lost) toast(`${lost} nó(s) fecharam junto.`);
@@ -964,7 +983,7 @@ function wireMenu(mon) {
     if (!$("f-change")) return;
     $("f-export").onclick = () => exportDialog({ ...team, mons: [mon] }, "pokemon");
     $("f-change").onclick = () => openPicker(selected);
-    $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.history = []; mon.moves = []; selectedNode = 0; changed(); } };
+    $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.start = baseOf(mon.start); mon.history = []; settle(mon); selectedNode = 0; changed(); } };
     $("f-remove").onclick = () => removeMon(selected);
 }
 
@@ -996,8 +1015,7 @@ function wireEditor(mon, state, gender) {
     wireActions(mon, state, gender, $("node-panel"));
     const close = $("node-close");
     if (close) close.onclick = () => {
-        mon.history = mon.history.filter((a) => a.id !== selectedNode);
-        changed(settle(mon));
+        changed(closeNode(mon, state, selectedNode));
     };
     document.querySelectorAll("[data-move]").forEach((s) => {
         const i = +s.dataset.move;

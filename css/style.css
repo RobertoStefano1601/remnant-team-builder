@@ -417,3 +417,6 @@ svg.lanes text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: midd
 .lg.turn { width: 18px; height: 10px; border: 0; border-radius: 5px; background: #7a52b855; vertical-align: baseline; }
 .lg.gate { width: 16px; height: 0; border-radius: 0; border-top: 2px solid var(--amber); vertical-align: middle; }
 @media (max-width: 700px) { svg.lanes { max-width: 100%; height: auto; } }
+.later { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+.pick-types { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.pick > span { min-width: 0; }
