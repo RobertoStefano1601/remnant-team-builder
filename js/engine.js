@@ -36,7 +36,7 @@ const MASTERY_ARG = {
 const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL: "granizo" };
 const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
 
-const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 80;
+const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 80, STAY_GROWS_2 = 70;
 const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_OTHER = 9, CHOICE_BESIDE = 2;
 const WORTH_FOOT = 40, WORTH_TOP = 160, WORTH_START = 76;
 const NODE_STATS = { [K.ROOT]: [2, 0, 0, 0], [K.TANK]: [5, 1, 1, -2], [K.ASSASSIN]: [3, 3, -2, 4] };
@@ -362,13 +362,13 @@ export class Game {
 
     growStayed(tree, layout, nodes, stage, total, base) {
         if (this.stayedForm(layout, nodes) !== stage) return total;
-        let like = stage + 1;
-        if (hasNode(layout, nodes, K.MASTERY, 2)) like = 2;
+        let like = stage + 1, percent = STAY_GROWS;
+        if (hasNode(layout, nodes, K.MASTERY, 2)) { like = 2; percent = STAY_GROWS_2; }
         const target = tree.line[like];
         if (!target) return total;
         let gain = this.E.species[target].stats.reduce((a, b) => a + b, 0);
         if (gain <= total) return total;
-        gain = div((gain - total) * STAY_GROWS, 100);
+        gain = div((gain - total) * percent, 100);
         let grown = 0;
         for (let i = 0; i < 6; i++) { base[i] += div(base[i] * gain, total); grown += base[i]; }
         return grown;
