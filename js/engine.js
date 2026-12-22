@@ -397,14 +397,14 @@ export class Game {
         return [choiceStat(base, k, false, state.lean), choiceStat(base, k, true, state.lean)];
     }
 
-    // POWER e REFLEX perguntam sempre se sobem ATTACK ou SP. ATK, e VIGOR qual defesa, sejam quais forem os status base (state.special:
+    // POWER pergunta sempre se sobe ATTACK ou SP. ATK (REFLEX não tem ataque: HP ou SPEED), e VIGOR qual defesa, sejam quais forem os status base (state.special:
     // os que foram para o especial; state.picked: os que alguém escolheu). TANK, ASSASSIN e a classe seguem o primeiro ataque escolhido
     // (state.lean: 1 ou 2), ou perguntam se ainda não há. A classe reforça a defesa mais alta na hora em que o nó dela abre
     // (state.guard), sem perguntar.
     // Sem escolha (os times de antes de 2026-12-22): cresce o maior, como era
     keep(s, state, id, key, value) {
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        if (key === "lean" ? k === K.ATK || k === K.REFLEX : k === K.HP) {
+        if (key === "lean" ? k === K.ATK : k === K.HP) {
             s.picked = ((state.picked || 0) | bit(id)) >>> 0;
             if (value === 2) s.special = ((state.special || 0) | bit(id)) >>> 0;
         }
@@ -428,7 +428,7 @@ export class Game {
         const [a, b] = this.choiceStats(state, id);
         const out = [{ choice: 0, stat: a }, { choice: 1, stat: b }];
         const k = K[this.treeOf(state.species).layout.nodes[id].kind];
-        if (k === K.ATK || k === K.REFLEX) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
+        if (k === K.ATK) out.splice(0, 1, { choice: 0, lean: 1, stat: ATK }, { choice: 0, lean: 2, stat: SPA });
         if (k === K.HP) out.splice(1, 1, { choice: 1, guard: 1, stat: DEF }, { choice: 1, guard: 2, stat: SPD });
         return out;
     }
@@ -457,7 +457,7 @@ export class Game {
         const s = { ...state, nodes: (state.nodes | bit(action.id)) >>> 0 };
         const k = K[node.kind];
         if (k >= K.HP && k <= K.SPD) {
-            if ((k === K.ATK || k === K.REFLEX) && !action.choice && action.lean) this.keep(s, state, action.id, "lean", action.lean);
+            if (k === K.ATK && !action.choice && action.lean) this.keep(s, state, action.id, "lean", action.lean);
             if (k === K.HP && action.choice && action.guard) this.keep(s, state, action.id, "guard", action.guard);
             s.choices = action.choice ? (state.choices | bit(action.id)) >>> 0 : (state.choices & ~bit(action.id)) >>> 0;
         } else if (k === K.SWAP) {
@@ -547,7 +547,7 @@ function choiceStat(base, k, second, lean) {
         case K.DEF: return second ? SPD : DEF;
         case K.HP: return second ? betterDefense(base, lean) : HP;
         case K.ATK: return second ? HP : betterAttack(base, lean);
-        case K.REFLEX: return second ? SPE : betterAttack(base, lean);
+        case K.REFLEX: return second ? SPE : HP;
         default: return second ? HP : SPE;
     }
 }
