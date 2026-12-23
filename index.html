@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Remnant · Team Builder</title>
-<link rel="stylesheet" href="css/style.css?v=36">
+<link rel="stylesheet" href="css/style.css?v=37">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -33,6 +33,7 @@
     <nav class="tabs" role="tablist">
       <button id="tab-build" role="tab" class="tab">Montar</button>
       <button id="tab-analyze" role="tab" class="tab">Analisar o time</button>
+      <button id="tab-x1" role="tab" class="tab">X1</button>
     </nav>
   </header>
 
@@ -63,6 +64,15 @@
   <div id="picker-list" class="picker-list"></div>
 </dialog>
 
+<dialog id="x1-picker" class="dialog">
+  <form method="dialog" class="dialog-head">
+    <input id="x1-search" placeholder="Procurar adversário pelo nome ou tipo">
+    <select id="x1-list" aria-label="Lista do ranking"><option value="0">Tudo junto</option><option value="1">Sem megas</option><option value="2">Sem megas e sem lendários</option></select>
+    <button value="cancel" class="ghost">Fechar</button>
+  </form>
+  <div id="x1-rank" class="picker-list"></div>
+</dialog>
+
 <dialog id="io" class="dialog">
   <form method="dialog" class="dialog-head">
     <strong id="io-title"></strong>
@@ -75,6 +85,6 @@
   </div>
 </dialog>
 
-<script type="module" src="js/app.js?v=36"></script>
+<script type="module" src="js/app.js?v=37"></script>
 </body>
 </html>

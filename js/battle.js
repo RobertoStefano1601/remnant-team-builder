@@ -2,8 +2,8 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { SIG, STATFX } from "./fight-data.js?v=36";
-import { ROLES, has, NODES } from "./engine.js?v=36";
+import { SIG, STATFX } from "./fight-data.js?v=37";
+import { ROLES, has, NODES } from "./engine.js?v=37";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -1054,7 +1054,9 @@ function start(G, sides, log, rnd) {
     ctx.calm = sides.some((s) => A(s, "AIR_LOCK") || A(s, "CLOUD_NINE"));
 }
 
-export function battle(G, A_, B_, rnd, log = null) {
+// (play: os golpes de quem joga o lado A, um por turno em que ele escolhe. Quando acabam, a luta para e devolve as opções:
+// refazer com a mesma semente e um golpe a mais continua de onde estava)
+export function battle(G, A_, B_, rnd, log = null, play = null) {
     const ctx = { weather: "", wturns: 0, gas: false, calm: false };
     const sides = [side(A_, ctx), side(B_, ctx)];
     start(G, sides, log, rnd);
@@ -1076,10 +1078,24 @@ export function battle(G, A_, B_, rnd, log = null) {
     });
     sides.forEach((s, i) => { if (M2(s, "CHIKORITA")) boost(sides[1 - i], SPA, -1, true, log, G); if (M2(s, "DUSKULL")) boost(sides[1 - i], SPE, -1, true, log, G); });
     const fx = sides.map((s) => s.b.moves.map((k) => facts(G, s.b, k)));
+    let asked = 0;
+    const snapshot = (s) => ({ hp: s.hp, max: s.stats[HP], status: s.status, stage: [...s.stage], seed: !!s.seed, conf: !!s.conf, sub: !!s.sub });
     for (let turn = 1; turn <= 50; turn++) {
+        let mine = null;
+        if (play) {
+            const s = sides[0], f = sides[1];
+            const forced = s.charge || s.thrash || s.encore || s.rest || (A(s, "TRUANT") && s.loaf);
+            const can = forced ? [] : fx[0].filter((x) => !(s.disabled && s.disabled.k === x.k) && !(s.choice && s.choice !== x.k) && !(x.status && (s.taunt || s.item === "assaultvest")));
+            if (can.length) {
+                const k = play[asked++];
+                if (!k) return { pending: true, turn, sides: sides.map(snapshot), options: fx[0].map((x) => ({ k: x.k, ok: can.includes(x), share: x.status ? 0 : calc(s, f, x, { crit: false, roll: 0.925, second: false }).dmg / f.stats[HP] })) };
+                mine = can.find((x) => x.k === k) || can[0];
+            }
+        }
         say(log, `— Turno ${turn}`);
         const picks = [0, 1].map((i) => {
             const s = sides[i];
+            if (i === 0 && mine) return mine;
             if (s.charge) return fx[i].find((x) => x.k === s.charge);
             if (s.thrash) return fx[i].find((x) => x.k === s.thrash.k);
             if (s.encore) return fx[i].find((x) => x.k === s.encore.k) || STRUGGLE;
@@ -1101,11 +1117,11 @@ export function battle(G, A_, B_, rnd, log = null) {
         if (sides[0].hp <= 0 || sides[1].hp <= 0) {
             const won = sides[1].hp <= 0 && sides[0].hp > 0 ? 0 : sides[0].hp <= 0 && sides[1].hp > 0 ? 1 : -1;
             say(log, won === -1 ? "Os dois caem." : `${[A_, B_][won].name} vence.`);
-            return { won, turns: turn, hp: sides.map((s) => s.hp / s.stats[HP]) };
+            return play ? { won, turns: turn, hp: sides.map((s) => s.hp / s.stats[HP]), sides: sides.map(snapshot) } : { won, turns: turn, hp: sides.map((s) => s.hp / s.stats[HP]) };
         }
     }
     say(log, "50 turnos: ninguém caiu.");
-    return { won: -1, turns: 50, hp: sides.map((s) => s.hp / s.stats[HP]) };
+    return play ? { won: -1, turns: 50, hp: sides.map((s) => s.hp / s.stats[HP]), sides: sides.map(snapshot) } : { won: -1, turns: 50, hp: sides.map((s) => s.hp / s.stats[HP]) };
 }
 
 export function rng(seed) {

@@ -1,6 +1,7 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=36";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=36";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=37";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=37";
+import { x1Panel } from "./x1.js?v=37";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -156,6 +157,7 @@ function setupHeader() {
     document.addEventListener("scroll", (e) => performance.now() > (render.quiet || 0) && !$("node-pop").contains(e.target) && hidePop(), true);
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
+    $("tab-x1").onclick = () => setView("x1");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -188,6 +190,8 @@ function renderHeader() {
     $("tab-analyze").classList.toggle("on", view === "analyze");
     $("tab-build").setAttribute("aria-selected", view === "build");
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
+    $("tab-x1").classList.toggle("on", view === "x1");
+    $("tab-x1").setAttribute("aria-selected", view === "x1");
     $("team-name").value = team.name || "";
 }
 
@@ -373,6 +377,18 @@ function choose(species) {
     render();
 }
 
+// A montagem de um adversário do X1, copiada para o time (a mega vem como a forma normal)
+function copyBuild(b) {
+    if (team.mons.length >= 6) return toast("O time está cheio: tire um Pokémon para copiar este.");
+    const mon = { ...newMon(b.start), nature: b.nature, ability: b.ability, moves: [...b.moves], history: b.history.map((h) => ({ ...h })) };
+    if (b.gender !== undefined) mon.gender = b.gender;
+    settle(mon);
+    team.mons.push(mon);
+    save();
+    render();
+    toast(`${b.name} entrou no seu time.`);
+}
+
 // ---------------------------------------------------------------- o editor
 
 function render() {
@@ -410,6 +426,11 @@ function render() {
           </div>
         </details>
       </div>`;
+    if (view === "x1") {
+        x1Panel(ed, { G, mon, state, settings: team.settings, mates: matesOf(mon), $, esc, icon, typeChip, moveRow, copy: copyBuild, full: team.mons.length >= 6 });
+        if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
+        return;
+    }
     if (view === "analyze") {
         ed.innerHTML = `
           <div class="panel team-panel" id="team-fight"><h3>Quem vence o líder</h3><p class="muted">Calculando…</p></div>
@@ -747,7 +768,7 @@ function statsPanel(mon, state) {
     const bare = G.stats(G.start(state.species), mon.nature);
     const base = G.E.species[state.species].stats;
     const max = 300;
-    return `<h3>Status <small class="muted">(level 50, como no jogo)</small></h3><table class="stats">` + STATS.map((s, i) => `
+    return `<h3>Status</h3><table class="stats">` + STATS.map((s, i) => `
       <tr><td>${s}</td><td class="muted">${base[i]}</td><td><div class="bar"><i style="width:${Math.min(100, (bare[i] / max) * 100)}%"></i><b style="width:${Math.min(100, (Math.max(0, now[i] - bare[i]) / max) * 100)}%"></b></div></td>
       <td><b>${now[i]}</b>${now[i] !== bare[i] ? ` <small class="${now[i] > bare[i] ? "up" : "down"}">${now[i] > bare[i] ? "+" : ""}${now[i] - bare[i]}</small>` : ""}</td></tr>`).join("") +
       `<tr class="sum"><td>Total</td><td class="muted">${base.reduce((a, b) => a + b, 0)}</td><td></td><td><b>${now.reduce((a, b) => a + b, 0)}</b></td></tr></table>`;
@@ -861,8 +882,8 @@ function teamPanel() {
     info.forEach((x) => { const k = x.state.role ? ROLES[x.state.role].key : "sem classe"; roleCount[k] = (roleCount[k] || 0) + 1; });
     let phys = 0, spec = 0, status = 0;
     info.forEach((x) => x.moves.forEach((k) => { const c = G.E.moves[k]?.cat; c === "P" ? phys++ : c === "S" ? spec++ : status++; }));
-    const speeds = info.map((x) => x.stats[4]).sort((a, b) => b - a);
-    const fast = info.filter((x) => x.stats[4] >= 100).map((x) => x.name);
+    const speeds = info.map((x) => x.stats[3]).sort((a, b) => b - a);
+    const fast = info.filter((x) => x.stats[3] >= 100).map((x) => x.name);
     const lean = phys > spec * 2 ? "quase tudo físico: uma muralha de DEFENSE trava o time" : spec > phys * 2 ? "quase tudo especial: uma muralha de SP. DEF trava o time" : "equilibrado entre físico e especial";
     const balance = `<ul class="facts">
         <li><b>Classes:</b> ${Object.entries(roleCount).map(([k, n]) => `${n} ${k}`).join(", ")}</li>
