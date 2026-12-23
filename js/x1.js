@@ -1,7 +1,7 @@
 // A aba X1: um Pokémon do seu time contra qualquer outro, com uma montagem pronta (data/ranking.json, feito em remnant-ranking/).
 // A luta é a do jogo (js/battle.js): o dano sai igual ao da ROM, com MASTERY, classe e habilidade
-import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=39";
-import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=39";
+import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=40";
+import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=40";
 
 let data = null, loading = null, X = null, ui = null, root = null;
 let foeKey = sessionStorage.getItem("remnant-x1") || "", list = 0;

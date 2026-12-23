@@ -2,8 +2,8 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { SIG, STATFX } from "./fight-data.js?v=39";
-import { ROLES, has, NODES } from "./engine.js?v=39";
+import { SIG, STATFX } from "./fight-data.js?v=40";
+import { ROLES, has, NODES } from "./engine.js?v=40";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -256,6 +256,8 @@ const fxHas = (of, x, type) => of === "ALL" || of === "T_" + type || (of === "PH
 const typeOf = (s, x) => (A(s, "NORMALIZE") ? "NORMAL" : x.type);
 // A MASTERY 1 única, em códigos (js/fight-data.js); o que não cabe em código está no meio da luta, pelo nome (s.b.sig)
 const codes = (b) => SIG[b.sig] || [];
+const BONES = new Set(["MOVE_BONE_CLUB", "MOVE_BONEMERANG", "MOVE_BONE_RUSH"]);
+const reachesSky = (s, x) => s.b.sig === "RHYDON" || (s.b.sig === "CUBONE" && BONES.has(x.k));
 const inMv = (k, l) => l.split("/").includes(k.slice(5));
 const SKIN = { PIXILATE: "FAIRY", AERILATE: "FLYING", REFRIGERATE: "ICE", DRAGONIZE: "DRAGON" };
 function facts(G, b, k) {
@@ -300,6 +302,8 @@ function facts(G, b, k) {
     if ((g === "PIDGEOTTO" && x.type === "FLYING") || (["KRABBY", "GLAMEOW"].includes(g) && x.flags.includes("c")) || (g === "STARYU" && ["WATER", "PSYCHIC"].includes(x.type))
         || g === "VENONAT" || g === "MEOWTH") x.critStage += 1;
     if (g === "DODUO" && hits && x.flags.includes("c")) { m *= .6; x.hits *= 2; }
+    if (g === "MAGNETON" && hits && x.type === "ELECTRIC") { m *= .45; x.hits = 3; }
+    if (g === "YANMA" && hits && (x.type === "BUG" || x.type === "FLYING")) extra("flinch", .2);
     if (g === "LOTAD" && x.drain) m *= 1.5;
     if (g === "PILOSWINE") x.recoil = 0;
     if (g === "WHISMUR" && x.flags.includes("s")) m *= 1.3;
@@ -346,7 +350,14 @@ function sigGuard(s, f, x, type, mul, o2) {
     if (a === "GLIGAR" && touch && s.turns === 0) m *= 1.5;
     if (a === "SNEASEL" && (type === "DARK" || type === "ICE") && !second) m *= 1.5;
     if (a === "GIBLE" && type === "DRAGON" && weather(s) === "sand") m *= 1.5;
+    if (a === "DIGLETT" && type === "GROUND") m *= s.once1 ? 1.3 : 2;
+    if (a === "GRAVELER" && (type === "ROCK" || type === "GROUND")) m *= s.ready ? 1.5 : 1.2;
+    if (a === "HOUNDOUR" && type === "FIRE" && s.ready) m *= 1.5;
+    if (a === "ANORITH" && (type === "ROCK" || type === "BUG")) m *= statOf(f, SPE) > statOf(s, SPE) ? 1.8 : 1.4;
+    if (a === "PRINPLUP" && (type === "WATER" || type === "STEEL")) m *= Math.floor(s.hp * 1000 / s.stats[HP]) > Math.floor(f.hp * 1000 / f.stats[HP]) ? 1.5 : 1.2;
+    if (a === "SHINX" && type === "ELECTRIC") m *= s.ready ? 2 : 1.4;
     const g = f.b.sig;
+    if (g === "KABUTO" && f.turns === 0) m *= .5;
     if (g === "SEEDOT" && half(f)) m *= .75;
     if (g === "RALTS" && mul > 1) m *= .5;
     if (g === "IGGLYBUFF" && touch) m *= .7;
@@ -412,7 +423,7 @@ function side(b, ctx) {
     return { b, ctx, ab: b.ability, t: [...b.types], stats: [...b.stats], hp: b.stats[HP], stage: [0, 0, 0, 0, 0, 0], status: "", count: 0, conf: 0,
         seed: false, charge: null, rest: false, first: true, flinch: false, drowsy: 0, ff: false, loaf: false, turns: 0, disabled: null,
         item: b.item || "", prot: 0, protecting: false, sub: 0, taunt: 0, encore: null, last: null, choice: null,
-        used: false, once1: false, learned: "", wrap: null, root: 0,
+        used: false, once1: false, ready: false, taken: 0, grip: 0, pain: false, learned: "", wrap: null, root: 0,
         // (a MASTERY 2: o que aconteceu desde que entrou)
         same: 0, acted: false, dodged: false, wasHit: false, once: false, raised: 0, seen: "", acc: 0 };
 }
@@ -597,7 +608,7 @@ const WINDY = new Set("AIR_CUTTER BLEAKWIND_STORM BLIZZARD FAIRY_WIND GUST HEAT_
 // Golpe que a habilidade do outro absorve: o nome da habilidade
 function absorbs(s, f, type, x) {
     if (type === "GROUND" && !x.status && M2(f, "BAGON")) return "LEVITATE";
-    if (type === "GROUND" && D(s, f, "LEVITATE") && s.b.sig !== "RHYDON") return "LEVITATE";
+    if (type === "GROUND" && D(s, f, "LEVITATE") && !reachesSky(s, x)) return "LEVITATE";
     if (f.b.sig === "MUDKIP" && x.prio > 0) return "LEVITATE";
     if ((type === "FIRE" && (f.ab === "ABILITY_PRIMORDIAL_SEA")) || (type === "WATER" && f.ab === "ABILITY_DESOLATE_LAND")) return "LEVITATE";
     if (codes(f.b).includes("d:" + type + "*0")) return ["MAGNEMITE", "LARVITAR", "ARON", "DUSCLOPS"].includes(f.b.sig) ? "VOLT_ABSORB" : "LEVITATE";
@@ -627,7 +638,7 @@ const bestType = (f) => Object.keys(CHART).reduce((a, t) => (effect(t, f.t) > ef
 function calc(s, f, x, o) {
     const type = A(s, "NORMALIZE") ? "NORMAL" : x.judge ? bestType(f) : x.k === "MOVE_WEATHER_BALL" ? BALL[weather(s)] || x.type : x.type;
     if (absorbs(s, f, type, x)) return { dmg: 0, mul: 0, absorb: true };
-    const ft = (A(s, "SCRAPPY") && (type === "NORMAL" || type === "FIGHTING")) ? f.t.filter((t) => t !== "GHOST") : s.b.sig === "RHYDON" && type === "GROUND" ? f.t.filter((t) => t !== "FLYING") : f.t;
+    const ft = (A(s, "SCRAPPY") && (type === "NORMAL" || type === "FIGHTING")) ? f.t.filter((t) => t !== "GHOST") : reachesSky(s, x) && type === "GROUND" ? f.t.filter((t) => t !== "FLYING") : f.t;
     let mul = effect(type, ft);
     if (x.k === "MOVE_FREEZE_DRY" && ft.includes("WATER")) mul *= 2 / (effect(type, ["WATER"]) || 1);
     if (x.k === "MOVE_FLYING_PRESS") mul *= effect("FLYING", ft);
@@ -663,6 +674,7 @@ function calc(s, f, x, o) {
     const who = x.k === "MOVE_FOUL_PLAY" ? f : s, ai = x.k === "MOVE_BODY_PRESS" ? DEF : x.phys ? ATK : SPA, di = x.phys || HITS_DEF.has(x.k) ? DEF : SPD;
     let as = D(s, f, "UNAWARE") ? 0 : who.stage[ai], ds = A(s, "UNAWARE") ? 0 : f.stage[di];
     if (o.crit) { as = Math.max(0, as); ds = Math.min(0, ds); }
+    if (s.b.sig === "TRAPINCH" && (type === "GROUND" || x.flags.includes("b"))) ds = Math.min(0, ds);
     // (FOUL PLAY e BODY PRESS: o status é o dos estágios, sem a habilidade de quem ele é, e com a de quem bate)
     const odd = who === f || x.k === "MOVE_BODY_PRESS", ab0 = who.ab, it0 = who.item;
     if (who === f) { who.ab = ""; who.item = ""; }
@@ -841,13 +853,14 @@ function act(G, s, f, x, rnd, first, log) {
         if (rnd() < 0.8) { say(log, `${who} está congelado.`); return; }
         s.status = "";
     }
+    if (s.flinch && s.b.sig === "VIGOROTH") s.flinch = false;
     if (s.flinch) {
         s.flinch = false;
         say(log, `${who} recuou.`);
         if (A(s, "STEADFAST")) boost(s, SPE, 1, false, log, G);
         return;
     }
-    if (s.status === "par" && rnd() < 0.25) { say(log, `${who} está paralisado e não se move.`); return; }
+    if (s.status === "par" && s.b.sig !== "VIGOROTH" && rnd() < 0.25) { say(log, `${who} está paralisado e não se move.`); return; }
     if (s.conf) {
         s.conf--;
         if (rnd() < 1 / 3) {
@@ -862,7 +875,12 @@ function act(G, s, f, x, rnd, first, log) {
     if (x.charge && s.charge !== x.k && !(x.sun && weather(s) === "sun")) { s.charge = x.k; say(log, `${who} carrega ${x.name}.`); return; }
     s.charge = null;
     const before = s.last;
-    const remember = () => { s.same = before === x.k ? Math.min(3, s.same + 1) : 1; s.last = x.k; s.acted = true; };
+    const remember = () => { s.same = before === x.k ? Math.min(3, s.same + 1) : 1; s.last = x.k; s.acted = true;
+        const g = s.b.sig, type = x.status ? "" : typeOf(s, x);
+        if (g === "DIGLETT" && type === "GROUND") s.once1 = true;
+        if ((g === "GRAVELER" && (type === "ROCK" || type === "GROUND")) || ((g === "HOUNDOUR" || g === "MONFERNO") && type === "FIRE")) s.ready = false;
+        if (g === "SHINX") s.ready = type !== "ELECTRIC";
+    };
     const go = () => {
     if (s.item.startsWith("choice") && !s.choice) s.choice = x.k;
     if (!(x.trick && x.trick.protect)) s.prot = 0;
@@ -954,6 +972,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (dmg >= f.hp && f.b.sig === "MOLTRES" && !f.reborn) { dmg = f.hp - 1; f.reborn = 1; }
     if (dmg >= f.hp && M2(f, "WURMPLE") && !f.once) { dmg = f.hp - 1; f.once = true; f.stage[SPE] = Math.min(6, f.stage[SPE] + 2); say(log, `${f.b.name} aguenta com 1 de vida e fica mais rápido (MASTERY).`); }
     const fg = f.b.sig, touch = x.flags.includes("c");
+    if (dmg >= f.hp && fg === "SLOWPOKE" && !f.once1) { dmg = f.hp - 1; f.once1 = f.pain = true; say(log, `${f.b.name} ainda não sentiu a dor (MASTERY).`); }
     if (dmg >= f.hp && ((fg === "RHYHORN" && f.hp === f.stats[HP]) || (fg === "MAGIKARP" && !f.once1))) { dmg = f.hp - 1; f.once1 = true; }
     if ((dmg >= f.hp && fg === "ABRA" && !f.once1) || (fg === "VOLTORB" && !f.once1)) { f.once1 = true; say(log, `${who} usa ${x.name}, e ${f.b.name} escapa.`); return; }
     const had = f.hp;
@@ -978,6 +997,11 @@ function act(G, s, f, x, rnd, first, log) {
         if (g === "PICHU" && mt === "ELECTRIC") s.hp = Math.max(0, s.hp - Math.floor(s.stats[HP] / 8));
         if (g === "SLAKOTH") s.rested = false;
         if (g === "ELECTRIKE" && touch) up(s, SPE);
+        if ((g === "HOUNDOUR" && mt === "DARK") || (g === "MONFERNO" && mt === "FIGHTING")) s.ready = true;
+        if (g === "TEDDIURSA" && touch) mend(s, s.stats[HP] / 8, log);
+        if (g === "AIPOM" && touch && f.item && !s.item && !D(s, f, "STICKY_HOLD")) { s.item = f.item; f.item = ""; say(log, `${who} toma o item de ${f.b.name} (MASTERY).`); }
+        if (g === "LAIRON" && (mt === "STEEL" || mt === "ROCK") && f.hp > 0 && rnd() < 0.3) boost(f, DEF, -1, true, log, G);
+        if (fg === "HAPPINY" && !f.once1) { f.once1 = true; sting(s, 8, log); }
         if (f.hp > 0) {
             if (g === "WEEPINBELL" && mt === "POISON") boost(f, SPD, -1, true, log, G);
             if (g === "CHIKORITA" && mt === "GRASS" && rnd() < 0.3) boost(f, ATK, -1, true, log, G);
@@ -990,6 +1014,10 @@ function act(G, s, f, x, rnd, first, log) {
         f.learned = mt;
         if (f.hp > 0) {
             if (["BURMY", "MAREEP", "SENTRET"].includes(fg)) f.used = true;
+            if (fg === "GRAVELER") f.ready = true;
+            if (fg === "TOGEPI" && ++f.taken === 3) mend(f, f.stats[HP] / 2, log);
+            if (fg === "DRIFLOON" && touch && s.hp > 0 && !f.grip) f.grip = 4;
+            if (fg === "TORCHIC" && touch && s.hp > 0 && rnd() < 0.3 && canAfflict(s, "brn")) { afflict(s, "brn", rnd, null, log); say(log, `${who} se queima ao encostar (MASTERY).`); }
             for (const [, , v] of fxOf(f, "ANGERS")) if (rnd() * 100 < v) up(f, better(f));
             if (fg === "MANKEY" && (f.given = f.given || 0) < 3) { f.given++; up(f, ATK); }
             if (fg === "NIDORINO" && r.mul > 1) up(f, ATK, 2);
@@ -1093,6 +1121,8 @@ function endOfTurn(G, s, f, log, rnd) {
         if (g === "PARAS" && f.hp > 0 && !A(f, "MAGIC_GUARD")) { const d = Math.min(f.hp, Math.floor(f.stats[HP] / 16)); f.hp -= d; mend(s, d, log); }
         if (s.wrap) { if (!A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(M / s.wrap.n)); if (--s.wrap.turns <= 0) s.wrap = null; if (s.hp <= 0) return; }
     }
+    if (s.b.sig === "DRIFLOON" && s.grip) { s.grip--; if (f.hp > 0) sting(f, 16, log); }
+    if (s.pain) { s.pain = false; s.hp = 0; say(log, `${s.b.name} sente a dor e cai (MASTERY).`); return; }
     if (s.reborn === 1) { s.reborn = 2; mend(s, s.stats[HP] / 2, log); }
     if (["CRESSELIA", "SHAYMIN"].includes(s.b.sig) || (s.b.sig === "KYOGRE" && weather(s) === "rain")) mend(s, s.stats[HP] / 16, log);
     if (s.b.second) {
@@ -1197,6 +1227,7 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
         }
         for (const [, i] of fxOf(s, "COMES_UP")) boost(s, FXSTAT[i], 1, false, log, G);
         lowerBoth(f, fxOf(s, "COMES_LOWERS").map(([, i]) => FXSTAT[i]), log, G);
+        if (g === "STARLY" && !A(f, "OBLIVIOUS")) { f.taunt = 2; say(log, `${s.b.name} irrita ${f.b.name}, que só pode atacar por 2 turnos (MASTERY).`); }
         if (g === "GIBLE") { ctx.weather = "sand"; ctx.wturns = 5; say(log, `${s.b.name} levanta uma tempestade de areia (MASTERY).`); }
         if (g === "NINCADA") s.sub = Math.floor(s.stats[HP] / 4);
         if (g === "EEVEE") {
@@ -1241,6 +1272,7 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
             return choose(s, sides[1 - i], fx[i], fx[1 - i]) || STRUGGLE;
         });
         const prio = picks.map((x, i) => x.prio + (!x.status && ((M2(sides[i], "SEEDOT") && !sides[i].acted) || (sides[i].b.sig === "SPEAROW" && !sides[i].acted)
+            || (sides[i].b.sig === "DIGLETT" && !sides[i].once1 && typeOf(sides[i], x) === "GROUND") || (sides[i].b.sig === "MONFERNO" && sides[i].ready && typeOf(sides[i], x) === "FIRE")
             || (sides[i].hp >= sides[i].stats[HP] && ((sides[i].b.sig === "PIDGEY" && x.type === "FLYING") || (sides[i].b.sig === "BELLSPROUT" && x.type === "GRASS")))) ? 1 : 0) + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
         const speed = sides.map((s) => (A(s, "STALL") ? -1 : statOf(s, SPE)));
         const order = prio[0] !== prio[1] ? (prio[0] > prio[1] ? [0, 1] : [1, 0])
