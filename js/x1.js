@@ -21,6 +21,8 @@ const nameOf = (k) => {
     return !sp.mega ? sp.name : sp.name + (k.endsWith("_PRIMAL") ? " PRIMAL" : " MEGA" + (/_MEGA_([XYZ])$/.exec(k)?.[1] ? " " + k.slice(-1) : ""));
 };
 
+const defaultSex = (sp) => (sp.gender === 255 || sp.gender === 254 ? sp.gender : 0);
+
 // O adversário com os pontos e as insígnias de quem joga: refaz a montagem do ranking até onde dá, e gasta o que sobrar
 export function foeFor(g, d, key, settings) {
     const e = d.mons[key], real = g.E.species[key].mega || key;
@@ -73,7 +75,7 @@ export function x1Panel(el, ctx) {
 function mine() {
     const { G, mon, state, mates } = ui;
     const sp = G.E.species[state.species], stats = G.stats(state, mon.nature), moves = pickMoves(G, state, stats, mon.moves);
-    const F = fighter(X, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, mates);
+    const F = fighter(X, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, mates, mon.gender);
     return { sp, stats, moves, state, F, filled: moves.filter((m) => !mon.moves.includes(m)) };
 }
 
@@ -101,8 +103,8 @@ function draw() {
     const fsp = X.E.species[foe.species], foeName = nameOf(foe.species);
     const [pos, pct] = data.mons[foeKey].rank[0];
     const same = foeName === me.F.name;
-    const F = fighter(X, same ? foeName + " (adv.)" : foeName, foe.state, foe.stats, foe.moves, foe.ability, "", 3);
-    const right = card(foeName, fsp, `<span class="x1-tag down">nº ${pos} do ranking com tudo · ${pct}%</span>`, foe.state, foe.ability, foe.nature, foe.stats, foe.moves,
+    const F = fighter(X, same ? foeName + " (adv.)" : foeName, foe.state, foe.stats, foe.moves, foe.ability, "", 3, foe.gender ?? defaultSex(fsp));
+    const right = card(foeName, fsp, `<span class="x1-tag down">${data.old ? "do ranking anterior" : `nº ${pos} do ranking com tudo · ${pct}%`}</span>`, foe.state, foe.ability, foe.nature, foe.stats, foe.moves,
         `${foe.there ? "" : `<p class="small">Com os pontos e as insígnias escolhidos, ${esc(nameOf(foeKey))} ainda não evoluiu até o fim.</p>`}
         <div class="x1-btns"><button id="x1-pick" class="ghost">Trocar adversário</button><button id="x1-copy" class="ghost">Copiar montagem</button></div>`);
     if (!cache.has(now)) {
@@ -116,7 +118,7 @@ function draw() {
             <p class="muted">${r.turns.toFixed(1).replace(".", ",")} turnos em média${draws ? `<br>${draws}% sem vencedor` : ""}<br>${a > b ? "você tem mais SPEED" : a < b ? "ele tem mais SPEED" : "mesmo SPEED"}</p>
             <button id="x1-duel">${duel ? "Recomeçar a luta" : "Lutar turno a turno"}</button></div>${right}</div>
         <div class="panel" id="x1-fight"></div>
-        <p class="muted small">600 lutas de 1 contra 1, sem troca. O adversário não usa item e tem os mesmos pontos e insígnias que você escolheu no topo. A posição e a % do ranking são com 8 insígnias e 12 pontos. É uma estimativa: nem todo efeito do jogo entra na conta.</p>`;
+        <p class="muted small">600 lutas de 1 contra 1, sem troca. O adversário não usa item e tem os mesmos pontos e insígnias que você escolheu no topo. ${data.old ? "A luta já usa as regras novas. As montagens dos adversários e a ordem da lista ainda são do ranking anterior, que está sendo refeito. " : "A posição e a % do ranking são com 8 insígnias e 12 pontos. "}É uma estimativa: nem todo efeito do jogo entra na conta.</p>`;
     $("x1-pick").onclick = openRank;
     $("x1-copy").onclick = () => {
         const e = data.mons[foeKey];
@@ -166,6 +168,6 @@ function openRank() {
 function rows() {
     const { $, esc, icon, typeChip } = ui, q = $("x1-search").value.trim().toUpperCase();
     const out = Object.entries(data.mons).filter(([k, m]) => m.rank[list] && (!q || nameOf(k).includes(q) || X.E.species[k].types.includes(q))).sort((a, b) => (nameOf(b[0]) === q) - (nameOf(a[0]) === q) || a[1].rank[list][0] - b[1].rank[list][0]);
-    $("x1-rank").innerHTML = out.map(([k, m]) => { const sp = X.E.species[k]; return `<button class="pick" data-k="${k}">${icon(sp).replace("<img ", '<img loading="lazy" ')}<span>${esc(nameOf(k))}<small class="later">nº ${m.rank[list][0]} · ${m.rank[list][1]}%</small></span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`; }).join("") || '<p class="muted pad">Nenhum Pokémon com esse nome.</p>';
+    $("x1-rank").innerHTML = out.map(([k, m]) => { const sp = X.E.species[k]; return `<button class="pick" data-k="${k}">${icon(sp).replace("<img ", '<img loading="lazy" ')}<span>${esc(nameOf(k))}${data.old ? "" : `<small class="later">nº ${m.rank[list][0]} · ${m.rank[list][1]}%</small>`}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`; }).join("") || '<p class="muted pad">Nenhum Pokémon com esse nome.</p>';
     for (const b of $("x1-rank").querySelectorAll(".pick")) b.onclick = () => { foeKey = b.dataset.k; sessionStorage.setItem("remnant-x1", foeKey); $("x1-picker").close(); draw(); };
 }

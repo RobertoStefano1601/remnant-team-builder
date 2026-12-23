@@ -783,7 +783,7 @@ function foesFor(settings) {
         foeCache = { key, foes: FOES.map((f) => {
             const b = buildFoe(G, f, settings);
             const sp = G.E.species[b.state.species];
-            return { f, b, F: fighter(G, sp.name + " (adv.)", b.state, b.stats, b.moves, sp.abilities[0]) };
+            return { f, b, F: fighter(G, sp.name + " (adv.)", b.state, b.stats, b.moves, sp.abilities[0], "", 0, defaultGender(sp)) };
         }) };
     }
     return foeCache.foes;
@@ -801,7 +801,7 @@ function winsOf(mon) {
         const { state } = stateOf(mon);
         const stats = G.stats(state, mon.nature);
         const sp = G.E.species[state.species];
-        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item, matesOf(mon));
+        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item, matesOf(mon), mon.gender);
         winCache.set(key, foesFor(team.settings).map(({ F }) => trial(G, me, F).win));
     }
     return winCache.get(key);
@@ -908,7 +908,7 @@ function fightPanel(mon, state) {
     const stats = G.stats(state, mon.nature);
     const moves = pickMoves(G, state, stats, mon.moves);
     const sp = G.E.species[state.species];
-    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, matesOf(mon));
+    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, matesOf(mon), mon.gender);
     const filled = moves.filter((m) => !mon.moves.includes(m));
     const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
         const r = trial(G, me, F);

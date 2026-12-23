@@ -208,11 +208,11 @@ function secondOf(G, state) {
     return m ? m.arg.slice(0, -2) : "";
 }
 
-export function fighter(G, name, state, stats, moves, ability, item = "", mates = 0) {
+export function fighter(G, name, state, stats, moves, ability, item = "", mates = 0, gender = 255) {
     const sp = G.E.species[state.species];
     const key = String(item || "").toLowerCase().replace(/[^a-z]/g, "");
     return {
-        item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
+        gender, item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
         evolved: G.E.evolutions.some((e) => e.to === state.species), name, species: state.species, types: [...new Set(sp.types)], stats, moves,
         ability: ability && sp.abilities.includes(ability) ? ability : sp.abilities[0] || "",
         role: state.role ? ROLES[state.role].key : "", whole: has(state.nodes, NODES - 1) && state.role !== 0,
@@ -540,6 +540,11 @@ function afflict(s, what, rnd, from, log) {
     }
 }
 
+// (0 macho, 254 fêmea, 255 sem gênero)
+const opposite = (s, f) => s.b.gender !== 255 && f.b.gender !== 255 && s.b.gender !== f.b.gender;
+const same = (s, f) => s.b.gender !== 255 && s.b.gender === f.b.gender;
+const WINDY = new Set("AIR_CUTTER BLEAKWIND_STORM BLIZZARD FAIRY_WIND GUST HEAT_WAVE HURRICANE ICY_WIND PETAL_BLIZZARD SANDSEAR_STORM SPRINGTIDE_STORM TWISTER WHIRLWIND WILDBOLT_STORM".split(" ").map((m) => "MOVE_" + m));
+
 // Golpe que a habilidade do outro absorve: o nome da habilidade
 function absorbs(s, f, type, x) {
     if (type === "GROUND" && !x.status && M2(f, "BAGON")) return "LEVITATE";
@@ -552,6 +557,8 @@ function absorbs(s, f, type, x) {
     if (type === "ELECTRIC") for (const a of ["VOLT_ABSORB", "MOTOR_DRIVE", "LIGHTNING_ROD"]) if (D(s, f, a)) return a;
     if (type === "GRASS" && D(s, f, "SAP_SIPPER")) return "SAP_SIPPER";
     if (x.flags.includes("s") && D(s, f, "SOUNDPROOF")) return "SOUNDPROOF";
+    if (WINDY.has(x.k) && D(s, f, "WIND_RIDER")) return "WIND_RIDER";
+    if ((x.k === "MOVE_EXPLOSION" || x.k === "MOVE_SELF_DESTRUCT") && (A(s, "DAMP") || D(s, f, "DAMP"))) return "DAMP";
     return "";
 }
 function absorbed(G, s, f, a, log) {
@@ -561,6 +568,7 @@ function absorbed(G, s, f, a, log) {
     if (a === "FLASH_FIRE") { f.ff = true; what = "fortalece o fogo"; }
     if (a === "MOTOR_DRIVE") { boost(f, SPE, 1, false, log, G); what = "sobe a velocidade"; }
     if (a === "LIGHTNING_ROD" || a === "STORM_DRAIN") { boost(f, SPA, 1, false, log, G); what = "sobe o ataque especial"; }
+    if (a === "WIND_RIDER") { boost(f, ATK, 1, false, log, G); what = "sobe o ataque"; }
     if (a === "SAP_SIPPER") { boost(f, ATK, 1, false, log, G); what = "sobe o ataque"; }
     say(log, `${f.b.name}: ${abName(G, "ABILITY_" + a)} absorve o golpe` + (what ? ` e ${what}.` : "."));
 }
@@ -571,7 +579,9 @@ function calc(s, f, x, o) {
     const type = A(s, "NORMALIZE") ? "NORMAL" : x.judge ? bestType(f) : x.type;
     if (absorbs(s, f, type, x)) return { dmg: 0, mul: 0, absorb: true };
     const ft = (A(s, "SCRAPPY") && (type === "NORMAL" || type === "FIGHTING")) ? f.t.filter((t) => t !== "GHOST") : s.b.sig === "RHYDON" && type === "GROUND" ? f.t.filter((t) => t !== "FLYING") : f.t;
-    const mul = effect(type, ft);
+    let mul = effect(type, ft);
+    // (DELTA STREAM: o que é forte contra Voador bate normal)
+    if ((s.ab === "ABILITY_DELTA_STREAM" || f.ab === "ABILITY_DELTA_STREAM") && !s.ctx.gas && ft.includes("FLYING") && effect(type, ["FLYING"]) > 1) mul /= 2;
     if (!mul) return { dmg: 0, mul: 0 };
     if (D(s, f, "WONDER_GUARD") && mul <= 1) return { dmg: 0, mul: 0, absorb: true };
     if (x.fixed) return { dmg: x.fixed, mul, each: x.fixed, hits: 1 };
@@ -588,6 +598,7 @@ function calc(s, f, x, o) {
     if (A(s, "TECHNICIAN") && p <= 60) p *= 1.5;
     if (A(s, "IRON_FIST") && x.flags.includes("p")) p *= 1.2;
     if (A(s, "RECKLESS") && x.recoil) p *= 1.2;
+    if (A(s, "RIVALRY")) p *= same(s, f) ? 1.25 : opposite(s, f) ? 0.75 : 1;
     if (A(s, "SHEER_FORCE") && (x.extra.length || (x.statfx || []).some((e) => !e[0] || e[2][0][1] > 0))) p *= 1.3;
     if (A(s, "SHARPNESS") && x.flags.includes("k")) p *= 1.5;
     if (A(s, "NORMALIZE")) p *= 1.2;
@@ -639,7 +650,7 @@ function accuracy(s, f, x) {
     // (as que esquivam sozinhas valem até no golpe que nunca erra)
     const slip = x.status ? 1 : M2(f, "HOPPIP") && x.flags.includes("c") ? 0.9 : M2(f, "ABRA") && !f.dodged ? 0.7 : 1;
     if (x.acc === null || A(s, "NO_GUARD") || A(f, "NO_GUARD")) return slip;
-    let a = x.acc * slip * (s.acc ? 3 / (3 + s.acc) : 1);
+    let a = x.acc * slip * (s.acc && !A(s, "KEEN_EYE") && !A(s, "ILLUMINATE") ? 3 / (3 + s.acc) : 1);
     if (A(s, "COMPOUND_EYES")) a *= 1.3;
     if (A(s, "HUSTLE") && x.phys) a *= 0.8;
     const w = weather(s);
@@ -694,7 +705,7 @@ function choose(s, f, fx, fxF) {
     const threat = bestHit(f, s, fxF);                 // o que ele me tira por turno
     const safe = threat * 2 < s.hp;                    // aguento mais dois golpes
     const bounce = D(s, f, "MAGIC_BOUNCE");
-    const blocked = (x) => f.sub && onFoeTrick(x.trick) && !x.flags.includes("s");
+    const blocked = (x) => f.sub && !A(s, "INFILTRATOR") && onFoeTrick(x.trick) && !x.flags.includes("s");
     let best = null, bestV = -1;
     for (const x of fx) {
         if (s.disabled && s.disabled.k === x.k) continue;
@@ -785,6 +796,7 @@ function act(G, s, f, x, rnd, first, log) {
             return;
         }
     }
+    if (s.charmed && rnd() < 0.5) { say(log, `${who} está apaixonado e não se move.`); return; }
     if (x.status && s.taunt) { say(log, `${who} não consegue usar ${x.name} por causa do TAUNT.`); return; }
     if (x.charge && s.charge !== x.k && !(x.sun && weather(s) === "sun")) { s.charge = x.k; say(log, `${who} carrega ${x.name}.`); return; }
     s.charge = null;
@@ -804,7 +816,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (t) {
         // (os que vão no outro: MAGIC BOUNCE devolve)
         const onFoe = onFoeTrick(t);
-        if (onFoe && f.sub && !x.flags.includes("s") && !t.roar) { say(log, `${who} usa ${x.name}, mas o substituto de ${f.b.name} bloqueia.`); return; }
+        if (onFoe && f.sub && !x.flags.includes("s") && !A(s, "INFILTRATOR") && !t.roar) { say(log, `${who} usa ${x.name}, mas o substituto de ${f.b.name} bloqueia.`); return; }
         let tg = f, src = s;
         if (onFoe && D(s, f, "MAGIC_BOUNCE")) { tg = s; src = f; say(log, `${f.b.name}: MAGIC BOUNCE devolve ${x.name}.`); }
         if (onFoe && tg === f) {
@@ -866,7 +878,7 @@ function act(G, s, f, x, rnd, first, log) {
     const orb = () => {
         if (s.item === "lifeorb" && !A(s, "MAGIC_GUARD") && s.hp > 0) { const d = Math.floor(s.stats[HP] / 10); s.hp = Math.max(0, s.hp - d); say(log, `${who} perde ${d} com o LIFE ORB.`); }
     };
-    if (f.sub && !x.flags.includes("s") && !ghostly) {
+    if (f.sub && !x.flags.includes("s") && !ghostly && !A(s, "INFILTRATOR")) {
         const d = Math.min(f.sub, r.dmg);
         f.sub -= d;
         say(log, `${who} usa ${x.name}: o substituto de ${f.b.name} leva ${d}` + (f.sub <= 0 ? " e quebra." : "."));
@@ -883,9 +895,11 @@ function act(G, s, f, x, rnd, first, log) {
     const fg = f.b.sig, touch = x.flags.includes("c");
     if (dmg >= f.hp && ((fg === "RHYHORN" && f.hp === f.stats[HP]) || (fg === "MAGIKARP" && !f.once1))) { dmg = f.hp - 1; f.once1 = true; }
     if ((dmg >= f.hp && fg === "ABRA" && !f.once1) || (fg === "VOLTORB" && !f.once1)) { f.once1 = true; say(log, `${who} usa ${x.name}, e ${f.b.name} escapa.`); return; }
+    const had = f.hp;
     f.hp -= dmg;
     const tag = r.mul > 1 ? " (super efetivo)" : r.mul < 1 ? " (pouco efetivo)" : "";
     say(log, `${who} usa ${x.name}${r.hits > 1 ? ` (${r.hits}x)` : ""}${crit ? ", crítico" : ""}${tag}: ${dmg} (${f.b.name} fica com ${pct(f)}%).`);
+    if (f.hp <= 0 && A(f, "INNARDS_OUT") && !A(s, "MAGIC_GUARD")) { s.hp = Math.max(0, s.hp - had); say(log, `${who} perde ${had} com INNARDS OUT.`); }
     if (sturdy) say(log, `${f.b.name} aguenta com STURDY.`);
     if (crit && f.hp > 0 && A(f, "ANGER_POINT")) { f.stage[ATK] = 6; say(log, `${f.b.name}: ANGER POINT leva o ataque ao máximo.`); }
     if (x.drain) {
@@ -969,6 +983,7 @@ function act(G, s, f, x, rnd, first, log) {
             }
         }
         if (A(f, "ROUGH_SKIN")) hurt(8, "ROUGH SKIN");
+        if (A(f, "CUTE_CHARM") && s.hp > 0 && f.hp > 0 && !s.charmed && opposite(s, f) && !A(s, "OBLIVIOUS") && rnd() < 0.3) { s.charmed = true; say(log, `${who} se apaixona com CUTE CHARM.`); }
         if (f.hp <= 0 && A(f, "AFTERMATH")) hurt(4, "AFTERMATH");
         if (f.hp > 0 && A(s, "POISON_TOUCH") && rnd() < 0.3 && canAfflict(f, "psn")) { afflict(f, "psn", rnd, s, log); say(log, `${f.b.name} foi envenenado com POISON TOUCH.`); }
     }
