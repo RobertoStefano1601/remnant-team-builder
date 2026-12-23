@@ -2,8 +2,8 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { SIG, STATFX } from "./fight-data.js?v=38";
-import { ROLES, has, NODES } from "./engine.js?v=38";
+import { SIG, STATFX } from "./fight-data.js?v=39";
+import { ROLES, has, NODES } from "./engine.js?v=39";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -118,7 +118,35 @@ const ODD = new Set(list("FOCUS_PUNCH DREAM_EATER LAST_RESORT SYNCHRONOISE BELCH
     "SUCKER_PUNCH STRUGGLE NATURAL_GIFT COUNTER MIRROR_COAT METAL_BURST PSYWAVE"));
 const GUESS = { MOVE_KNOCK_OFF: 65, MOVE_GRASS_KNOT: 70, MOVE_LOW_KICK: 65, MOVE_FLAIL: 60, MOVE_REVERSAL: 60, MOVE_GYRO_BALL: 75, MOVE_HEAVY_SLAM: 85, MOVE_RETURN: 102,
     MOVE_FRUSTRATION: 102, MOVE_ELECTRO_BALL: 80, MOVE_PUNISHMENT: 60, MOVE_WRING_OUT: 60, MOVE_CRUSH_GRIP: 60, MOVE_HEX: 65, MOVE_ERUPTION: 120,
-    MOVE_WATER_SPOUT: 120, MOVE_HIDDEN_POWER: 60, MOVE_MAGNITUDE: 70, MOVE_PAYBACK: 60, MOVE_AVALANCHE: 60, MOVE_REVENGE: 60 };
+    MOVE_WATER_SPOUT: 120, MOVE_HIDDEN_POWER: 60, MOVE_MAGNITUDE: 70, MOVE_PAYBACK: 50, MOVE_AVALANCHE: 60, MOVE_REVENGE: 60, MOVE_TRIPLE_KICK: 20, MOVE_TRIPLE_AXEL: 40 };
+// (o poder que depende da luta, como em CalcMoveBasePower de src/battle_util.c: peso, velocidade, vida, estágios, quem agiu primeiro)
+const TARGET_HP = { MOVE_WRING_OUT: 120, MOVE_CRUSH_GRIP: 120, MOVE_HARD_PRESS: 100 };
+const heavy = (z) => z.b.weight * (z.ab === "ABILITY_HEAVY_METAL" ? 2 : z.ab === "ABILITY_LIGHT_METAL" ? 0.5 : 1);
+const ups = (z) => z.stage.reduce((a, b) => a + Math.max(0, b), 0);
+function fightPower(s, f, x, o, p, own) {
+    const speed = (z) => Math.max(1, statOf(z, SPE));
+    switch (x.k) {
+        case "MOVE_LOW_KICK": case "MOVE_GRASS_KNOT": { const w = heavy(f); return (w < 100 ? 20 : w < 250 ? 40 : w < 500 ? 60 : w < 1000 ? 80 : w < 2000 ? 100 : 120) + own; }
+        case "MOVE_HEAVY_SLAM": case "MOVE_HEAT_CRASH": return [40, 40, 60, 80, 100, 120][Math.min(5, Math.floor(heavy(s) / heavy(f)))] + own;
+        case "MOVE_ELECTRO_BALL": return [40, 60, 80, 120, 150][Math.min(4, Math.floor(speed(s) / speed(f)))] + own;
+        case "MOVE_GYRO_BALL": if (s.b.sig !== "BRONZOR") return Math.min(150, Math.floor((25 * speed(f)) / speed(s)) + 1) + own; break;
+        case "MOVE_WRING_OUT": case "MOVE_CRUSH_GRIP": case "MOVE_HARD_PRESS": return Math.max(1, Math.floor((f.hp * TARGET_HP[x.k]) / f.stats[HP])) + own;
+        case "MOVE_PUNISHMENT": return Math.min(200, 60 + 20 * ups(f)) + own;
+        case "MOVE_STORED_POWER": case "MOVE_POWER_TRIP": return 20 + 20 * ups(s) + own;
+        case "MOVE_PAYBACK": return o.second ? p * 2 : p;
+        case "MOVE_AVALANCHE": case "MOVE_REVENGE": return s.hurt ? p * 2 : p;
+        case "MOVE_BOLT_BEAK": case "MOVE_FISHIOUS_REND": return o.second ? p : p * 2;
+        case "MOVE_WEATHER_BALL": return weather(s) ? p * 2 : p;
+        case "MOVE_SMELLING_SALTS": return f.status === "par" ? p * 2 : p;
+        case "MOVE_WAKE_UP_SLAP": return f.status === "slp" ? p * 2 : p;
+        case "MOVE_BARB_BARRAGE": return f.status === "psn" || f.status === "tox" ? p * 2 : p;
+        case "MOVE_INFERNAL_PARADE": return f.status ? p * 2 : p;
+    }
+    return p;
+}
+const RECOILS = { MOVE_TAKE_DOWN: 4, MOVE_SUBMISSION: 4, MOVE_WILD_CHARGE: 4, MOVE_HEAD_CHARGE: 4, MOVE_HEAD_SMASH: 2, MOVE_LIGHT_OF_RUIN: 2 };     // (o resto, 1/3)
+const HITS_DEF = new Set(["MOVE_PSYSHOCK", "MOVE_PSYSTRIKE", "MOVE_SECRET_SWORD"]);
+const BALL = { rain: "WATER", sun: "FIRE", sand: "ROCK", snow: "ICE", hail: "ICE" };
 const CHARGES = new Set(list("SOLAR_BEAM SOLAR_BLADE SKY_ATTACK SKULL_BASH RAZOR_WIND FLY DIG DIVE BOUNCE PHANTOM_FORCE SHADOW_FORCE METEOR_BEAM"));
 const RECHARGES = new Set(list("HYPER_BEAM GIGA_IMPACT FRENZY_PLANT BLAST_BURN HYDRO_CANNON ROCK_WRECKER ROAR_OF_TIME"));
 const IMMUNE = { brn: ["FIRE"], par: ["ELECTRIC"], psn: ["POISON", "STEEL"], tox: ["POISON", "STEEL"], frz: ["ICE"], slp: [] };
@@ -212,7 +240,7 @@ export function fighter(G, name, state, stats, moves, ability, item = "", mates 
     const sp = G.E.species[state.species];
     const key = String(item || "").toLowerCase().replace(/[^a-z]/g, "");
     return {
-        gender, item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
+        gender, weight: sp.weight || 500, item: ITEMS.has(key) ? key : "", nfe: G.E.evolutions.some((e) => e.from === state.species),
         evolved: G.E.evolutions.some((e) => e.to === state.species), name, species: state.species, types: [...new Set(sp.types)], stats, moves,
         ability: ability && sp.abilities.includes(ability) ? ability : sp.abilities[0] || "",
         role: state.role ? ROLES[state.role].key : "", whole: has(state.nodes, NODES - 1) && state.role !== 0,
@@ -281,7 +309,7 @@ function facts(G, b, k) {
     if (g === "POOCHYENA" && x.flags.includes("b")) x.extra = x.extra.map(([e, p]) => [e, e === "flinch" ? Math.min(1, p + .2) : p]);
     if (g === "SPHEAL" && k === "MOVE_ROLLOUT") x.type = "ICE";
     if (g === "LOMBRE" && k === "MOVE_FAKE_OUT") { x.each = 40; x.extra = [["flinch", 1]]; }
-    x.full = g === "GOLBAT" ? .75 : g === "SHROOMISH" ? 1 : .5;
+    x.full = g === "GOLBAT" ? .75 : g === "SHROOMISH" ? 1 : k === "MOVE_DRAINING_KISS" || k === "MOVE_OBLIVION_WING" ? .75 : .5;
     const K = k.slice(5);
     if (g === "CRESSELIA" && K === "PSYCHIC") m *= 1.3;
     if ((g === "GROUDON" && x.type === "GROUND") || (g === "ENTEI" && x.type === "FIRE")) m *= 1.5;
@@ -348,12 +376,13 @@ function facts0(G, b, k) {
         const c = own("DOUBLE_EFFECT") ? chance * 2 : own("EFFECT") ? chance + 20 : chance;
         extra.push([what, Math.min(100, c) / 100]);
     }
+    if (k === "MOVE_SECRET_POWER" && !extra.length) extra.push(["par", .3]);
     return {
         k, name: m.name, each, hits, multi: !!m.multi && !own("FIVE_HITS"), fixed: FIXED[k] || 0, status: m.cat === "X", phys: m.cat === "P", type: m.type,
         acc: own("ACCURACY") || !m.acc ? null : m.acc / 100,
         prio: m.prio + (own("PRIORITY") ? 1 : 0) + (b.role === "SUPPORT" && b.whole && m.cat === "X" ? 1 : 0),
         critStage: m.crit + (own("CRIT") ? 2 : 0) + (b.role === "ASSASSIN" && b.whole ? 1 : 0), extra, trick: TRICKS[k],
-        drain: m.extra.some((e) => e[0] === "ABSORB"), recoil: m.effect === "RECOIL" ? 3 : 0,
+        drain: m.extra.some((e) => e[0] === "ABSORB"), recoil: m.effect === "RECOIL" ? RECOILS[k] || 3 : 0, crash: m.effect === "RECOIL_IF_MISS",
         charge: CHARGES.has(k) && !own("NO_CHARGE"), rests: RECHARGES.has(k) && !own("NO_RECHARGE"),
         powder: /POWDER|SPORE/.test(k), flags: m.flags || "", stab2: b.mast.some((x) => x.kind === "STAB" && x.arg === m.type),
         sun: k === "MOVE_SOLAR_BEAM" || k === "MOVE_SOLAR_BLADE",
@@ -369,8 +398,15 @@ const A = (s, name) => !s.ctx.gas && s.ab === "ABILITY_" + name;
 // (as de defesa que o MOLD BREAKER de quem ataca ignora)
 const D = (att, def, name) => A(def, name) && !A(att, "MOLD_BREAKER");
 const weather = (s) => (s.ctx.calm ? "" : s.ctx.weather);
-const WEATHER_NAMES = { rain: "chuva", sun: "sol forte", sand: "tempestade de areia", snow: "neve" };
+const WEATHER_NAMES = { rain: "chuva", sun: "sol forte", sand: "tempestade de areia", snow: "neve", hail: "granizo" };
+const icy = (w) => w === "snow" || w === "hail";      // (o granizo do ARTICUNO fere quem não é de Gelo; a neve sobe a defesa de quem é)
 const NO_TRACE = new Set(["TRACE", "IMPOSTER", "MULTITYPE", "FORECAST", "FLOWER_GIFT", "NEUTRALIZING_GAS", "WONDER_GUARD"].map((a) => "ABILITY_" + a));
+
+// (CASTFORM: o tipo do clima)
+function forecast(s) {
+    if (!s.b.species.startsWith("SPECIES_CASTFORM")) return;
+    if (A(s, "FORECAST")) s.t = [{ rain: "WATER", sun: "FIRE", snow: "ICE", hail: "ICE" }[weather(s)] || "NORMAL"];
+}
 
 function side(b, ctx) {
     return { b, ctx, ab: b.ability, t: [...b.types], stats: [...b.stats], hp: b.stats[HP], stage: [0, 0, 0, 0, 0, 0], status: "", count: 0, conf: 0,
@@ -507,6 +543,19 @@ function boost(s, i, n, byFoe, log, G) {
         if (A(s, "COMPETITIVE")) { s.stage[SPA] = Math.min(6, s.stage[SPA] + 2); say(log, `${s.b.name}: COMPETITIVE sobe o ataque especial.`); }
     }
 }
+// (dois status que caem de uma vez só: DEFIANT, COMPETITIVE e o cão fiel do GROWLITHE respondem uma vez)
+function lowerBoth(s, stats, log, G) {
+    const answers = A(s, "DEFIANT") || A(s, "COMPETITIVE") || s.b.sig === "GROWLITHE";
+    const ab = s.ab, sig = s.b.sig;
+    stats.forEach((i, n) => {
+        if (n && answers) {
+            if (sig === "GROWLITHE") { if (i !== ATK) s.stage[i] = Math.max(-6, s.stage[i] - 1); return; }
+            s.ab = "";
+            boost(s, i, -1, true, log, G);
+            s.ab = ab;
+        } else boost(s, i, -1, true, log, G);
+    });
+}
 const abName = (G, a) => G.E.abilities[a]?.name || a.replace("ABILITY_", "");
 
 function canAfflict(s, what, from) {
@@ -576,14 +625,16 @@ function absorbed(G, s, f, a, log) {
 // O dano, como na calculadora: arredonda a cada passo. o = {crit, roll, second}
 const bestType = (f) => Object.keys(CHART).reduce((a, t) => (effect(t, f.t) > effect(a, f.t) ? t : a), "NORMAL");
 function calc(s, f, x, o) {
-    const type = A(s, "NORMALIZE") ? "NORMAL" : x.judge ? bestType(f) : x.type;
+    const type = A(s, "NORMALIZE") ? "NORMAL" : x.judge ? bestType(f) : x.k === "MOVE_WEATHER_BALL" ? BALL[weather(s)] || x.type : x.type;
     if (absorbs(s, f, type, x)) return { dmg: 0, mul: 0, absorb: true };
     const ft = (A(s, "SCRAPPY") && (type === "NORMAL" || type === "FIGHTING")) ? f.t.filter((t) => t !== "GHOST") : s.b.sig === "RHYDON" && type === "GROUND" ? f.t.filter((t) => t !== "FLYING") : f.t;
     let mul = effect(type, ft);
+    if (x.k === "MOVE_FREEZE_DRY" && ft.includes("WATER")) mul *= 2 / (effect(type, ["WATER"]) || 1);
+    if (x.k === "MOVE_FLYING_PRESS") mul *= effect("FLYING", ft);
     // (DELTA STREAM: o que é forte contra Voador bate normal)
     if ((s.ab === "ABILITY_DELTA_STREAM" || f.ab === "ABILITY_DELTA_STREAM") && !s.ctx.gas && ft.includes("FLYING") && effect(type, ["FLYING"]) > 1) mul /= 2;
     if (!mul) return { dmg: 0, mul: 0 };
-    if (D(s, f, "WONDER_GUARD") && mul <= 1) return { dmg: 0, mul: 0, absorb: true };
+    if (A(f, "WONDER_GUARD") && mul <= 1) return { dmg: 0, mul: 0, absorb: true };
     if (x.fixed) return { dmg: x.fixed, mul, each: x.fixed, hits: 1 };
     const w = weather(s);
     // poder (os que mudam com a vida ou o status de alguém)
@@ -594,10 +645,11 @@ function calc(s, f, x, o) {
     if (x.k === "MOVE_FLAIL" && s.b.sig === "MAGIKARP" && s.once1) p = 200;
     if ((x.k === "MOVE_HEX" && f.status) || (x.k === "MOVE_FACADE" && s.status) || (x.k === "MOVE_BRINE" && f.hp * 2 <= f.stats[HP])
         || (x.k === "MOVE_VENOSHOCK" && (f.status === "psn" || f.status === "tox")) || (x.k === "MOVE_ACROBATICS" && !s.item)) p *= 2;
+    p = fightPower(s, f, x, o, p, own);
     if (x.k === "MOVE_KNOCK_OFF" && f.item) p *= 1.5;
     if (A(s, "TECHNICIAN") && p <= 60) p *= 1.5;
     if (A(s, "IRON_FIST") && x.flags.includes("p")) p *= 1.2;
-    if (A(s, "RECKLESS") && x.recoil) p *= 1.2;
+    if (A(s, "RECKLESS") && (x.recoil || x.crash)) p *= 1.2;
     if (A(s, "RIVALRY")) p *= same(s, f) ? 1.25 : opposite(s, f) ? 0.75 : 1;
     if (A(s, "SHEER_FORCE") && (x.extra.length || (x.statfx || []).some((e) => !e[0] || e[2][0][1] > 0))) p *= 1.3;
     if (A(s, "SHARPNESS") && x.flags.includes("k")) p *= 1.5;
@@ -608,10 +660,19 @@ function calc(s, f, x, o) {
     if (type === "FIRE" && D(s, f, "DRY_SKIN")) p *= 1.25;
     p = Math.max(1, Math.floor(p));
     // ataque e defesa (crítico ignora o que atrapalha; UNAWARE ignora os estágios do outro)
-    const ai = x.phys ? ATK : SPA, di = x.phys ? DEF : SPD;
-    let as = D(s, f, "UNAWARE") ? 0 : s.stage[ai], ds = A(s, "UNAWARE") ? 0 : f.stage[di];
+    const who = x.k === "MOVE_FOUL_PLAY" ? f : s, ai = x.k === "MOVE_BODY_PRESS" ? DEF : x.phys ? ATK : SPA, di = x.phys || HITS_DEF.has(x.k) ? DEF : SPD;
+    let as = D(s, f, "UNAWARE") ? 0 : who.stage[ai], ds = A(s, "UNAWARE") ? 0 : f.stage[di];
     if (o.crit) { as = Math.max(0, as); ds = Math.min(0, ds); }
-    let atk = statOf(s, ai, as);
+    // (FOUL PLAY e BODY PRESS: o status é o dos estágios, sem a habilidade de quem ele é, e com a de quem bate)
+    const odd = who === f || x.k === "MOVE_BODY_PRESS", ab0 = who.ab, it0 = who.item;
+    if (who === f) { who.ab = ""; who.item = ""; }
+    let atk = statOf(who, ai, as);
+    who.ab = ab0; who.item = it0;
+    if (odd) {       // (o que sobe o ataque físico vale também para a defesa que bate)
+        if (A(s, "GUTS") && s.status) atk = Math.floor(atk * 1.5);
+        if (A(s, "HUGE_POWER") || A(s, "PURE_POWER")) atk *= 2;
+        if (A(s, "HUSTLE")) atk = Math.floor(atk * 1.5);
+    }
     const def = statOf(f, di, ds);
     if (type === "FIRE" && s.ff) atk = Math.floor(atk * 1.5);
     if (s.hp * 3 <= s.stats[HP] && ((type === "FIRE" && A(s, "BLAZE")) || (type === "WATER" && A(s, "TORRENT")) || (type === "GRASS" && A(s, "OVERGROW")) || (type === "BUG" && A(s, "SWARM")))) atk = Math.floor(atk * 1.5);
@@ -654,7 +715,7 @@ function accuracy(s, f, x) {
     if (A(s, "COMPOUND_EYES")) a *= 1.3;
     if (A(s, "HUSTLE") && x.phys) a *= 0.8;
     const w = weather(s);
-    if ((w === "sand" && D(s, f, "SAND_VEIL")) || (w === "snow" && D(s, f, "SNOW_CLOAK"))) a *= 0.8;
+    if ((w === "sand" && D(s, f, "SAND_VEIL")) || (icy(w) && D(s, f, "SNOW_CLOAK"))) a *= 0.8;
     if (f.conf && D(s, f, "TANGLED_FEET")) a *= 0.5;
     if (x.status && D(s, f, "WONDER_SKIN")) a = Math.min(a, 0.5);
     return Math.min(1, a);
@@ -896,7 +957,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (dmg >= f.hp && ((fg === "RHYHORN" && f.hp === f.stats[HP]) || (fg === "MAGIKARP" && !f.once1))) { dmg = f.hp - 1; f.once1 = true; }
     if ((dmg >= f.hp && fg === "ABRA" && !f.once1) || (fg === "VOLTORB" && !f.once1)) { f.once1 = true; say(log, `${who} usa ${x.name}, e ${f.b.name} escapa.`); return; }
     const had = f.hp;
-    f.hp -= dmg;
+    f.hp -= dmg; f.hurt = true;
     const tag = r.mul > 1 ? " (super efetivo)" : r.mul < 1 ? " (pouco efetivo)" : "";
     say(log, `${who} usa ${x.name}${r.hits > 1 ? ` (${r.hits}x)` : ""}${crit ? ", crítico" : ""}${tag}: ${dmg} (${f.b.name} fica com ${pct(f)}%).`);
     if (f.hp <= 0 && A(f, "INNARDS_OUT") && !A(s, "MAGIC_GUARD")) { s.hp = Math.max(0, s.hp - had); say(log, `${who} perde ${had} com INNARDS OUT.`); }
@@ -1027,7 +1088,7 @@ function endOfTurn(G, s, f, log, rnd) {
         if (g === "CACNEA") mend(s, M / (W === "sand" ? 8 : 16), log);
         if (g === "HIPPOPOTAS" && W === "sand") mend(s, M / 16, log);
         if (g === "SILCOON" && s.turns % 2 === 0 && s.turns <= 6) boost(s, SPD, 1, false, log, G);
-        if ((g === "SNOVER" && W === "snow") || (g === "PHIONE" && W === "rain")) mend(s, M / 8, log);
+        if ((g === "SNOVER" && icy(W)) || (g === "PHIONE" && W === "rain")) mend(s, M / 8, log);
         if (s.root) mend(s, M / s.root, log);
         if (g === "PARAS" && f.hp > 0 && !A(f, "MAGIC_GUARD")) { const d = Math.min(f.hp, Math.floor(f.stats[HP] / 16)); f.hp -= d; mend(s, d, log); }
         if (s.wrap) { if (!A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(M / s.wrap.n)); if (--s.wrap.turns <= 0) s.wrap = null; if (s.hp <= 0) return; }
@@ -1051,7 +1112,8 @@ function endOfTurn(G, s, f, log, rnd) {
     let lost = 0;
     if (w === "sand" && !["ROCK", "GROUND", "STEEL"].some((t) => s.t.includes(t)) && !["SAND_VEIL", "SAND_RUSH", "SAND_FORCE", "OVERCOAT"].some((a) => A(s, a))) lost += Math.floor(max / 16);
     if (w === "rain" && A(s, "RAIN_DISH")) heal(16, "RAIN DISH");
-    if (w === "snow" && A(s, "ICE_BODY")) heal(16, "ICE BODY");
+    if (w === "hail" && !s.t.includes("ICE") && !["SNOW_CLOAK", "ICE_BODY", "OVERCOAT"].some((a) => A(s, a))) lost += Math.floor(max / 16);
+    if (icy(w) && A(s, "ICE_BODY")) heal(16, "ICE BODY");
     if (w === "rain" && A(s, "DRY_SKIN")) heal(8, "DRY SKIN");
     if (w === "sun" && (A(s, "DRY_SKIN") || A(s, "SOLAR_POWER"))) lost += Math.floor(max / 8);
     if (s.status && ((w === "rain" && A(s, "HYDRATION")) || (A(s, "SHED_SKIN") && rnd() < 0.3))) { s.status = ""; say(log, `${s.b.name} se cura (${abName(G, s.ab)}).`); }
@@ -1078,6 +1140,9 @@ function endOfTurn(G, s, f, log, rnd) {
         if (d !== undefined) s.stage[d] = Math.max(-6, s.stage[d] - 1);
     }
 }
+
+// (EEVEE: o tipo que menos apanha dos tipos do outro, e o golpe dele no lugar do último)
+const EEVEELUTIONS = [["FIRE", "MOVE_FLAME_WHEEL"], ["ELECTRIC", "MOVE_THUNDER_FANG"], ["WATER", "MOVE_WATERFALL"], ["PSYCHIC", "MOVE_ZEN_HEADBUTT"], ["DARK", "MOVE_CRUNCH"], ["GRASS", "MOVE_SEED_BOMB"], ["ICE", "MOVE_ICE_FANG"]];
 
 // Quem entra primeiro em campo: NEUTRALIZING GAS, IMPOSTER, TRACE, INTIMIDATE, DOWNLOAD e o clima
 function start(G, sides, log, rnd) {
@@ -1123,24 +1188,34 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
     start(G, sides, log, rnd);
     sides.forEach((s, i) => {
         const f = sides[1 - i], g = s.b.sig, I = { ATK, DEF, SPE, SPA, SPD };
-        for (const c of codes(s.b)) if (/^[ef]:/.test(c)) for (const p of c.slice(2).split(",")) {
+        for (const c of codes(s.b)) if (/^f:[A-Z]+-1,/.test(c)) lowerBoth(f, c.slice(2).split(",").map((p) => I[p.slice(0, 3)]), log, G);
+        else if (/^[ef]:/.test(c)) for (const p of c.slice(2).split(",")) {
             const k = p.slice(0, 3), n = parseInt(p.slice(3));
             if (k in I) { if (c[0] === "e") boost(s, I[k], n, false, log, G); else boost(f, I[k], n, true, log, G); }
-            else f.acc = Math.min(6, f.acc + 1);
+            else if (c[0] === "e") f.acc = Math.min(6, f.acc + 1);
+            else { f.acc = Math.min(6, f.acc + 1); if (A(f, "DEFIANT") || f.b.sig === "GROWLITHE") boost(f, ATK, A(f, "DEFIANT") ? 2 : 1, false, log, G); if (A(f, "COMPETITIVE")) boost(f, SPA, 2, false, log, G); }
         }
         for (const [, i] of fxOf(s, "COMES_UP")) boost(s, FXSTAT[i], 1, false, log, G);
-        for (const [, i] of fxOf(s, "COMES_LOWERS")) boost(f, FXSTAT[i], -1, true, log, G);
+        lowerBoth(f, fxOf(s, "COMES_LOWERS").map(([, i]) => FXSTAT[i]), log, G);
         if (g === "GIBLE") { ctx.weather = "sand"; ctx.wturns = 5; say(log, `${s.b.name} levanta uma tempestade de areia (MASTERY).`); }
         if (g === "NINCADA") s.sub = Math.floor(s.stats[HP] / 4);
-        if (g === "EEVEE") { const best = ["WATER", "ELECTRIC", "FIRE", "PSYCHIC", "DARK", "GRASS", "ICE"].map((t) => [t, Math.max(...f.t.map((o) => effect(o, [t])))]).sort((a, b) => a[1] - b[1])[0]; s.t = [best[0]]; }
+        if (g === "EEVEE") {
+            const [type, move] = EEVEELUTIONS.reduce((a, b) => (f.t.reduce((m, o) => m * effect(o, [b[0]]), 1) < f.t.reduce((m, o) => m * effect(o, [a[0]]), 1) ? b : a));
+            s.t = [type];
+            s.b = { ...s.b, moves: s.b.moves.length < 4 ? [...s.b.moves, move] : [...s.b.moves.slice(0, 3), move] };
+            say(log, `${s.b.name} vira do tipo ${type} e aprende ${G.E.moves[move].name} (MASTERY).`);
+        }
         if (g === "AZELF") { s.stage[ATK]++; s.stage[SPA]++; }
-        if (g === "MESPRIT") { boost(f, ATK, -1, true, log, G); boost(f, SPA, -1, true, log, G); }
+        if (g === "MESPRIT") lowerBoth(f, [ATK, SPA], log, G);
+        if (g === "GLOOM") lowerBoth(f, [ATK, SPA], log, G);
+        if (g === "NIDORINA" && statOf(f, SPE) < statOf(s, SPE) && !f.t.includes("FLYING") && !A(f, "LEVITATE") && canAfflict(f, "psn", s)) { afflict(f, "psn", rnd, s, log); say(log, `${f.b.name} pisa nos TOXIC SPIKES e é envenenado (MASTERY).`); }
         if (g === "MEW") { const k = [ATK, DEF, SPA, SPD, SPE].reduce((a, b) => (s.stats[b] > s.stats[a] ? b : a)); s.stage[k]++; }
         if (g === "DEOXYS") { if (s.stats[SPE] > f.stats[SPE]) { s.stage[ATK]++; s.stage[SPA]++; } else { s.stage[DEF]++; s.stage[SPD]++; } }
         if (g === "REGIGIGAS") s.ab = "";
-        if (g === "ARTICUNO") { ctx.weather = "snow"; ctx.wturns = 8; }
+        if (g === "ARTICUNO") { ctx.weather = "hail"; ctx.wturns = 8; }
     });
     sides.forEach((s, i) => { if (M2(s, "CHIKORITA")) boost(sides[1 - i], SPA, -1, true, log, G); if (M2(s, "DUSKULL")) boost(sides[1 - i], SPE, -1, true, log, G); });
+    sides.forEach(forecast);
     const fx = sides.map((s) => s.b.moves.map((k) => facts(G, s.b, k)));
     let asked = 0;
     const snapshot = (s) => ({ hp: s.hp, max: s.stats[HP], status: s.status, stage: [...s.stage], seed: !!s.seed, conf: !!s.conf, sub: !!s.sub });
@@ -1176,9 +1251,10 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
             act(G, s, f, picks[i], rnd, n === 0, log);
             s.first = false;
         }
-        sides.forEach((s) => { s.flinch = false; s.protecting = false; });
+        sides.forEach((s) => { s.flinch = false; s.protecting = false; s.hurt = false; });
         for (const i of order) endOfTurn(G, sides[i], sides[1 - i], log, rnd);
         if (ctx.weather && --ctx.wturns === 0) { say(log, `Acaba a ${WEATHER_NAMES[ctx.weather]}.`); ctx.weather = ""; }
+        sides.forEach(forecast);
         if (sides[0].hp <= 0 || sides[1].hp <= 0) {
             const won = sides[1].hp <= 0 && sides[0].hp > 0 ? 0 : sides[0].hp <= 0 && sides[1].hp > 0 ? 1 : -1;
             say(log, won === -1 ? "Os dois caem." : `${[A_, B_][won].name} vence.`);

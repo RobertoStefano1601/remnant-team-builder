@@ -55,7 +55,7 @@ def descriptions():
         body = m.group(2)
         FLAGS[m.group(1)] = "".join(c for c, f in (("c", "makesContact"), ("p", "punchingMove"), ("s", "soundMove"), ("k", "slicingMove"),
                                                     ("b", "bitingMove"), ("u", "pulseMove"), ("l", "ballisticMove"))
-                                    if re.search(r"\." + f + r"\s*=\s*TRUE", body))
+                                    if re.search(r"\." + f + r"\s*=\s*(?:TRUE|\w+ >= GEN_(?:\d)\b)", body))
         d = re.search(r"\.description = COMPOUND_STRING\(((?:\s*\"(?:[^\"\\]|\\.)*\"\s*)+)\)", body)
         if d:
             out[m.group(1)] = join(d.group(1))
@@ -87,6 +87,24 @@ def abilities():
                 got = m.group(1) if m.group(1) is not None else macros.get(m.group(2), "")
                 of[k] = [a.strip() for a in got.split(",") if a.strip()]
     return names, of
+
+
+def weights():
+    """O peso de cada espécie, em hectogramas (species_info)"""
+    import glob
+    of = {}
+    for path in sorted(glob.glob(os.path.join(GAME, "src", "data", "pokemon", "species_info", "*.h"))):
+        text = first_branch(open(path, encoding="utf-8").read())
+        for m in re.finditer(r"#define (\w+?)_(?:MISC|SPECIES)_INFO\b(.*?)(?=\n\n|\n    \[SPECIES|\n#define)", text, re.S):
+            w = re.search(r"\.weight = (\d+)", m.group(2))
+            if w:
+                of.setdefault("SPECIES_" + m.group(1), int(w.group(1)))
+        parts = re.split(r"\n    \[(SPECIES_\w+)\]\s*=", text)
+        for k, body in zip(parts[1::2], parts[2::2]):
+            w = re.search(r"\.weight = (\d+)", body)
+            if w:
+                of.setdefault(k, int(w.group(1)))
+    return of
 
 
 def tms():
@@ -181,9 +199,11 @@ def main():
     ability_names, ability_of = abilities()
     tm_of = tms()
     closed = kept()
+    weight_of = weights()
     for k, v in species.items():
         got = ability_of.get(k) or ability_of.get("_".join(k.split("_")[:2]), [])
         v["abilities"] = list(dict.fromkeys(a for a in got if a != "ABILITY_NONE"))
+        v["weight"] = weight_of.get(k) or weight_of["_".join(k.split("_")[:2])]
         v["tms"] = [m for m in SPECIES[k]["teach"] if m in tm_of and m not in closed.get(k, [])]
     desc = descriptions()
     moves = {}

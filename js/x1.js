@@ -1,6 +1,7 @@
-// A aba X1: um Pokémon do seu time contra a melhor montagem do ranking (data/ranking.json, feito em remnant-ranking/).
-import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=38";
-import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=38";
+// A aba X1: um Pokémon do seu time contra qualquer outro, com uma montagem pronta (data/ranking.json, feito em remnant-ranking/).
+// A luta é a do jogo (js/battle.js): o dano sai igual ao da ROM, com MASTERY, classe e habilidade
+import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=39";
+import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=39";
 
 let data = null, loading = null, X = null, ui = null, root = null;
 let foeKey = sessionStorage.getItem("remnant-x1") || "", list = 0;
@@ -23,7 +24,7 @@ const nameOf = (k) => {
 
 const defaultSex = (sp) => (sp.gender === 255 || sp.gender === 254 ? sp.gender : 0);
 
-// O adversário com os pontos e as insígnias de quem joga: refaz a montagem do ranking até onde dá, e gasta o que sobrar
+// O adversário com os pontos e as insígnias de quem joga: refaz a montagem pronta até onde dá, e gasta o que sobrar
 export function foeFor(g, d, key, settings) {
     const e = d.mons[key], real = g.E.species[key].mega || key;
     const r = g.replay(e.start, settings, e.gender, e.history, e.nature);
@@ -64,9 +65,9 @@ export function x1Panel(el, ctx) {
     ui = ctx;
     root = el;
     if (!data) {
-        el.innerHTML = '<div class="panel"><p class="muted">Carregando o ranking…</p></div>';
+        el.innerHTML = '<div class="panel"><p class="muted">Carregando os adversários…</p></div>';
         load().then(() => { if (root === el && ui.$("tab-x1").classList.contains("on")) draw(); },
-            (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar o ranking: ${ui.esc(err.message)}</p>`; });
+            (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os adversários: ${ui.esc(err.message)}</p>`; });
         return;
     }
     draw();
@@ -82,7 +83,7 @@ function mine() {
 let last = "";
 function draw() {
     const { $, esc, icon, typeChip, settings, mon } = ui;
-    if (data.trees !== ui.G.R.trees) { root.innerHTML = '<div class="panel"><p>As árvores mudaram e o ranking ainda é o antigo. O X1 volta quando ele for refeito.</p></div>'; return; }
+    if (data.trees !== ui.G.R.trees) { root.innerHTML = '<div class="panel"><p>As árvores mudaram e as montagens dos adversários ainda são as antigas. O X1 volta quando elas forem refeitas.</p></div>'; return; }
     const me = mine();
     if (!data.mons[foeKey]) foeKey = "";
     const foe = foeKey ? foeFor(X, data, foeKey, settings) : null;
@@ -96,15 +97,14 @@ function draw() {
     const left = card(me.F.name, me.sp, '<span class="x1-tag up">do seu time</span>', me.state, me.F.ability, mon.nature, me.stats, me.moves,
         `<p class="muted small">${me.filled.length ? `Completei os golpes que faltavam: ${me.filled.map((m) => esc(X.E.moves[m].name)).join(", ")}. ` : ""}Para trocar, escolha outro na lista do time.</p>`);
     if (!foe) {
-        root.innerHTML = `<div class="x1-vs">${left}<div class="panel x1-mid"><p class="muted">contra</p></div><div class="panel x1-card x1-none"><p>Escolha o adversário. Ele vem com a melhor montagem do ranking.</p><button id="x1-pick">Escolher adversário</button></div></div>`;
+        root.innerHTML = `<div class="x1-vs">${left}<div class="panel x1-mid"><p class="muted">contra</p></div><div class="panel x1-card x1-none"><p>Escolha o adversário. Ele vem com uma montagem pronta.</p><button id="x1-pick">Escolher adversário</button></div></div>`;
         $("x1-pick").onclick = openRank;
         return;
     }
     const fsp = X.E.species[foe.species], foeName = nameOf(foe.species);
-    const [pos, pct] = data.mons[foeKey].rank[0];
     const same = foeName === me.F.name;
     const F = fighter(X, same ? foeName + " (adv.)" : foeName, foe.state, foe.stats, foe.moves, foe.ability, "", 3, foe.gender ?? defaultSex(fsp));
-    const right = card(foeName, fsp, `<span class="x1-tag down">${data.old ? "do ranking anterior" : `nº ${pos} do ranking com tudo · ${pct}%`}</span>`, foe.state, foe.ability, foe.nature, foe.stats, foe.moves,
+    const right = card(foeName, fsp, `<span class="x1-tag down">adversário</span>`, foe.state, foe.ability, foe.nature, foe.stats, foe.moves,
         `${foe.there ? "" : `<p class="small">Com os pontos e as insígnias escolhidos, ${esc(nameOf(foeKey))} ainda não evoluiu até o fim.</p>`}
         <div class="x1-btns"><button id="x1-pick" class="ghost">Trocar adversário</button><button id="x1-copy" class="ghost">Copiar montagem</button></div>`);
     if (!cache.has(now)) {
@@ -118,7 +118,7 @@ function draw() {
             <p class="muted">${r.turns.toFixed(1).replace(".", ",")} turnos em média${draws ? `<br>${draws}% sem vencedor` : ""}<br>${a > b ? "você tem mais SPEED" : a < b ? "ele tem mais SPEED" : "mesmo SPEED"}</p>
             <button id="x1-duel">${duel ? "Recomeçar a luta" : "Lutar turno a turno"}</button></div>${right}</div>
         <div class="panel" id="x1-fight"></div>
-        <p class="muted small">600 lutas de 1 contra 1, sem troca. O adversário não usa item e tem os mesmos pontos e insígnias que você escolheu no topo. ${data.old ? "A luta já usa as regras novas. As montagens dos adversários e a ordem da lista ainda são do ranking anterior, que está sendo refeito. " : "A posição e a % do ranking são com 8 insígnias e 12 pontos. "}É uma estimativa: nem todo efeito do jogo entra na conta.</p>`;
+        <p class="muted small">600 lutas de 1 contra 1, sem troca. O adversário não usa item e tem os mesmos pontos e insígnias que você escolheu no topo. O dano é o mesmo do jogo, com MASTERY, classe e habilidade. O HIDDEN POWER conta como Normal, porque no jogo o tipo dele muda de um Pokémon para outro. A escolha de golpes do adversário é uma aproximação.</p>`;
     $("x1-pick").onclick = openRank;
     $("x1-copy").onclick = () => {
         const e = data.mons[foeKey];
@@ -153,7 +153,7 @@ function fight(A, B, asp, bsp) {
     for (const btn of box.querySelectorAll("[data-k]")) btn.onclick = () => { duel.picks.push(btn.dataset.k); fight(A, B, asp, bsp); $("x1-fight").querySelector("[data-k]:not(:disabled)")?.focus({ preventScroll: true }); };
 }
 
-// A lista do ranking, da melhor para a pior
+// A lista de adversários, na ordem da Pokédex
 function openRank() {
     const { $ } = ui;
     $("x1-search").value = "";
@@ -167,7 +167,7 @@ function openRank() {
 }
 function rows() {
     const { $, esc, icon, typeChip } = ui, q = $("x1-search").value.trim().toUpperCase();
-    const out = Object.entries(data.mons).filter(([k, m]) => m.rank[list] && (!q || nameOf(k).includes(q) || X.E.species[k].types.includes(q))).sort((a, b) => (nameOf(b[0]) === q) - (nameOf(a[0]) === q) || a[1].rank[list][0] - b[1].rank[list][0]);
-    $("x1-rank").innerHTML = out.map(([k, m]) => { const sp = X.E.species[k]; return `<button class="pick" data-k="${k}">${icon(sp).replace("<img ", '<img loading="lazy" ')}<span>${esc(nameOf(k))}${data.old ? "" : `<small class="later">nº ${m.rank[list][0]} · ${m.rank[list][1]}%</small>`}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`; }).join("") || '<p class="muted pad">Nenhum Pokémon com esse nome.</p>';
+    const out = Object.entries(data.mons).filter(([k, m]) => m.rank[list] && (!q || nameOf(k).includes(q) || X.E.species[k].types.includes(q))).sort((a, b) => (nameOf(b[0]) === q) - (nameOf(a[0]) === q) || X.E.species[a[0]].dex - X.E.species[b[0]].dex || a[0].length - b[0].length);
+    $("x1-rank").innerHTML = out.map(([k]) => { const sp = X.E.species[k]; return `<button class="pick" data-k="${k}">${icon(sp).replace("<img ", '<img loading="lazy" ')}<span>${esc(nameOf(k))}</span><div class="pick-types">${[...new Set(sp.types)].map(typeChip).join("")}</div></button>`; }).join("") || '<p class="muted pad">Nenhum Pokémon com esse nome.</p>';
     for (const b of $("x1-rank").querySelectorAll(".pick")) b.onclick = () => { foeKey = b.dataset.k; sessionStorage.setItem("remnant-x1", foeKey); $("x1-picker").close(); draw(); };
 }

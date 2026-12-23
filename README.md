@@ -36,9 +36,9 @@ faz setup quando aguenta mais dois golpes, usa Toxic + Protect + cura quando o t
 
 ## X1
 
-A aba X1 (`js/x1.js`) põe o Pokémon escolhido na lista do time contra a melhor montagem que o ranking achou para qualquer forma,
-megas incluídas: 600 lutas, uma escrita, e uma turno a turno em que a pessoa escolhe os golpes. O adversário recebe os mesmos pontos
-e insígnias de quem joga. As montagens e as posições ficam em `data/ranking.json`, que precisa ser refeito quando as árvores ou as
+A aba X1 (`js/x1.js`) põe o Pokémon escolhido na lista do time contra qualquer forma, megas incluídas, com uma
+montagem pronta: 600 lutas, uma escrita, e uma turno a turno em que a pessoa escolhe os golpes. O adversário recebe os mesmos pontos
+e insígnias de quem joga. A luta segue as contas de dano do jogo (peso, velocidade, MASTERY, classe e habilidade). As montagens ficam em `data/ranking.json`, que precisa ser refeito quando as árvores ou as
 maestrias mudarem (se `trees` não bater com o do jogo, a aba avisa e não luta).
 
 ## De onde vêm os dados

@@ -9,7 +9,6 @@ export const SIG = {
     VULPIX: ["a:WILL_O_WISP"],
     JIGGLYPUFF: ["z:SING=.75"],
     ODDISH: ["a:STUN_SPORE/POISON_POWDER"],
-    GLOOM: ["f:ATK-1,SPA-1"],
     SPOINK: ["n:BOUNCE"],
     EXEGGCUTE: ["5:BARRAGE/BULLET_SEED"],
     POLIWAG: ["z:HYPNOSIS=.8"],
