@@ -1,6 +1,6 @@
 // A aba X1: um Pokémon do seu time contra a melhor montagem do ranking (data/ranking.json, feito em remnant-ranking/).
-import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=37";
-import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=37";
+import { ROLES, NODES, NATURES, STATS } from "./engine.js?v=38";
+import { battle, fighter, trial, pickMoves, rng } from "./battle.js?v=38";
 
 let data = null, loading = null, X = null, ui = null, root = null;
 let foeKey = sessionStorage.getItem("remnant-x1") || "", list = 0;

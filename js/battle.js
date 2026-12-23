@@ -2,8 +2,8 @@
 // Uma simulação simples, no espírito de tools/remnant/trees/battles.py do jogo: dano do jogo no level 50, tipos, STAB,
 // crítico, precisão, prioridade e velocidade, os efeitos das classes e das maestrias, status e os golpes de status mais
 // comuns, e as habilidades que mudam uma luta um contra um. Sem trocas e sem itens.
-import { SIG, STATFX } from "./fight-data.js?v=37";
-import { ROLES, has, NODES } from "./engine.js?v=37";
+import { SIG, STATFX } from "./fight-data.js?v=38";
+import { ROLES, has, NODES } from "./engine.js?v=38";
 
 const HP = 0, ATK = 1, DEF = 2, SPE = 3, SPA = 4, SPD = 5;
 
@@ -93,19 +93,20 @@ trick("SMOKESCREEN SAND_ATTACK FLASH KINESIS", { blind: 1 });
 trick("INGRAIN AQUA_RING", { root: 16 });
 // a MASTERY 1 que muda um golpe de status
 const OWN_TRICK = {
-    BULBASAUR: { LEECH_SEED: { seed: 4 } }, GROTLE: { LEECH_SEED: { seed: 8, plus: { [SPE]: -1 } } }, SQUIRTLE: { WITHDRAW: { up: { [DEF]: 1, [SPD]: 1 } } },
-    METAPOD: { HARDEN: { up: { [DEF]: 2, [SPD]: 2 } } }, KAKUNA: { HARDEN: { up: { [DEF]: 1 }, also: 4 } }, SANDSHREW: { DEFENSE_CURL: { up: { [DEF]: 2 }, also: 8 } },
-    TURTWIG: { WITHDRAW: { up: { [DEF]: 1 }, also: 4 } }, POLIWHIRL: { BELLY_DRUM: { drum: 4 } }, CHANSEY: { SOFT_BOILED: { heal: 2, cure: true } },
+    BULBASAUR: { LEECH_SEED: { seed: 6 } }, GROTLE: { LEECH_SEED: { seed: 8, plus: { [SPE]: -1 } } }, SQUIRTLE: { WITHDRAW: { up: { [DEF]: 1, [SPD]: 1 } } },
+    METAPOD: { HARDEN: { up: { [DEF]: 2, [SPD]: 2 } } }, KAKUNA: { HARDEN: { up: { [DEF]: 1 }, also: 4 } },
+    TURTWIG: { WITHDRAW: { up: { [DEF]: 1 }, also: 4 } },
     SHELLOS: { RECOVER: { heal: 2, cure: true } }, MEWTWO: { RECOVER: { heal: 2, cure: true } }, HORSEA: { SMOKESCREEN: { blind: 2, own: SPE } }, HIPPOPOTAS: { SAND_ATTACK: { blind: 2, own: DEF } },
-    SEADRA: { AGILITY: { up: { [SPE]: 2, [SPA]: 1 } } }, PORYGON: { CONVERSION: { up: { [SPA]: 1, [SPE]: 1 } } }, OMANYTE: { SHELL_SMASH: { up: { [ATK]: 2, [SPA]: 2, [SPE]: 2, [DEF]: -1 } } },
-    DRAGONAIR: { RAIN_DANCE: { up: { [SPA]: 1, [SPE]: 1 } }, SUNNY_DAY: { up: { [SPA]: 1, [SPE]: 1 } }, HAIL: { up: { [SPA]: 1, [SPE]: 1 } } }, CHIKORITA: { SWEET_SCENT: { down: { [ATK]: 1 } } },
-    BAYLEEF: { AROMATHERAPY: { heal: 4, cure: true } }, CLEFFA: { CHARM: { down: { [ATK]: 3 } } }, TOGEPI: { WISH: { heal: 4 / 3 } }, JIRACHI: { WISH: { heal: 4 / 3 } },
-    SNUBBULL: { SCARY_FACE: { down: { [SPE]: 2, [ATK]: 1 } } }, TEDDIURSA: { FAKE_TEARS: { down: { [SPD]: 2, [ATK]: 1 } } }, HOUNDOUR: { HOWL: { up: { [ATK]: 1, [SPA]: 1 } } },
-    ELEKID: { CHARGE: { up: { [SPD]: 1, [SPA]: 1 } } }, PUPITAR: { IRON_DEFENSE: { up: { [DEF]: 2, [SPE]: 1 } } }, WURMPLE: { STRING_SHOT: { down: { [SPE]: 3 } } },
-    AZURILL: { SPLASH: { up: { [DEF]: 1, [SPD]: 1 } } }, MEDITITE: { MEDITATE: { up: { [ATK]: 2 } } }, GULPIN: { STOCKPILE: { up: { [DEF]: 1, [SPD]: 1 }, also: 8 } },
-    VIBRAVA: { SCREECH: { down: { [DEF]: 3 } } }, LILEEP: { INGRAIN: { root: 8 } }, SEALEO: { ENCORE: { encore: 6 } }, STARAVIA: { WHIRLWIND: { roar: true, own: SPE } },
+    SEADRA: { AGILITY: { up: { [SPE]: 2, [SPA]: 1 } } }, OMANYTE: { SHELL_SMASH: { up: { [ATK]: 2, [SPA]: 2, [SPE]: 2, [DEF]: -1 } } },
+   
+    JIRACHI: { WISH: { heal: 4 / 3 } },
+   
+    WURMPLE: { STRING_SHOT: { down: { [SPE]: 3 } } },
+    AZURILL: { SPLASH: { up: { [DEF]: 1, [SPD]: 1 } } }, GULPIN: { STOCKPILE: { up: { [DEF]: 1, [SPD]: 1 }, also: 8 } },
+    LILEEP: { INGRAIN: { root: 8 } }, SEALEO: { ENCORE: { encore: 6 } },
     BIDOOF: { YAWN: { status: "slp", yawn: 1 } }, CHERUBI: { MORNING_SUN: { heal: 1.5 } }, CROAGUNK: { TAUNT: { taunt: true, own: ATK } }, MANAPHY: { TAIL_GLOW: { up: { [SPA]: 3, [SPE]: 1 } } },
     UXIE: { AMNESIA: { up: { [SPD]: 2, [DEF]: 1 } } },
+    CLEFAIRY: { MOONLIGHT: { heal: 1.5 } },
 };
 export const ownTrick = (sig, k) => (OWN_TRICK[sig] || {})[k.slice(5)];
 // Os itens que contam na luta (pelo nome escrito no campo Item, sem espaços nem maiúsculas)
@@ -215,10 +216,16 @@ export function fighter(G, name, state, stats, moves, ability, item = "", mates 
         evolved: G.E.evolutions.some((e) => e.to === state.species), name, species: state.species, types: [...new Set(sp.types)], stats, moves,
         ability: ability && sp.abilities.includes(ability) ? ability : sp.abilities[0] || "",
         role: state.role ? ROLES[state.role].key : "", whole: has(state.nodes, NODES - 1) && state.role !== 0,
-        mast: masteries(G, state), second: secondOf(G, state), mates, sig: SIGOF(G, state),
+        mast: masteries(G, state), second: secondOf(G, state), mates, sig: SIGOF(G, state), fx: G.E.unique?.[SIGOF(G, state)]?.fx || [],
     };
 }
 
+// Os efeitos de número da MASTERY 1 (sEffects em src/remnant_signatures.c): [o que faz, em que golpes ou status, quanto]
+const FXSTAT = { ATK, DEF, SPEED: SPE, SPATK: SPA, SPDEF: SPD };
+const fxOf = (s, kind) => (s.b.fx || []).filter((e) => e[0] === kind);
+const fxHas = (of, x, type) => of === "ALL" || of === "T_" + type || (of === "PHYSICAL" && x.phys) || (of === "SPECIAL" && !x.phys)
+    || (of === "CONTACT" && x.flags.includes("c")) || (of === "BITE" && x.flags.includes("b")) || (of === "PUNCH" && x.flags.includes("p")) || (of === "SOUND" && x.flags.includes("s"));
+const typeOf = (s, x) => (A(s, "NORMALIZE") ? "NORMAL" : x.type);
 // A MASTERY 1 única, em códigos (js/fight-data.js); o que não cabe em código está no meio da luta, pelo nome (s.b.sig)
 const codes = (b) => SIG[b.sig] || [];
 const inMv = (k, l) => l.split("/").includes(k.slice(5));
@@ -254,16 +261,27 @@ function facts(G, b, k) {
         else if (/^b[0-9]/.test(h) && x.flags.includes("b")) m *= +h.slice(1);
     }
     x.trick = ownTrick(g, k) || x.trick;
-    if (g === "CUBONE" && x.phys) m *= 1.5;
+    const hits = !x.status, extra = (what, p) => { x.extra = [...x.extra, [what, p]]; };
+    if (hits && g === "NIDORAN_M" && x.phys) extra("psn", .3);
+    if (hits && g === "TENTACOOL" && x.type !== "WATER" && x.flags.includes("c")) extra("psn", .3);
+    if (hits && g === "ELECTABUZZ" && x.flags.includes("p")) extra("par", .2);
+    if (hits && g === "LUXIO" && x.flags.includes("c")) extra("par", .2);
+    if (hits && g === "LOUDRED" && x.flags.includes("s")) extra("flinch", .2);
+    if (hits && g === "SKORUPI" && x.type === "POISON") x.extra = [...x.extra.filter(([e]) => e !== "psn" && e !== "tox"), ["tox", 1]];
+    if (g === "ZUBAT" || (hits && ((g === "PIDGEOTTO" && x.type === "FLYING") || (g === "REMORAID" && x.type === "WATER")))) x.acc = null;
+    if ((g === "PIDGEOTTO" && x.type === "FLYING") || (["KRABBY", "GLAMEOW"].includes(g) && x.flags.includes("c")) || (g === "STARYU" && ["WATER", "PSYCHIC"].includes(x.type))
+        || g === "VENONAT" || g === "MEOWTH") x.critStage += 1;
+    if (g === "DODUO" && hits && x.flags.includes("c")) { m *= .6; x.hits *= 2; }
+    if (g === "LOTAD" && x.drain) m *= 1.5;
+    if (g === "PILOSWINE") x.recoil = 0;
     if (g === "WHISMUR" && x.flags.includes("s")) m *= 1.3;
     if (g === "CHINGLING" && x.flags.includes("s")) x.acc = null;
     if (g === "NOSEPASS" && x.type === "ROCK") x.acc = null;
     if (g === "GROVYLE" && x.flags.includes("k")) x.critStage += 1;
-    if (g === "POOCHYENA" && x.flags.includes("b")) x.extra = x.extra.map(([e, p]) => [e, e === "flinch" ? Math.min(1, p * 2) : p]);
-    if (g === "PILOSWINE" && k === "MOVE_TAKE_DOWN") x.recoil = 0;
+    if (g === "POOCHYENA" && x.flags.includes("b")) x.extra = x.extra.map(([e, p]) => [e, e === "flinch" ? Math.min(1, p + .2) : p]);
     if (g === "SPHEAL" && k === "MOVE_ROLLOUT") x.type = "ICE";
     if (g === "LOMBRE" && k === "MOVE_FAKE_OUT") { x.each = 40; x.extra = [["flinch", 1]]; }
-    x.full = g === "GOLBAT" || g === "SHROOMISH";
+    x.full = g === "GOLBAT" ? .75 : g === "SHROOMISH" ? 1 : .5;
     const K = k.slice(5);
     if (g === "CRESSELIA" && K === "PSYCHIC") m *= 1.3;
     if ((g === "GROUDON" && x.type === "GROUND") || (g === "ENTEI" && x.type === "FIRE")) m *= 1.5;
@@ -273,10 +291,11 @@ function facts(G, b, k) {
     if (g === "LUGIA" && K === "AEROBLAST") x.critStage = 3;
     const ch = { HO_OH: ["SACRED_FIRE", .7], REGICE: ["ICE_BEAM", .3] }[g];
     if (ch && K === ch[0]) x.extra = x.extra.map(([e, p]) => [e, Math.max(p, ch[1])]);
-    x.boost = m; x.statfx = (STATFX[k] || []).filter((e) => !(g === "CELEBI" && k === "MOVE_LEAF_STORM")).map(([a, c, st]) => [a, x.sure ? 1 : c, g === "MARSHTOMP" && k === "MOVE_MUD_SHOT" ? [[SPE, -2]] : st]); x.wrap = G.E.moves[k].extra.some((e) => e[0] === "WRAP"); x.half = G.E.moves[k].effect === "MAX_HP_50_RECOIL"; x.locks = G.E.moves[k].extra.some((e) => e[0] === "THRASH");
+    x.boost = m; x.statfx = (STATFX[k] || []).filter((e) => !(g === "CELEBI" && k === "MOVE_LEAF_STORM")).map(([a, c, st]) => [a, x.sure ? 1 : c, st]); x.wrap = G.E.moves[k].extra.some((e) => e[0] === "WRAP"); x.half = G.E.moves[k].effect === "MAX_HP_50_RECOIL" && g !== "PILOSWINE"; x.locks = G.E.moves[k].extra.some((e) => e[0] === "THRASH");
     return x;
 }
-function sigGuard(s, f, x, type, mul, second) {
+function sigGuard(s, f, x, type, mul, o2) {
+    const second = o2.second;
     let m = x.boost || 1;
     for (const c of codes(f.b)) {
         const [h, v = ""] = c.split(":"), [l, q] = v.split("*");
@@ -289,24 +308,28 @@ function sigGuard(s, f, x, type, mul, second) {
     if (a === "EKANS" && f.status === "par") m *= 1.5;
     if (a === "PIKACHU" && type === "ELECTRIC" && !s.used) m *= 2;
     if (a === "MAREEP" && type === "ELECTRIC" && s.used) m *= 2;
-    if (a === "NUZLEAF" && f.status === "slp") m *= 1.5;
+    if (a === "DROWZEE" && type === "PSYCHIC" && f.status === "slp") m *= 1.5;
+    if (a === "CHARMANDER" && type === "FIRE" && !half(s)) m *= 1.5;
+    if (a === "VULPIX" && type === "FIRE" && f.status === "brn") m *= 1.3;
+    if (a === "SLAKOTH" && s.rested) m *= 1.5;
+    if (o2.crit && a === "MEOWTH") m *= 1.5;
     if (a === "TAILLOW" && f.stats[HP] > s.stats[HP]) m *= 1.3;
-    if (a === "KIRLIA" && type === "PSYCHIC" && full(s)) m *= 1.3;
-    if (a === "CARVANHA" && x.flags.includes("b") && f.hp * 2 < f.stats[HP]) m *= 1.5;
+    if (a === "CARVANHA" && x.flags.includes("b")) m *= half(f) ? 1.3 : 1.5;
     if (a === "GLIGAR" && touch && s.turns === 0) m *= 1.5;
-    if (a === "SNEASEL" && type === "DARK" && !second) m *= 1.5;
+    if (a === "SNEASEL" && (type === "DARK" || type === "ICE") && !second) m *= 1.5;
     if (a === "GIBLE" && type === "DRAGON" && weather(s) === "sand") m *= 1.5;
-    if (a === "SKIPLOOM" && !x.phys && weather(s) === "sun") m *= 1.5;
     const g = f.b.sig;
     if (g === "SEEDOT" && half(f)) m *= .75;
-    if (g === "RALTS" && mul > 1) m *= .75;
+    if (g === "RALTS" && mul > 1) m *= .5;
     if (g === "IGGLYBUFF" && touch) m *= .7;
     if (g === "CLAMPERL" && x.phys && half(f)) m *= .5;
     if (g === "BUDEW" && !x.phys && full(f)) m *= .5;
-    if (g === "BURMY" && !f.used) m *= .5;
+    if ((g === "BURMY" || g === "SENTRET") && !f.used) m *= .5;
     if (g === "PORYGON2" && f.learned === type) m *= .5;
     if (g === "REGISTEEL" || (g === "REGICE" && !x.phys)) m *= .75;
     if (g === "REGIROCK" && x.phys) m *= .5;
+    for (const [, of, v] of fxOf(s, "HITS")) if (fxHas(of, x, type)) m *= v / 100;
+    for (const [, of, v] of fxOf(f, "TAKES")) if (fxHas(of, x, type)) m *= v / 100;
     return m;
 }
 // O que não muda durante a luta
@@ -364,13 +387,13 @@ const below = (s) => s.hp * 2 < s.stats[HP];
 const better = (s) => (s.stats[SPA] > s.stats[ATK] ? SPA : ATK);
 function mend(s, h, log) {
     h = Math.min(s.stats[HP] - s.hp, Math.max(1, Math.floor(h)));
-    if (s.hp > 0 && h > 0) { s.hp += h; say(log, `${s.b.name} recupera ${h} (MASTERY 2).`); }
+    if (s.hp > 0 && h > 0) { s.hp += h; say(log, `${s.b.name} recupera ${h} (MASTERY).`); }
 }
 function sting(s, n, log) {
     if (s.hp <= 0 || A(s, "MAGIC_GUARD")) return;
     const d = Math.max(1, Math.floor(s.stats[HP] / n));
     s.hp = Math.max(0, s.hp - d);
-    say(log, `${s.b.name} perde ${d} (MASTERY 2).`);
+    say(log, `${s.b.name} perde ${d} (MASTERY).`);
 }
 function secondDamage(s, f, x, type, mul) {
     let m = 1;
@@ -418,7 +441,7 @@ function secondAfter(G, s, f, x, dmg, mul, rnd, log) {
     if (M2(f, "SHINX") && c) s.acc = Math.min(6, s.acc + 1);
     if (M2(f, "BELDUM") && c) boost(s, SPE, -1, true, log, G);
     const give = M2(f, "WEEDLE") && c ? "psn" : M2(f, "CYNDAQUIL") && first ? "brn" : "";
-    if (give && s.hp > 0 && canAfflict(s, give)) { afflict(s, give, rnd, null, log); say(log, `${s.b.name} ${STATUS_WORDS[give]} (MASTERY 2).`); }
+    if (give && s.hp > 0 && canAfflict(s, give)) { afflict(s, give, rnd, null, log); say(log, `${s.b.name} ${STATUS_WORDS[give]} (MASTERY).`); }
     if (f.hp <= 0) return;
     if (M2(f, "CHARMANDER") && mul > 1) up(f, better(f), 2);
     if (M2(f, "RALTS") && first) up(f, x.phys ? DEF : SPD, 1);
@@ -444,8 +467,7 @@ function statOf(s, i, stage = s.stage[i]) {
         if ((w === "rain" && A(s, "SWIFT_SWIM")) || (w === "sun" && A(s, "CHLOROPHYLL")) || (w === "sand" && A(s, "SAND_RUSH"))) v *= 2;
         if (A(s, "SLOW_START") && s.turns < 5) v /= 2;
     }
-    if (i === SPE && ((s.b.sig === "HOPPIP" && !s.item))) v *= 1.5;
-    if (i === SPE && ((s.b.sig === "SWINUB" && w === "snow") || (s.b.sig === "PHIONE" && w === "rain"))) v *= 2;
+    if (i === SPE && ((s.b.sig === "PHIONE" && w === "rain"))) v *= 2;
     if (i === ATK) {
         if (A(s, "HUGE_POWER") || A(s, "PURE_POWER")) v *= 2;
         if (A(s, "HUSTLE")) v *= 1.5;
@@ -471,6 +493,7 @@ function statOf(s, i, stage = s.stage[i]) {
 // Sobe ou desce um status, com SIMPLE, CONTRARY, CLEAR BODY, DEFIANT...
 function boost(s, i, n, byFoe, log, G) {
     if (byFoe && n < 0 && s.b.sig === "MACHOP") return;
+    if (byFoe && n < 0 && s.b.sig === "GROWLITHE") { if (i !== ATK) s.stage[i] = Math.max(-6, s.stage[i] + n); s.stage[ATK] = Math.min(6, s.stage[ATK] + 1); say(log, `${s.b.name}: cão fiel, o ataque sobe (MASTERY).`); return; }
     if (A(s, "CONTRARY")) n = -n;
     if (A(s, "SIMPLE")) n *= 2;
     if (n < 0 && byFoe && (A(s, "CLEAR_BODY") || A(s, "WHITE_SMOKE") || (i === ATK && A(s, "HYPER_CUTTER")) || (i === DEF && A(s, "BIG_PECKS")))) {
@@ -489,7 +512,7 @@ const abName = (G, a) => G.E.abilities[a]?.name || a.replace("ABILITY_", "");
 function canAfflict(s, what, from) {
     if ((s.b.sig === "RAIKOU" && what === "par") || (s.b.sig === "SUICUNE" && s.hp * 2 > s.stats[HP])) return false;
     if (s.status) return false;
-    if ((s.b.sig === "CHARMANDER" && what === "brn") || (["MAGMAR", "TORCHIC"].includes(s.b.sig) && what === "frz")) return false;
+    if ((["MAGMAR", "TORCHIC"].includes(s.b.sig) && what === "frz")) return false;
     if ((IMMUNE[what] || []).some((t) => s.t.includes(t))) return false;
     if (s.b.mast.some((x) => x.kind === "IMMUNE" && (WARDS[x.arg] || []).includes(what))) return false;
     const def = (name) => (from ? D(from, s, name) : A(s, name));
@@ -506,11 +529,11 @@ function afflict(s, what, rnd, from, log) {
         if (!s.conf && s.b.sig !== "MANTYKE" && !s.b.mast.some((x) => x.kind === "IMMUNE" && x.arg === "CONFUSION") && !(from ? D(from, s, "OWN_TEMPO") : A(s, "OWN_TEMPO"))) s.conf = 2 + Math.floor(rnd() * 3);
         return;
     }
-    if (what === "flinch") { if (s.b.sig === "SENTRET") return; if (!(from ? D(from, s, "INNER_FOCUS") : A(s, "INNER_FOCUS"))) s.flinch = true; return; }
+    if (what === "flinch") { if (!(from ? D(from, s, "INNER_FOCUS") : A(s, "INNER_FOCUS"))) s.flinch = true; return; }
     if (!canAfflict(s, what, from)) return;
     s.status = what;
     // (dorme de 1 a 3 turnos: acorda e age no seguinte)
-    s.count = what === "slp" ? (s.b.sig === "HOOTHOOT" ? 2 : (from && from.b.sig === "DARKRAI" ? 4 : 2 + Math.floor(rnd() * 3))) : what === "tox" ? 1 : 0;
+    s.count = what === "slp" ? ((from && from.b.sig === "DARKRAI" ? 4 : 2 + Math.floor(rnd() * 3))) : what === "tox" ? 1 : 0;
     if (from && A(s, "SYNCHRONIZE") && ["brn", "par", "psn", "tox"].includes(what) && canAfflict(from, what)) {
         afflict(from, what, rnd, null, log);
         say(log, `${s.b.name}: SYNCHRONIZE passa o mesmo para ${from.b.name}.`);
@@ -556,8 +579,9 @@ function calc(s, f, x, o) {
     // poder (os que mudam com a vida ou o status de alguém)
     let p = x.each;
     const own = s.b.mast.some((y) => y.kind === "POWER" && y.arg === x.k) ? 30 : 0;
-    if (x.k === "MOVE_ERUPTION" || x.k === "MOVE_WATER_SPOUT") p = Math.max(1, Math.floor((150 * (s.b.sig === "WAILMER" ? s.stats[HP] : s.hp)) / s.stats[HP])) + own;
+    if (x.k === "MOVE_ERUPTION" || x.k === "MOVE_WATER_SPOUT") p = Math.max(1, Math.floor((150 * (s.b.sig === "WAILMER" ? Math.max(s.hp, s.stats[HP] / 2) : s.hp)) / s.stats[HP])) + own;
     if (x.k === "MOVE_FLAIL" || x.k === "MOVE_REVERSAL") { const r = Math.floor((48 * s.hp) / s.stats[HP]); p = (r <= 1 ? 200 : r <= 4 ? 150 : r <= 9 ? 100 : r <= 16 ? 80 : r <= 32 ? 40 : 20) + own; }
+    if (x.k === "MOVE_FLAIL" && s.b.sig === "MAGIKARP" && s.once1) p = 200;
     if ((x.k === "MOVE_HEX" && f.status) || (x.k === "MOVE_FACADE" && s.status) || (x.k === "MOVE_BRINE" && f.hp * 2 <= f.stats[HP])
         || (x.k === "MOVE_VENOSHOCK" && (f.status === "psn" || f.status === "tox")) || (x.k === "MOVE_ACROBATICS" && !s.item)) p *= 2;
     if (x.k === "MOVE_KNOCK_OFF" && f.item) p *= 1.5;
@@ -574,7 +598,7 @@ function calc(s, f, x, o) {
     p = Math.max(1, Math.floor(p));
     // ataque e defesa (crítico ignora o que atrapalha; UNAWARE ignora os estágios do outro)
     const ai = x.phys ? ATK : SPA, di = x.phys ? DEF : SPD;
-    let as = D(s, f, "UNAWARE") ? 0 : s.stage[ai], ds = A(s, "UNAWARE") ? 0 : s.b.sig === "SLOWPOKE" ? Math.min(0, f.stage[di]) : f.stage[di]; if (f.b.sig === "SLOWPOKE") as = Math.min(0, as);
+    let as = D(s, f, "UNAWARE") ? 0 : s.stage[ai], ds = A(s, "UNAWARE") ? 0 : f.stage[di];
     if (o.crit) { as = Math.max(0, as); ds = Math.min(0, ds); }
     let atk = statOf(s, ai, as);
     const def = statOf(f, di, ds);
@@ -597,7 +621,7 @@ function calc(s, f, x, o) {
     if (f.hp >= f.stats[HP] && D(s, f, "MULTISCALE")) m *= 0.5;
     if (s.item === "lifeorb") m *= 1.3;
     if (f.b.mast.some((y) => y.kind === "RESIST" && y.arg === type)) m *= 0.5;
-    m *= secondDamage(s, f, x, type, mul) * sigGuard(s, f, x, type, mul, o.second);
+    m *= secondDamage(s, f, x, type, mul) * sigGuard(s, f, x, type, mul, o);
     if (f.b.role === "WALL" && f.b.whole && mul > 1) m *= 0.75;
     if (s.b.whole && ((s.b.role === "SLAYER" && f.hp >= f.stats[HP]) || (s.b.role === "RACER" && !o.second))) m *= 1.2;
     if (f.b.whole && f.b.role === "TANK" && f.hp * 2 < f.stats[HP]) m *= 0.75;
@@ -607,7 +631,7 @@ function calc(s, f, x, o) {
 }
 
 function critChance(s, f, x) {
-    if (f.b.sig === "SQUIRTLE") return 0;
+    if (f.b.sig === "SQUIRTLE" || f.b.sig === "GEODUDE") return 0;
     if (D(s, f, "BATTLE_ARMOR") || D(s, f, "SHELL_ARMOR")) return 0;
     return [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, (M2(s, "HORSEA") && x.type === "WATER" ? 2 : 0) + x.critStage + (A(s, "SUPER_LUCK") ? 1 : 0))];
 }
@@ -709,7 +733,7 @@ function choose(s, f, fx, fxF) {
             else if (t.protect) {
                 // (o loop de stall: o veneno dele corre e as minhas sobras curam; nunca duas vezes seguidas)
                 const tick = passive(f) + (s.item === "leftovers" || (s.item === "blacksludge" && s.t.includes("POISON")) ? max / 16 : 0) + (f.seed ? 0 : 0);
-                v = s.prot && s.b.sig !== "SHELGON" ? 0 : tick > 0 ? tick * 1.6 + (threat >= s.hp ? threat * 0.5 : 0) : f.charge ? hpOf(f) * 0.2 : 0;
+                v = s.prot ? 0 : tick > 0 ? tick * 1.6 + (threat >= s.hp ? threat * 0.5 : 0) : f.charge ? hpOf(f) * 0.2 : 0;
             }
             else if (t.sub) v = !s.sub && s.hp > max / 4 + 1 && hpFrac > 0.55 && threat < max / 4 ? hpOf(f) * 0.3 : 0;
             else if (t.taunt) v = !f.taunt && fxF.some((y) => y.status) ? hpOf(f) * (fxF.some((y) => y.trick && (y.trick.up || y.trick.heal || y.trick.protect)) ? 0.3 : 0.15) : 0;
@@ -732,7 +756,7 @@ const STATUS_WORDS = { slp: "dormiu", par: "ficou paralisado", brn: "se queimou"
 
 function act(G, s, f, x, rnd, first, log) {
     const who = s.b.name;
-    if (A(s, "TRUANT") && s.loaf) { s.loaf = false; say(log, `${who} está com preguiça (TRUANT).`); if (M2(s, "SLAKOTH")) mend(s, s.stats[HP] / 8, log); return; }
+    if (A(s, "TRUANT") && s.loaf) { s.loaf = false; say(log, `${who} está com preguiça (TRUANT).`); if (s.b.sig === "SLAKOTH") s.rested = true; if (M2(s, "SLAKOTH")) mend(s, s.stats[HP] / 8, log); return; }
     s.loaf = true;
     if (s.rest) { s.rest = false; say(log, `${who} descansa do golpe anterior.`); return; }
     if (s.status === "slp") {
@@ -769,7 +793,8 @@ function act(G, s, f, x, rnd, first, log) {
     const go = () => {
     if (s.item.startsWith("choice") && !s.choice) s.choice = x.k;
     if (!(x.trick && x.trick.protect)) s.prot = 0;
-    if ((!x.status || onFoeTrick(x.trick)) && f.protecting) { say(log, `${who} usa ${x.name}, mas ${f.b.name} se protege.`); return; }
+    const ghostly = s.b.sig === "HAUNTER" && x.type === "GHOST";
+    if ((!x.status || onFoeTrick(x.trick)) && f.protecting && !ghostly) { say(log, `${who} usa ${x.name}, mas ${f.b.name} se protege.`); return; }
     const misses = rnd() >= accuracy(s, f, x);
     if (!x.status) f.dodged = true;
     if (misses) { say(log, `${who} usa ${x.name}, e erra.`); return; }
@@ -794,10 +819,10 @@ function act(G, s, f, x, rnd, first, log) {
                 did = STATUS_WORDS[t.status];
             }
         }
-        else if (t.seed) { if (!tg.seed && !tg.t.includes("GRASS")) { tg.seed = t.seed === 4 ? 4 : 8; if (t.plus) boost(tg, SPE, -1, true, log, G); did = "foi semeado"; } }
+        else if (t.seed) { if (!tg.seed && !tg.t.includes("GRASS")) { tg.seed = t.seed === 6 ? 6 : 8; if (t.plus) boost(tg, SPE, -1, true, log, G); did = "foi semeado"; } }
         else if (t.confuse) { if (!tg.conf) { afflict(tg, "confuse", rnd, src, log); did = tg.conf ? "ficou confuso" : ""; } }
         else if (t.protect) {
-            const ok = s.b.sig === "SHELGON" || rnd() < Math.pow(1 / 3, s.prot);
+            const ok = rnd() < Math.pow(1 / 3, s.prot);
             s.prot++;
             if (ok) { s.protecting = true; say(log, `${who} se protege (${x.name}).`); }
             else say(log, `${who} tenta ${x.name} de novo e falha.`);
@@ -841,7 +866,7 @@ function act(G, s, f, x, rnd, first, log) {
     const orb = () => {
         if (s.item === "lifeorb" && !A(s, "MAGIC_GUARD") && s.hp > 0) { const d = Math.floor(s.stats[HP] / 10); s.hp = Math.max(0, s.hp - d); say(log, `${who} perde ${d} com o LIFE ORB.`); }
     };
-    if (f.sub && !x.flags.includes("s")) {
+    if (f.sub && !x.flags.includes("s") && !ghostly) {
         const d = Math.min(f.sub, r.dmg);
         f.sub -= d;
         say(log, `${who} usa ${x.name}: o substituto de ${f.b.name} leva ${d}` + (f.sub <= 0 ? " e quebra." : "."));
@@ -854,7 +879,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (dmg >= f.hp && f.hp === f.stats[HP] && D(s, f, "STURDY")) { dmg = f.hp - 1; sturdy = true; }
     else if (dmg >= f.hp && f.hp === f.stats[HP] && f.item === "focussash") { dmg = f.hp - 1; f.item = ""; say(log, `${f.b.name} aguenta com o FOCUS SASH.`); }
     if (dmg >= f.hp && f.b.sig === "MOLTRES" && !f.reborn) { dmg = f.hp - 1; f.reborn = 1; }
-    if (dmg >= f.hp && M2(f, "WURMPLE") && !f.once) { dmg = f.hp - 1; f.once = true; f.stage[SPE] = Math.min(6, f.stage[SPE] + 2); say(log, `${f.b.name} aguenta com 1 de vida e fica mais rápido (MASTERY 2).`); }
+    if (dmg >= f.hp && M2(f, "WURMPLE") && !f.once) { dmg = f.hp - 1; f.once = true; f.stage[SPE] = Math.min(6, f.stage[SPE] + 2); say(log, `${f.b.name} aguenta com 1 de vida e fica mais rápido (MASTERY).`); }
     const fg = f.b.sig, touch = x.flags.includes("c");
     if (dmg >= f.hp && ((fg === "RHYHORN" && f.hp === f.stats[HP]) || (fg === "MAGIKARP" && !f.once1))) { dmg = f.hp - 1; f.once1 = true; }
     if ((dmg >= f.hp && fg === "ABRA" && !f.once1) || (fg === "VOLTORB" && !f.once1)) { f.once1 = true; say(log, `${who} usa ${x.name}, e ${f.b.name} escapa.`); return; }
@@ -864,7 +889,7 @@ function act(G, s, f, x, rnd, first, log) {
     if (sturdy) say(log, `${f.b.name} aguenta com STURDY.`);
     if (crit && f.hp > 0 && A(f, "ANGER_POINT")) { f.stage[ATK] = 6; say(log, `${f.b.name}: ANGER POINT leva o ataque ao máximo.`); }
     if (x.drain) {
-        const d = Math.floor(x.full ? dmg : dmg / 2); if (s.b.sig === "SHROOMISH") s.status = "";
+        const d = Math.floor(dmg * (x.full || .5)); if (s.b.sig === "SHROOMISH") s.status = "";
         if (A(f, "LIQUID_OOZE")) { s.hp = Math.max(0, s.hp - d); say(log, `${who} perde ${d} com LIQUID OOZE.`); }
         else s.hp = Math.min(s.stats[HP], s.hp + d);
     }
@@ -876,23 +901,40 @@ function act(G, s, f, x, rnd, first, log) {
         if (g === "MAREEP" && mt === "ELECTRIC") s.used = false;
         if (g === "PONYTA" && mt === "FIRE") up(s, SPE);
         if (g === "PICHU" && mt === "ELECTRIC") s.hp = Math.max(0, s.hp - Math.floor(s.stats[HP] / 8));
-        if (g === "TYROGUE" && (s.given = s.given || 0) < 2) { s.given++; up(s, ATK); }
-        if (g === "VIGOROTH" || (g === "ELECTRIKE" && touch)) up(s, SPE);
+        if (g === "SLAKOTH") s.rested = false;
+        if (g === "ELECTRIKE" && touch) up(s, SPE);
+        if (f.hp > 0) {
+            if (g === "WEEPINBELL" && mt === "POISON") boost(f, SPD, -1, true, log, G);
+            if (g === "CHIKORITA" && mt === "GRASS" && rnd() < 0.3) boost(f, ATK, -1, true, log, G);
+            if ((g === "PIPLUP" && mt === "WATER" && rnd() < 0.3) || (g === "MARSHTOMP" && mt === "GROUND")) boost(f, SPE, -1, true, log, G);
+        }
+        for (const [, of, v] of fxOf(s, "DRAINS")) if (fxHas(of, x, mt)) mend(s, dmg * v / 100, log);
         if ((g === "BELDUM" && x.k === "MOVE_TAKE_DOWN") || (g === "BALTOY" && x.k === "MOVE_RAPID_SPIN")) up(s, DEF);
-        if (x.k === "MOVE_BUG_BITE" && s.hp > 0) { if (g === "KRICKETOT") mend(s, s.stats[HP] / 8, log); if (g === "COMBEE") mend(s, s.stats[HP] / 4, log); }
-        if (x.wrap && f.hp > 0 && !f.wrap) { const own = { SHELLDER: "MOVE_CLAMP", TRAPINCH: "MOVE_SAND_TOMB", HEATRAN: "MOVE_MAGMA_STORM" }[g] === x.k; f.wrap = { n: own ? 6 : 8, turns: own ? 5 : 4 + Math.floor(rnd() * 2) }; }
+        if (x.k === "MOVE_BUG_BITE" && s.hp > 0) { if (g === "KRICKETOT") mend(s, s.stats[HP] / 8, log); }
+        if (x.wrap && f.hp > 0 && !f.wrap) { const own = { SHELLDER: "MOVE_CLAMP", HEATRAN: "MOVE_MAGMA_STORM" }[g] === x.k; f.wrap = { n: own ? 6 : 8, turns: own ? 5 : 4 + Math.floor(rnd() * 2) }; }
         f.learned = mt;
         if (f.hp > 0) {
-            if (fg === "BURMY" || fg === "MAREEP") f.used = true;
-            if (fg === "CHARMELEON" && rnd() < 0.5) up(f, ATK);
+            if (["BURMY", "MAREEP", "SENTRET"].includes(fg)) f.used = true;
+            for (const [, , v] of fxOf(f, "ANGERS")) if (rnd() * 100 < v) up(f, better(f));
+            if (fg === "MANKEY" && (f.given = f.given || 0) < 3) { f.given++; up(f, ATK); }
+            if (fg === "NIDORINO" && r.mul > 1) up(f, ATK, 2);
+            if (fg === "MAGIKARP" && f.once1 && !f.used) { f.used = true; up(f, SPE, 2); }
+            if (fg === "PSYDUCK" && s.hp > 0 && rnd() < 0.3) afflict(s, "confuse", rnd, null, log);
+            if (fg === "PORYGON" && !f.once1) {
+                const l = Object.keys(CHART).filter((t) => effect(mt, [t]) < 1);
+                if (l.length) { f.once1 = true; f.t = [l[Math.floor(rnd() * l.length)]]; say(log, `${f.b.name} vira do tipo ${f.t[0]} (MASTERY).`); }
+            }
             if (low && !f.once1 && fg === "MACHOKE") { f.once1 = true; up(f, ATK, 2); }
-            if (low && !f.once1 && fg === "CYNDAQUIL") { f.once1 = true; up(f, SPE); }
+            if (low && !f.once1 && fg === "CYNDAQUIL") { f.once1 = true; up(f, SPE); up(f, better(f)); }
             if (x.phys && fg === "ONIX") up(f, DEF);
             if (x.phys && fg === "TANGELA") up(f, SPE);
             if (r.mul > 1 && fg === "PHANPY") up(f, DEF);
         }
         if (fg === "CASCOON" && rnd() < 0.2) afflict(s, "psn", rnd, null, log);
         if (touch && s.hp > 0) {
+            if (fg === "LEDYBA") boost(s, ATK, -1, true, log, G);
+            for (const [, , v] of fxOf(f, "THORNS")) if (!A(s, "MAGIC_GUARD")) { const d = Math.floor(s.stats[HP] / v); s.hp = Math.max(0, s.hp - d); say(log, `${s.b.name} perde ${d} (MASTERY).`); }
+            for (const [, , v] of fxOf(f, "POISONS_TOUCH")) if (s.hp > 0 && rnd() * 100 < v) afflict(s, "psn", rnd, null, log);
             if (fg === "WOOPER") boost(s, SPE, -1, true, log, G);
             if (fg === "STUNKY") s.acc = Math.min(6, s.acc + 1);
             if (fg === "SLUGMA" && !A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(s.stats[HP] / 8));
@@ -907,7 +949,7 @@ function act(G, s, f, x, rnd, first, log) {
         for (const [i, n] of st) { if (i < 6) boost(o, i, n, !self, log, G); else if (i === 6 && !self) f.acc = Math.min(6, f.acc - n); }
         say(log, `${o.b.name}: status ${st[0][1] > 0 ? "sobem" : "caem"}.`);
     }
-    if (x.locks) { if (!s.thrash) s.thrash = { k: x.k, n: 1 + Math.floor(rnd() * 2) }; else if (--s.thrash.n <= 0) { s.thrash = null; if (!["RAYQUAZA", "DRATINI"].includes(s.b.sig) && canAfflict(s, "confuse")) afflict(s, "confuse", rnd, null, log); } }
+    if (x.locks) { if (!s.thrash) s.thrash = { k: x.k, n: 1 + Math.floor(rnd() * 2) }; else if (--s.thrash.n <= 0) { s.thrash = null; if (!["RAYQUAZA"].includes(s.b.sig) && canAfflict(s, "confuse")) afflict(s, "confuse", rnd, null, log); } }
     orb();
     if (dmg > 0) secondAfter(G, s, f, x, dmg, r.mul, rnd, log);
     if (f.hp > 0 && x.k === "MOVE_KNOCK_OFF" && f.item) { say(log, `${f.b.name} perde o item.`); f.item = ""; }
@@ -963,10 +1005,14 @@ function endOfTurn(G, s, f, log, rnd) {
     for (const c of codes(s.b)) { if (c === "h16" || c === "h8") mend(s, s.stats[HP] / +c.slice(1), log); if (c === "cu") s.status = ""; }
     {
         const g = s.b.sig, W = weather(s), M = s.stats[HP];
-        if (g === "WARTORTLE" && s.turns % 3 === 0 && s.turns <= 9) boost(s, DEF, 1, false, log, G);
+        const most = ["DRATINI", "KIRLIA", "MEDITITE"].includes(g) ? 2 : 3;
+        for (const [, , v] of fxOf(s, "HEALS")) mend(s, M / v, log);
+        for (const [, i, v] of fxOf(s, "GROWS")) if (s.turns % v === 0 && s.turns / v <= most) boost(s, FXSTAT[i], 1, false, log, G);
+        if ((g === "ELEKID" && s.turns % 2 === 0 && s.turns <= 4) || (g === "SHELGON" && s.turns % 3 === 0 && s.turns <= 9)) boost(s, better(s), 1, false, log, G);
+        if (g === "CACNEA") mend(s, M / (W === "sand" ? 8 : 16), log);
+        if (g === "HIPPOPOTAS" && W === "sand") mend(s, M / 16, log);
         if (g === "SILCOON" && s.turns % 2 === 0 && s.turns <= 6) boost(s, SPD, 1, false, log, G);
-        if ((g === "IVYSAUR" && W === "sun") || (g === "CACNEA" && W === "sand") || (g === "SNOVER" && W === "snow") || (g === "PHIONE" && W === "rain")) mend(s, M / 8, log);
-        if (g === "STARYU" && s.hp * 2 < M) mend(s, M / 16, log);
+        if ((g === "SNOVER" && W === "snow") || (g === "PHIONE" && W === "rain")) mend(s, M / 8, log);
         if (s.root) mend(s, M / s.root, log);
         if (g === "PARAS" && f.hp > 0 && !A(f, "MAGIC_GUARD")) { const d = Math.min(f.hp, Math.floor(f.stats[HP] / 16)); f.hp -= d; mend(s, d, log); }
         if (s.wrap) { if (!A(s, "MAGIC_GUARD")) s.hp = Math.max(0, s.hp - Math.floor(M / s.wrap.n)); if (--s.wrap.turns <= 0) s.wrap = null; if (s.hp <= 0) return; }
@@ -1067,6 +1113,9 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
             if (k in I) { if (c[0] === "e") boost(s, I[k], n, false, log, G); else boost(f, I[k], n, true, log, G); }
             else f.acc = Math.min(6, f.acc + 1);
         }
+        for (const [, i] of fxOf(s, "COMES_UP")) boost(s, FXSTAT[i], 1, false, log, G);
+        for (const [, i] of fxOf(s, "COMES_LOWERS")) boost(f, FXSTAT[i], -1, true, log, G);
+        if (g === "GIBLE") { ctx.weather = "sand"; ctx.wturns = 5; say(log, `${s.b.name} levanta uma tempestade de areia (MASTERY).`); }
         if (g === "NINCADA") s.sub = Math.floor(s.stats[HP] / 4);
         if (g === "EEVEE") { const best = ["WATER", "ELECTRIC", "FIRE", "PSYCHIC", "DARK", "GRASS", "ICE"].map((t) => [t, Math.max(...f.t.map((o) => effect(o, [t])))]).sort((a, b) => a[1] - b[1])[0]; s.t = [best[0]]; }
         if (g === "AZELF") { s.stage[ATK]++; s.stage[SPA]++; }
@@ -1101,7 +1150,8 @@ export function battle(G, A_, B_, rnd, log = null, play = null) {
             if (s.encore) return fx[i].find((x) => x.k === s.encore.k) || STRUGGLE;
             return choose(s, sides[1 - i], fx[i], fx[1 - i]) || STRUGGLE;
         });
-        const prio = picks.map((x, i) => x.prio + (M2(sides[i], "SEEDOT") && !x.status && !sides[i].acted ? 1 : 0) + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
+        const prio = picks.map((x, i) => x.prio + (!x.status && ((M2(sides[i], "SEEDOT") && !sides[i].acted) || (sides[i].b.sig === "SPEAROW" && !sides[i].acted)
+            || (sides[i].hp >= sides[i].stats[HP] && ((sides[i].b.sig === "PIDGEY" && x.type === "FLYING") || (sides[i].b.sig === "BELLSPROUT" && x.type === "GRASS")))) ? 1 : 0) + (x.status && A(sides[i], "PRANKSTER") ? 1 : 0));
         const speed = sides.map((s) => (A(s, "STALL") ? -1 : statOf(s, SPE)));
         const order = prio[0] !== prio[1] ? (prio[0] > prio[1] ? [0, 1] : [1, 0])
             : speed[0] !== speed[1] ? (speed[0] > speed[1] ? [0, 1] : [1, 0]) : rnd() < 0.5 ? [0, 1] : [1, 0];

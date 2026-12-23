@@ -51,6 +51,7 @@ maestrias mudarem (se `trees` não bater com o do jogo, a aba avisa e não luta)
 
 ```bash
 python3 tools/generate.py ../pokemon-remnant     # caminho do repositório do jogo
+python3 tools/unique.py ../pokemon-remnant       # sempre depois: os textos e os números das maestrias
 ```
 
 As contas dos status são as de `src/remnant_tree.c` (level 50, IV 31, sem EV), portadas em `js/engine.js`.
@@ -61,7 +62,7 @@ Trocar o número do `?v=` nos três arquivos de uma vez (o atual pelo seguinte),
 antigo que ele guardou com os dados novos:
 
 ```bash
-sed -i '' 's/?v=17"/?v=18"/g' index.html js/app.js js/battle.js
+sed -i '' 's/?v=38"/?v=39"/g' index.html js/app.js js/battle.js
 ```
 
 ## Rodar no computador

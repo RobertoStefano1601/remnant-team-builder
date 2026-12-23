@@ -99,6 +99,17 @@ def tms():
     return out
 
 
+def kept():
+    """Os golpes que só vêm com a evolução: quem ainda não evoluiu não aprende nem por TM (sTreeKept, remnant_trees.h)"""
+    text = open(os.path.join(GAME, "src", "data", "remnant_trees.h"), encoding="utf-8").read()
+    pool = re.findall(r"MOVE_\w+", re.search(r"sTreeMoves\[\]\s*=\s*\{(.*?)\n\};", text, re.S).group(1))
+    out = {}
+    for name, at in re.findall(r"\{(SPECIES_\w+), (\d+)\}", re.search(r"sTreeKept\[\]\s*=\s*\{(.*?)\n\};", text, re.S).group(1)):
+        i = int(at)
+        out[name] = pool[i:pool.index("MOVE_NONE", i)]
+    return out
+
+
 def icon(species, name):
     folder = species[len("SPECIES_"):].lower()
     for path in (os.path.join(GAME, "graphics", "pokemon", folder, "icon.png"),
@@ -169,10 +180,11 @@ def main():
 
     ability_names, ability_of = abilities()
     tm_of = tms()
+    closed = kept()
     for k, v in species.items():
         got = ability_of.get(k) or ability_of.get("_".join(k.split("_")[:2]), [])
         v["abilities"] = list(dict.fromkeys(a for a in got if a != "ABILITY_NONE"))
-        v["tms"] = [m for m in SPECIES[k]["teach"] if m in tm_of]
+        v["tms"] = [m for m in SPECIES[k]["teach"] if m in tm_of and m not in closed.get(k, [])]
     desc = descriptions()
     moves = {}
     for k, m in MOVES.items():

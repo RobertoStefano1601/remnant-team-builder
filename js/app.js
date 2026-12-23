@@ -1,7 +1,7 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=37";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=37";
-import { x1Panel } from "./x1.js?v=37";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=38";
+import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=38";
+import { x1Panel } from "./x1.js?v=38";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
@@ -672,7 +672,7 @@ function nodePanel(mon, state, gender, id = selectedNode, tip = false) {
         case "MASTERY": {
             const m = tree.mastery[node.tier];
             body = `<p><b>Maestria:</b> ${esc(G.masteryText(m))}</p>`;
-            if (layout.floors > 1) body += `<p class="muted">${node.tier === 2 ? "Os status crescem de novo, 70% do que a última forma teria a mais, e domina mais uma coisa." : "Nunca mais evolui, mas segue com os golpes dele e cresce 80% do que a próxima forma teria."}</p>`;
+            if (layout.floors > 1) body += `<p class="muted">${node.tier === 2 ? "Os status crescem de novo, 10% do que a última forma teria a mais, e domina mais uma coisa." : "Nunca mais evolui, mas segue com os golpes dele e cresce 30% do que a próxima forma teria."}</p>`;
             if (st !== "shut" && (node.tier === G.stageOf(state.species) || st === "open" || node.tier === 2)) body += statBlock();
             body += movesHtml;
             break;

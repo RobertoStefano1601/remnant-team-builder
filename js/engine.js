@@ -36,7 +36,7 @@ const MASTERY_ARG = {
 const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL: "granizo" };
 const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
 
-const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 80, STAY_GROWS_2 = 70;
+const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 30, STAY_GROWS_2 = 10;
 const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_OTHER = 9, CHOICE_BESIDE = 2;
 const WORTH_FOOT = 40, WORTH_TOP = 160, WORTH_START = 76;
 const NODE_STATS = { [K.ROOT]: [2, 0, 0, 0], [K.TANK]: [5, 1, 1, -2], [K.ASSASSIN]: [3, 3, -2, 4] };
@@ -312,6 +312,8 @@ export class Game {
         let total = base.reduce((a, b) => a + b, 0);
         const tree = this.treeOf(state.species), layout = tree.layout;
         total = this.growStayed(tree, layout, state.nodes, sp.stage, total, base);
+        // (quanto mais fraca a forma, mais os nós dão: quem fica não ganha deles mais do que a última forma da linha ganharia)
+        if (this.stayedForm(layout, state.nodes) !== NO_FORM) total = Math.max(total, this.E.species[tree.line[tree.line.length - 1]].stats.reduce((a, b) => a + b, 0));
         swapStats(base, state.swaps & 0xF);
         swapStats(base, state.swaps >> 4);
         const attack = betterAttack(base, state.lean), strong = betterAttack(base, state.power), weaker = strong === ATK ? SPA : ATK;
