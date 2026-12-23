@@ -29,7 +29,7 @@ Cada Pokémon luta 300 vezes, um contra um, contra um adversário fixo de cada c
 ARCANINE (SLAYER), BLASTOISE (WALL), MANECTRIC (RACER), AGGRON (TANK), CROBAT (SUPPORT) e GENGAR (ASSASSIN).
 Os adversários abrem a árvore pela classe deles (`FOES` e `buildFoe` em `js/battle.js`). A luta usa o dano do jogo no level 50,
 arredondado a cada passo como a calculadora, tipos, STAB, crítico, precisão, prioridade, velocidade, clima, os efeitos das classes
-e das maestrias, os golpes de status mais comuns e a ability de cada um (a escolhida; os adversários usam a primeira da lista).
+e das maestrias (as únicas, em `js/fight-data.js` e `js/battle.js`), o custo dos golpes fortes (OVERHEAT, STEEL BEAM...), os golpes de status mais comuns e a ability de cada um (a escolhida; os adversários usam a primeira da lista).
 Conta itens (Leftovers, Black Sludge, Sitrus Berry, Life Orb, Focus Sash, Choice Band/Specs/Scarf, Assault Vest, Eviolite) e golpes
 como Protect, Substitute, Taunt, Encore, Haze, Roar, Knock Off e Belly Drum. A IA joga no estilo Radical Red: derruba se dá,
 faz setup quando aguenta mais dois golpes, usa Toxic + Protect + cura quando o tempo está a favor. É uma estimativa: sem trocas.
