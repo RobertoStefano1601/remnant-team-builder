@@ -449,3 +449,25 @@ svg.lanes text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: midd
   .x1-mid { order: -1; }
 }
 @media (max-width: 700px) { .x1-sides { grid-template-columns: 1fr; gap: 8px; } #x1-picker .dialog-head { flex-wrap: wrap; } #x1-picker .dialog-head input { flex-basis: 100%; } }
+
+/* a aba Batalha */
+.bt-count { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.bt-count button { min-width: 40px; min-height: 40px; padding: 4px; border: 1px solid var(--line); }
+.bt-count button.on { border-color: var(--amber); color: var(--amber); }
+.bt-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bt-strip button { padding: 3px 5px; border: 1px solid var(--line); line-height: 0; opacity: 1; }
+.bt-strip button.on { border-color: var(--amber); }
+.bt-strip button.out img { filter: grayscale(1); opacity: .3; }
+.bt-mega { display: flex; width: fit-content; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; cursor: pointer; }
+.bt-sub { margin: 12px 0 6px; }
+.bt-bench { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.bt-bench button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; min-height: 44px; }
+.bt-bench span { display: grid; min-width: 0; font-size: 13px; }
+.bt-bench small { color: var(--muted); font-weight: 400; }
+div.log { position: relative; margin-top: 12px; white-space: normal; }
+div.log h4 { margin: 10px 0 3px; color: var(--amber); font-size: 12px; }
+div.log p { margin: 2px 0; line-height: 1.4; }
+/* celular: na luta, os golpes vêm primeiro e as fichas ficam embaixo */
+@media (max-width: 900px) { .bt-on { display: flex; flex-direction: column; } .bt-on > #bt-fight { order: -1; margin-bottom: 14px; } }
+.fight-bar.mid i { background: var(--amber); }
+.fight-bar.low i { background: var(--red); }

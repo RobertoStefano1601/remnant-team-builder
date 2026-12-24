@@ -1,9 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=41";
-import { FOES, buildFoe, fighter, trial, pickMoves, effect, ITEM_LIST } from "./battle.js?v=41";
-import { x1Panel } from "./x1.js?v=41";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=43";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=43";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=43";
+import { x1Panel, battlePanel } from "./fight.js?v=43";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
+let ITEMS = {};
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
 const STORE = "remnant-team-v1";
 const CODE = "RMN1.";
@@ -58,6 +60,8 @@ async function boot() {
         const [engine, sheet] = await Promise.all([
             fetch("data/engine.json", { cache: "no-cache" }).then((r) => r.json()),
             fetch("data/arvores.xlsx", { cache: "no-cache" }).then((r) => r.arrayBuffer()),
+            // (a lista de itens do jogo)
+            fetch("data/items.json", { cache: "no-cache" }).then((r) => r.json()).then((d) => { ITEMS = d; }).catch(() => {}),
         ]);
         G = new Game(engine, readSheet(sheet));
     } catch (err) {
@@ -158,6 +162,7 @@ function setupHeader() {
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
     $("tab-x1").onclick = () => setView("x1");
+    $("tab-battle").onclick = () => setView("battle");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -192,6 +197,8 @@ function renderHeader() {
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
     $("tab-x1").classList.toggle("on", view === "x1");
     $("tab-x1").setAttribute("aria-selected", view === "x1");
+    $("tab-battle").classList.toggle("on", view === "battle");
+    $("tab-battle").setAttribute("aria-selected", view === "battle");
     $("team-name").value = team.name || "";
 }
 
@@ -427,7 +434,12 @@ function render() {
         </details>
       </div>`;
     if (view === "x1") {
-        x1Panel(ed, { G, mon, state, settings: team.settings, mates: matesOf(mon), $, esc, icon, typeChip, moveRow, copy: copyBuild, full: team.mons.length >= 6 });
+        x1Panel(ed, { G, team, mon, $, esc, icon, typeChip, copy: copyBuild });
+        if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
+        return;
+    }
+    if (view === "battle") {
+        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam });
         if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
         return;
     }
@@ -437,7 +449,7 @@ function render() {
           <details class="panel more-fights"><summary>Ver as lutas de ${esc(mon.nick || sp.name)} uma a uma</summary><div id="fight-panel"><p class="muted">Calculando…</p></div></details>`;
         wireMenu(mon);
         clearTimeout(render.fight);
-        render.fight = setTimeout(() => { teamPanel(); fightPanel(mon, state); }, 30);
+        render.fight = setTimeout(() => loadInfo().then(() => { teamPanel(); fightPanel(mon, state); }, (err) => onWins(err.message)), 30);
         if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
         return;
     }
@@ -450,9 +462,9 @@ function render() {
           <label>Gênero<select id="f-gender">${genderOptions(G.E.species[mon.start], mon.gender)}</select></label>
           <label>Natureza<select id="f-nature">${NATURES.map((n, i) => `<option value="${i}" ${i === mon.nature ? "selected" : ""}>${n}${natureNote(i)}</option>`).join("")}</select></label>
           <label>Habilidade<select id="f-ability">${sp.abilities.map((a) => `<option value="${a}" ${a === mon.ability ? "selected" : ""}>${esc(G.E.abilities[a]?.name || a)}</option>`).join("")}</select></label>
-          <label>Item<input id="f-item" list="item-list" value="${esc(mon.item)}" placeholder="nenhum"><datalist id="item-list">${ITEM_LIST.map((i) => `<option value="${i}">`).join("")}</datalist></label>
+          <label>Item<input id="f-item" list="item-list" value="${esc(mon.item)}" placeholder="nenhum"><datalist id="item-list">${Object.entries(ITEMS).map(([i, d]) => `<option value="${esc(i)}">${esc(d)}</option>`).join("")}</datalist></label>
         </div>
-        <p class="muted ability-desc">${esc(G.E.abilities[mon.ability]?.desc || "")}</p>
+        <p class="muted ability-desc">${esc(G.E.abilities[mon.ability]?.desc || "")}${itemNote(mon.item)}</p>
       </details>
       <div class="work">
         <div class="tree-wrap">
@@ -783,7 +795,7 @@ function foesFor(settings) {
         foeCache = { key, foes: FOES.map((f) => {
             const b = buildFoe(G, f, settings);
             const sp = G.E.species[b.state.species];
-            return { f, b, F: fighter(G, sp.name + " (adv.)", b.state, b.stats, b.moves, sp.abilities[0], "", 0, defaultGender(sp)) };
+            return { f, b, spec: { species: b.state.species, icon: sp, name: sp.name, state: b.state, stats: b.stats, moves: b.moves, ability: sp.abilities[0] || "", nature: 0, gender: defaultGender(sp), item: "" } };
         }) };
     }
     return foeCache.foes;
@@ -791,20 +803,37 @@ function foesFor(settings) {
 
 // ---------------------------------------------------------------- quem vence o líder (o time inteiro)
 
-const winCache = new Map();
-// (quantos companheiros de pé: a MASTERY 2 do STARLY)
-const matesOf = (mon) => team.mons.filter((m) => m && m !== mon).length;
-// A vitória do Pokémon do líder contra cada um dos 6 adversários (as mesmas lutas do teste de combate)
+const winCache = new Map(), RUNS = 20;
+// O Pokémon do time contra cada um dos 6 adversários, no motor do jogo: { win: [6], turns: [6], left }. Vai enchendo; quando muda, onWins redesenha
 function winsOf(mon) {
-    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.item, mon.moves, mon.history, matesOf(mon), team.settings]);
+    const key = JSON.stringify([mon.start, mon.gender, mon.nature, mon.ability, mon.item, mon.moves, mon.history, team.settings]);
     if (!winCache.has(key)) {
-        const { state } = stateOf(mon);
-        const stats = G.stats(state, mon.nature);
-        const sp = G.E.species[state.species];
-        const me = fighter(G, mon.nick || sp.name, state, stats, pickMoves(G, state, stats, mon.moves), mon.ability, mon.item, matesOf(mon), mon.gender);
-        winCache.set(key, foesFor(team.settings).map(({ F }) => trial(G, me, F).win));
+        const foes = foesFor(team.settings), w = { win: foes.map(() => null), turns: foes.map(() => null), left: foes.length, jobs: [], error: "" };
+        winCache.set(key, w);
+        const me = specOf(G, mon, team.settings, itemKey(mon.item));
+        foes.forEach(({ spec }, i) => {
+            const run = measure(me, spec, RUNS);
+            w.jobs.push(run);
+            run.done.then((r) => { w.win[i] = r.win; w.turns[i] = r.turns; w.left--; onWins(); }, (err) => { w.error = err.message; winCache.delete(key); onWins(err.message); });
+        });
     }
     return winCache.get(key);
+}
+// (quem saiu do time ou mudou não precisa mais ser medido)
+function dropOld() {
+    const now = new Set(team.mons.map(winsOf));
+    for (const [k, w] of winCache) if (w.left && !now.has(w)) { w.jobs.forEach((j) => j.drop()); winCache.delete(k); }
+}
+let winsTimer = 0;
+function onWins(error = "") {
+    clearTimeout(winsTimer);
+    winsTimer = setTimeout(() => {
+        if (!$("team-fight")) return;
+        if (error) { $("team-fight").innerHTML = `<h3>Análise do time</h3><p class="error">Não deu para lutar: ${esc(error)}</p>`; return; }
+        const mon = team.mons[selected];
+        teamPanel();
+        if (mon) fightPanel(mon, stateOf(mon).state);
+    }, 120);
 }
 
 const combos = (n, k, from = 0) => (k === 0 ? [[]] : [...Array(Math.max(0, n - from)).keys()].map((i) => i + from)
@@ -862,7 +891,14 @@ function teamPanel() {
         const moves = pickMoves(G, state, stats, m.moves);
         return { name: m.nick || sp.name, sp, state, stats, moves };
     });
-    const W = mons.map(winsOf);
+    const all = mons.map(winsOf), left = all.reduce((n, w) => n + w.left, 0);
+    dropOld();
+    if (left) {
+        const total = mons.length * foes.length;
+        panel.innerHTML = `<h3>Análise do time</h3><p class="muted">Lutando no motor do jogo: ${total - left} de ${total}…</p><div class="fight-bar"><i style="width:${Math.round((100 * (total - left)) / total)}%"></i></div><h4>Tipos</h4>${typeCard()}`;
+        return;
+    }
+    const W = all.map((w) => w.win);
     const HOLD = 0.6;
 
     // contra cada tipo de adversário: quantos do time seguram
@@ -908,29 +944,35 @@ function fightPanel(mon, state) {
     const stats = G.stats(state, mon.nature);
     const moves = pickMoves(G, state, stats, mon.moves);
     const sp = G.E.species[state.species];
-    const me = fighter(G, mon.nick || sp.name, state, stats, moves, mon.ability, mon.item, matesOf(mon), mon.gender);
+    const wins = winsOf(mon), me = specOf(G, mon, team.settings, itemKey(mon.item));
     const filled = moves.filter((m) => !mon.moves.includes(m));
-    const rows = foesFor(team.settings).map(({ f, b, F }, i) => {
-        const r = trial(G, me, F);
-        r.win = winsOf(mon)[i];
+    const rows = foesFor(team.settings).map(({ f, b, spec }, i) => {
+        const known = wins.win[i] !== null;
         const fsp = G.E.species[b.state.species];
-        const pct = Math.round(r.win * 100);
-        const cls = pct >= 60 ? "up" : pct <= 40 ? "down" : "";
+        const pct = known ? Math.round(wins.win[i] * 100) : 0;
+        const cls = !known ? "" : pct >= 60 ? "up" : pct <= 40 ? "down" : "";
         const detail = i === openFight ? `<div class="fight-detail">
-            <p><b>${esc(fsp.name)}</b> ${[...new Set(fsp.types)].map(typeChip).join("")} · ${F.role ? F.role + (F.whole ? " inteira" : " (metade)") : "sem classe ainda"} · ${G.spent(b.state)} pontos</p>
+            <p><b>${esc(fsp.name)}</b> ${[...new Set(fsp.types)].map(typeChip).join("")} · ${b.state.role ? ROLES[b.state.role].key : "sem classe ainda"} · ${G.spent(b.state)} pontos</p>
             <p class="muted">${STATS.map((s, j) => `${s} ${b.stats[j]}`).join(" · ")}</p>
-            <p class="muted">Ability: ${esc(G.E.abilities[F.ability]?.name || "-")} · Golpes: ${F.moves.map((m) => esc(G.E.moves[m].name)).join(", ")}</p>
-            <pre class="log">${r.log.map(esc).join("\n")}</pre></div>` : "";
+            <p class="muted">Ability: ${esc(G.E.abilities[spec.ability]?.name || "-")} · Golpes: ${spec.moves.map((m) => esc(G.E.moves[m].name)).join(", ")}</p>
+            <div class="log" id="fight-log"><p class="muted">Lutando…</p></div></div>` : "";
         return `<div class="fight ${i === openFight ? "on" : ""}" data-fight="${i}">
             <div class="fight-row">${icon(fsp)}<div class="fight-name"><b>${ROLES[f.role].key}</b><small>${esc(fsp.name)}</small></div>
-            <div class="fight-bar"><i style="width:${pct}%"></i></div><b class="${cls}">${pct}%</b><small class="muted">${r.turns.toFixed(1)} turnos</small></div>${detail}</div>`;
+            <div class="fight-bar"><i style="width:${pct}%"></i></div><b class="${cls}">${known ? pct + "%" : "…"}</b><small class="muted">${known ? wins.turns[i].toFixed(1).replace(".", ",") + " turnos" : ""}</small></div>${detail}</div>`;
     }).join("");
     panel.innerHTML = `<h3>Luta a luta: ${esc(mon.nick || sp.name)}</h3><p class="muted small">Escolha outro Pokémon na lista do time para ver as lutas dele. Clique num adversário para ver uma luta inteira.</p>
         <p class="muted small">Um contra um, com as mesmas insígnias. Os adversários são fixos e montam a árvore pela classe deles.
         ${filled.length ? `Golpes que você não escolheu foram completados: ${filled.map((m) => esc(G.E.moves[m].name)).join(", ")}.` : ""}</p>${rows}
-        <p class="muted small">Conta a ability e o item de cada um (Leftovers, Life Orb, Choice, Focus Sash...). Os dois jogam como treinadores espertos: setup quando é seguro, Toxic + Protect, cura na hora certa. É uma estimativa: sem trocas. Clique numa linha para ver uma luta.</p>`;
+        <p class="muted small">${RUNS} lutas contra cada um, no motor do próprio jogo, com a IA dos treinadores dos dois lados: golpes, habilidades, itens, MASTERY e MEGA valem como na ROM. Os adversários daqui não usam item.</p>`;
     for (const el of panel.querySelectorAll("[data-fight]")) el.onclick = () => { const i = +el.dataset.fight; openFight = openFight === i ? -1 : i; fightPanel(mon, state); };
+    // (a luta aberta: a mesma até mudar o Pokémon ou o adversário)
+    if (openFight < 0) return;
+    const spec = foesFor(team.settings)[openFight].spec, key = JSON.stringify([mon, team.settings, openFight]);
+    if (fightLog.key !== key) fightLog = { key, wait: readFight(me, spec) };
+    const mine = fightLog;
+    mine.wait.then((log) => { if (fightLog === mine && $("fight-log")) $("fight-log").innerHTML = logHtml(log, esc); }, (err) => { if ($("fight-log")) $("fight-log").textContent = err.message; });
 }
+let fightLog = { key: "" };
 
 function movesPanel(mon, state) {
     const tree = G.treeMoves(state);
@@ -1028,6 +1070,15 @@ function wireMenu(mon) {
     $("f-change").onclick = () => openPicker(selected);
     $("f-reset").onclick = () => { if (confirm("Fechar todos os nós deste Pokémon?")) { mon.start = baseOf(mon.start); mon.history = []; settle(mon); selectedNode = 0; changed(); } };
     $("f-remove").onclick = () => removeMon(selected);
+}
+
+// O que o item faz
+function itemNote(text) {
+    const want = (text || "").trim().toLowerCase();
+    if (!want) return "";
+    const name = Object.keys(ITEMS).find((n) => n.toLowerCase() === want);
+    if (!name) return `<br><b>${esc(text)}</b>: esse item não existe no jogo.`;
+    return `<br><b>${esc(name)}</b>: ${esc(ITEMS[name])}`;
 }
 
 function wireEditor(mon, state, gender) {
@@ -1154,6 +1205,27 @@ function exportDialog(t, what) {
 
 function copy(text) {
     navigator.clipboard.writeText(text).then(() => toast("Copiado."), () => { $("io-text").select(); document.execCommand("copy"); toast("Copiado."); });
+}
+
+// O time do adversário na aba Batalha: o código de outro time, sem mexer no seu
+function pasteTeam(done) {
+    $("io-title").textContent = "Time do adversário";
+    $("io-help").textContent = "Cole o código de um time exportado aqui no site. O seu time não muda.";
+    $("io-text").value = "";
+    $("io-text").readOnly = false;
+    $("io-actions").innerHTML = '<button id="io-go">Usar como adversário</button>';
+    $("io-go").onclick = () => {
+        let data;
+        try { data = decode($("io-text").value); } catch (err) { return toast("Não entendi: " + err.message); }
+        const mons = (data.mons || []).filter((m) => G.E.species[m.start]).map((m) => ({ ...newMon(m.start), ...m, history: m.history || [], moves: m.moves || [] })).slice(0, 6);
+        if (!mons.length) return toast("Não achei nenhum Pokémon aí.");
+        const t = { name: data.name || "", trees: data.trees, settings: { ...emptyTeam().settings, ...data.settings }, mons };
+        const old = renew(t);
+        $("io").close();
+        done(t);
+        if (old) toast("Era do desenho antigo das árvores: esse time vem sem nós abertos.");
+    };
+    $("io").showModal();
 }
 
 function importDialog() {
