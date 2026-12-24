@@ -1,18 +1,15 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES } from "./engine.js?v=45";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=45";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, measure, readFight, sentences, logHtml } from "./arena.js?v=45";
+import { STATS, NATURES, ROLES } from "./engine.js?v=46";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=46";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=46";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];
 const STAGE = ["ATK", "DEF", "SPA", "SPD", "SPE", "precisão", "evasão"];
 let ui = null, root = null, pool = null, loading = null;
 let foe = null, look = 0;                  // (o adversário da aba Batalha; look: qual dos seis dele a ficha mostra)
-let tab = "team";                          // (a aba à mostra: "team" = Batalha, "duel" = X1)
-let rival = sessionStorage.getItem("remnant-x1") || "";
-// (cada aba tem a sua luta e o seu motor: sair de uma não derruba a outra)
-const fights = { team: null, duel: null }, workers = {}, errors = { team: "", duel: "" };
+let fight = null, worker = null, error = "";
 
 // ---------------------------------------------------------------- os dados
 
@@ -58,28 +55,28 @@ function theirs() {
 // ---------------------------------------------------------------- a luta
 
 function start(teams, label) {
-    const at = tab, f = fights[at] = { teams, foe: label, log: [], turnNo: 0, on: { hp: [null, null], names: ["", ""] }, state: null, ask: null, over: false, busy: true, mega: false };
-    const go = (w) => { if (fights[at] === f) w.postMessage({ type: "start", teams: pack(teams), seed: Math.floor(Math.random() * 0x7fffffff) }); };
-    const fail = (text) => { workers[at]?.then((w) => w.terminate(), () => {}); delete workers[at]; fights[at] = null; errors[at] = text; draw(); };
+    const f = fight = { teams, foe: label, log: [], turnNo: 0, on: { hp: [null, null], names: ["", ""] }, state: null, ask: null, over: false, busy: true, mega: false };
+    const go = (w) => { if (fight === f) w.postMessage({ type: "start", teams: pack(teams), seed: Math.floor(Math.random() * 0x7fffffff) }); };
+    const fail = (text) => { worker?.then((w) => w.terminate(), () => {}); worker = null; fight = null; error = text; draw(); };
     f.again = () => start(teams, label);
-    (workers[at] ||= openWorker((d) => (d.type === "error" ? fail(d.text) : turn(at, d)))).then(go, (err) => fail(err.message));
+    (worker ||= openWorker((d) => (d.type === "error" ? fail(d.text) : turn(d)))).then(go, (err) => fail(err.message));
     draw();
 }
 
 function answer(value) {
-    const f = fights[tab], at = tab;
+    const f = fight;
     if (!f || f.busy) return;
     f.busy = true;
     f.mega = false;
-    workers[at].then((w) => w.postMessage({ type: "answer", value: (0x80000000 | value) >>> 0 }));
+    worker.then((w) => w.postMessage({ type: "answer", value: (0x80000000 | value) >>> 0 }));
     draw();
 }
 
-function turn(at, d) {
-    const f = fights[at];
+function turn(d) {
+    const f = fight;
     if (!f) return;                            // (desistiu no meio)
     f.log.push(...sentences(d.events.filter((e) => e.turn === undefined), (id) => speciesOf(id).name, "", f.on));
-    if (d.over === "crash" && !d.state) { fights[at] = null; errors[at] = "o motor não conseguiu começar esta luta. Mude os times e tente de novo."; return draw(); }
+    if (d.over === "crash" && !d.state) { fight = null; error = "o motor não conseguiu começar esta luta. Mude os times e tente de novo."; return draw(); }
     if (d.state) {
         f.state = d.state;
         d.state.on.forEach((b, i) => { if (b.species) { f.on.hp[i] = b.hp; f.on.names[i] = speciesOf(b.species).name; } });
@@ -88,32 +85,29 @@ function turn(at, d) {
     f.over = d.over;
     f.busy = false;
     if (d.ask?.kind === 0 && !d.over) { f.turnNo = d.state.turn + 1; f.log.push({ head: `Turno ${f.turnNo}` }); }
-    if (at === tab) draw();
+    draw();
 }
 
 // ---------------------------------------------------------------- a tela
 
-function open(el, ctx, name) {
+export function battlePanel(el, ctx) {
     ui = ctx;
     root = el;
-    tab = name;
     if (pool) return draw();
     el.innerHTML = '<div class="panel"><p class="muted">Carregando…</p></div>';
     load().then(() => { if (root === el) draw(); }, (err) => { if (root === el && on()) el.innerHTML = `<p class="error pad">Não deu para abrir: ${ui.esc(err.message)}</p>`; });
 }
-export const battlePanel = (el, ctx) => open(el, ctx, "team");
-export const x1Panel = (el, ctx) => open(el, ctx, "duel");
-const on = () => ui.$(tab === "team" ? "tab-battle" : "tab-x1").classList.contains("on");
+const on = () => ui.$("tab-battle").classList.contains("on");
 
 function draw() {
     if (!on()) return;
-    if (errors[tab]) { root.innerHTML = `<p class="error pad">A luta parou: ${ui.esc(errors[tab])}</p>`; errors[tab] = ""; return; }
-    if (fights[tab]) drawFight(); else if (tab === "team") drawSetup(); else drawDuel();
+    if (error) { root.innerHTML = `<p class="error pad">A luta parou: ${ui.esc(error)}</p>`; error = ""; return; }
+    if (fight) drawFight(); else drawSetup();
 }
 
 const foeLabel = () => (foe.paste ? foe.paste.name || "time colado" : "adversário");
 
-// A mesma ficha da aba X1 (live: na luta, o HP e os golpes para clicar)
+// A mesma ficha dos dois lados (live: na luta, o HP e os golpes para clicar)
 function card(p, tag, extra, live = {}) {
     const { esc, icon, typeChip } = ui, E = pool.X.E;
     return `<div class="panel x1-card ${live.cls || ""}"><div class="x1-head">${p.icon ? icon(p.icon, 56) : ""}<div><h3>${esc(p.name)} ${p.types.map(typeChip).join("")}</h3>${tag}</div></div>${live.hp || ""}
@@ -133,7 +127,7 @@ function drawSetup() {
     const left = card(sheet(p), '<span class="x1-tag up">do seu time</span>',
         `<p class="muted small">Para ver outro, escolha na lista do time. O primeiro da lista começa a luta.${filled.length ? ` Completei os golpes que faltavam de ${filled.map((q) => esc(q.name)).join(", ")}.` : ""}${lost.length ? ` Item que não existe no jogo, fica sem: ${lost.map((q) => esc(q.lost)).join(", ")}.` : ""}</p>`);
     const right = card(sheet(them[look]), `<span class="x1-tag down">${esc(foeLabel())}</span>`,
-        `${strip(them, look)}<div class="x1-btns">${foe.keys ? '<button id="bt-swap" class="ghost">Trocar este</button>' : ""}<button id="bt-draft" class="ghost">Sortear outros</button></div>`);
+        `${strip(them, look)}<div class="x1-btns">${foe.keys ? '<button id="bt-swap" class="ghost">Trocar este</button>' : ""}<button id="bt-draft" class="ghost">Sortear outros</button>${foe.keys ? '<button id="bt-copy" class="ghost">Copiar montagem</button>' : ""}</div>`);
     root.innerHTML = `<div class="x1-vs">${left}
         <div class="panel x1-mid"><p class="muted">time contra time</p><div class="x1-big">${me.length} × ${them.length}</div><p class="muted">Quantos sortear contra você</p><div class="bt-count">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="ghost${foe.keys && n === them.length ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</div><button id="bt-paste" class="ghost">Importar time para a IA</button><button id="bt-go">Começar a batalha</button></div>${right}</div>
         <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
@@ -141,66 +135,9 @@ function drawSetup() {
     for (const b of root.querySelectorAll("[data-n]")) b.onclick = () => { draft(+b.dataset.n); draw(); };
     $("bt-paste").onclick = () => ui.paste((t) => { foe = { paste: t }; look = 0; keep(); draw(); });
     $("bt-go").onclick = () => start([mine(), theirs()], foeLabel());
+    if ($("bt-copy")) $("bt-copy").onclick = () => { const p = them[look]; ui.copy({ start: p.from.start, nature: p.nature, gender: p.gender, history: p.from.history, moves: p.moves, ability: p.ability, name: p.name }); };
     if ($("bt-swap")) $("bt-swap").onclick = () => pickOne(ui, (k) => { foe.keys[look] = k; keep(); draw(); });
     for (const b of root.querySelectorAll("[data-i]")) b.onclick = () => { look = +b.dataset.i; draw(); };
-}
-
-// ---------------------------------------------------------------- a aba X1: um contra um
-
-const RUNS = 100, known = new Map();       // (known: as lutas já medidas, pela montagem dos dois lados)
-let job = null, sample = null;
-const keyOf = (a, b) => pack([[a], [b]]).join();
-
-function drawDuel() {
-    const { $, esc, team, mon, copy } = ui;
-    if (pool.data.trees !== ui.G.R.trees) { root.innerHTML = '<div class="panel"><p>As árvores mudaram e as montagens dos adversários ainda são as antigas. O X1 volta quando elas forem refeitas.</p></div>'; return; }
-    const me = specOf(ui.G, mon, team.settings, itemKey(mon.item)), lost = mon.item && !me.item;
-    if (!pool.data.mons[rival]) rival = "";
-    const choose = () => pickOne(ui, (k) => { rival = k; sessionStorage.setItem("remnant-x1", k); draw(); });
-    const left = card(sheet(me), '<span class="x1-tag up">do seu time</span>', `<p class="muted small">${me.filled ? "Completei os golpes que faltavam. " : ""}${lost ? `O item ${esc(mon.item)} não existe no jogo, então ele fica sem. ` : ""}Para trocar, escolha outro na lista do time.</p>`);
-    if (!rival) {
-        root.innerHTML = `<div class="x1-vs">${left}<div class="panel x1-mid"><p class="muted">contra</p></div><div class="panel x1-card x1-none"><p>Escolha o adversário. Ele vem com uma montagem pronta.</p><button id="x1-pick">Escolher adversário</button></div></div>`;
-        $("x1-pick").onclick = choose;
-        return;
-    }
-    const him = foeSpec(rival, team.settings, new Set()), key = keyOf(me, him), a = me.stats[3], b = him.stats[3];
-    const right = card(sheet(him), '<span class="x1-tag down">adversário</span>', `${him.from.there ? "" : `<p class="small">Com os pontos e as insígnias escolhidos, ${esc(nameOf(rival))} ainda não evoluiu até o fim.</p>`}
-        <div class="x1-btns"><button id="x1-pick" class="ghost">Trocar adversário</button><button id="x1-copy" class="ghost">Copiar montagem</button></div>`);
-    root.innerHTML = `<div class="x1-vs">${left}
-        <div class="panel x1-mid"><p class="muted">você vence</p><div class="x1-big" id="x1-win"></div><p class="muted" id="x1-info"></p><button id="x1-duel">Lutar turno a turno</button></div>${right}</div>
-        <div class="panel"><div class="x1-bar"><h3>Uma luta para ler</h3><button id="x1-other" class="ghost">Ver outra luta</button></div><div class="log" id="x1-log"></div></div>
-        <p class="muted small">${RUNS} lutas de um contra um no motor do próprio jogo, com a IA dos treinadores jogando dos dois lados: golpes, habilidades, itens, MASTERY e MEGA valem como na ROM. O adversário tem os mesmos pontos e insígnias que você escolheu no topo.</p>`;
-    $("x1-pick").onclick = choose;
-    $("x1-copy").onclick = () => copy({ ...pool.data.mons[rival], history: him.from.history, moves: him.moves, ability: him.ability, name: pool.X.E.species[him.species].name });
-    $("x1-duel").onclick = () => start([[me], [him]], "adversário");
-    const speed = a > b ? "você tem mais SPEED" : a < b ? "ele tem mais SPEED" : "mesmo SPEED";
-    const show = (r) => {
-        if (root.querySelector("#x1-win") === null || job.key !== key) return;
-        const win = r ? Math.round(r.win * 100) : null, draws = r ? Math.round(r.draw * 100) : 0;
-        $("x1-win").className = "x1-big " + (win === null ? "" : win >= 50 ? "up" : "down");
-        $("x1-win").textContent = win === null ? "…" : win + "%";
-        $("x1-info").innerHTML = `${r ? `${r.turns.toFixed(1).replace(".", ",")} turnos em média${draws ? `<br>${draws}% sem vencedor` : ""}<br>` : ""}${speed}${r?.n === RUNS ? "" : `<br>lutando: ${r?.n || 0} de ${RUNS}`}`;
-    };
-    if (job?.key !== key) {
-        job?.run?.drop();
-        job = { key, part: null };
-        sample = null;
-        if (!known.has(key)) {
-            const mineJob = job;
-            job.run = measure(me, him, RUNS, (r) => { mineJob.part = r; show(r); }, true);
-            job.run.done.then((r) => { known.set(key, r); show(r); }, (err) => { job = null; if ($("x1-info")) $("x1-info").textContent = "Não deu para lutar: " + err.message; });
-        }
-    }
-    show(known.get(key) || job.part);
-    const read = (again) => {
-        if (again) sample = null;
-        sample ||= { key, wait: readFight(me, him) };
-        const s = sample;
-        $("x1-log").innerHTML = s.log ? logHtml(s.log, esc) : '<p class="muted">Lutando…</p>';
-        s.wait.then((log) => { s.log = log; if (sample === s && tab === "duel" && $("x1-log")) $("x1-log").innerHTML = logHtml(log, esc); }, () => {});
-    };
-    $("x1-other").onclick = () => read(true);
-    read(false);
 }
 
 function statusOf(s) {
@@ -208,7 +145,7 @@ function statusOf(s) {
 }
 
 function drawFight() {
-    const { $, esc, icon, typeChip } = ui, f = fights[tab], s = f.state, E = pool.X.E;
+    const { $, esc, icon, typeChip } = ui, f = fight, s = f.state, E = pool.X.E;
     if (!s) { root.innerHTML = '<div class="panel"><p class="muted">Preparando a luta (na primeira vez baixa 3 MB)…</p></div>'; return; }
     const up = (side) => s.party[side].filter((p) => p.hp > 0).length;
     // (quem está em campo, com o tipo, a habilidade e o item de agora; em MEGA, os números da MEGA)
@@ -239,7 +176,7 @@ function drawFight() {
     const say = word ? `<p class="headline ${f.over === "win" ? "up" : "down"}">${word}</p>` : `<p class="bt-say">${!a || f.busy ? "…" : a.kind === 0 ? `Escolha o golpe de ${who}` : a.kind === 1 ? "Quem entra agora?" : "Quem volta à luta?"}</p>`;
     root.innerHTML = `<div class="bt-on"><div class="x1-vs">${card(active(0), '<span class="x1-tag up">do seu time</span>', bench, { hp: hp(0), moves, cls: "bt-me" })}
         <div class="panel x1-mid"><p class="muted">de pé</p><div class="x1-big">${up(0)} × ${up(1)}</div><p class="muted">${f.turnNo ? `turno ${f.turnNo}` : ""}</p>${say}
-            ${f.over ? `<button id="bt-again">Lutar de novo</button>${tab === "team" && !foe.paste ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">${tab === "team" ? "Mudar os times" : "Voltar"}</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${card(active(1), `<span class="x1-tag down">${esc(f.foe)}</span>`, s.party[1].length < 2 ? "" : strip(f.teams[1], s.on[1].idx, s.party[1]), { hp: hp(1), cls: "bt-foe" })}</div>
+            ${f.over ? `<button id="bt-again">Lutar de novo</button>${!foe.paste ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">Mudar os times</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${card(active(1), `<span class="x1-tag down">${esc(f.foe)}</span>`, s.party[1].length < 2 ? "" : strip(f.teams[1], s.on[1].idx, s.party[1]), { hp: hp(1), cls: "bt-foe" })}</div>
         <div class="panel" id="bt-fight"><div class="log" id="bt-log" aria-live="polite">${logHtml(f.log, esc)}</div></div></div>`;
     const log = $("bt-log");
     log.scrollTop = log.scrollHeight;
@@ -249,7 +186,7 @@ function drawFight() {
     bind("bt-struggle", () => answer(0));
     bind("bt-again", f.again);
     bind("bt-next", () => { draft(foe.keys.length); start([mine(), theirs()], foeLabel()); });
-    bind("bt-out", () => { fights[tab] = null; draw(); });
-    bind("bt-quit", () => { if (confirm("Desistir desta luta?")) { fights[tab] = null; draw(); } });
+    bind("bt-out", () => { fight = null; draw(); });
+    bind("bt-quit", () => { if (confirm("Desistir desta luta?")) { fight = null; draw(); } });
     if ($("bt-mega")) $("bt-mega").onchange = (e) => { f.mega = e.target.checked; };
 }

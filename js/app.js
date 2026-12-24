@@ -1,8 +1,8 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=45";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=45";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=45";
-import { x1Panel, battlePanel } from "./fight.js?v=45";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=46";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=46";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=46";
+import { battlePanel } from "./fight.js?v=46";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 let ITEMS = {};
@@ -24,7 +24,7 @@ const CAT = { P: "Físico", S: "Especial", X: "Status" };
 const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
 
 let G, team, selected = 0, selectedNode = 0, pending = null, popNode = -1;
-let view = sessionStorage.getItem("remnant-view") || "build", fichaOpen = false;
+let view = (sessionStorage.getItem("remnant-view") || "build").replace("x1", "battle"), fichaOpen = false;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -161,7 +161,6 @@ function setupHeader() {
     document.addEventListener("scroll", (e) => performance.now() > (render.quiet || 0) && !$("node-pop").contains(e.target) && hidePop(), true);
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
-    $("tab-x1").onclick = () => setView("x1");
     $("tab-battle").onclick = () => setView("battle");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
@@ -195,8 +194,6 @@ function renderHeader() {
     $("tab-analyze").classList.toggle("on", view === "analyze");
     $("tab-build").setAttribute("aria-selected", view === "build");
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
-    $("tab-x1").classList.toggle("on", view === "x1");
-    $("tab-x1").setAttribute("aria-selected", view === "x1");
     $("tab-battle").classList.toggle("on", view === "battle");
     $("tab-battle").setAttribute("aria-selected", view === "battle");
     $("team-name").value = team.name || "";
@@ -384,7 +381,7 @@ function choose(species) {
     render();
 }
 
-// A montagem de um adversário do X1, copiada para o time (a mega vem como a forma normal)
+// A montagem de um adversário sorteado, copiada para o time (a mega vem como a forma normal)
 function copyBuild(b) {
     if (team.mons.length >= 6) return toast("O time está cheio: tire um Pokémon para copiar este.");
     const mon = { ...newMon(b.start), nature: b.nature, ability: b.ability, moves: [...b.moves], history: b.history.map((h) => ({ ...h })) };
@@ -433,13 +430,8 @@ function render() {
           </div>
         </details>
       </div>`;
-    if (view === "x1") {
-        x1Panel(ed, { G, team, mon, $, esc, icon, typeChip, copy: copyBuild });
-        if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
-        return;
-    }
     if (view === "battle") {
-        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam });
+        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam, copy: copyBuild });
         if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
         return;
     }

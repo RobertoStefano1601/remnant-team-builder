@@ -34,10 +34,10 @@ Conta itens (Leftovers, Black Sludge, Sitrus Berry, Life Orb, Focus Sash, Choice
 como Protect, Substitute, Taunt, Encore, Haze, Roar, Knock Off e Belly Drum. A IA joga no estilo Radical Red: derruba se dá,
 faz setup quando aguenta mais dois golpes, usa Toxic + Protect + cura quando o tempo está a favor. É uma estimativa: sem trocas.
 
-## Motor de batalha (X1, Batalha e Analisar o time)
+## Motor de batalha (Batalha e Analisar o time)
 
-As três abas usam o motor do próprio jogo (`data/battle.bin`, aberto por `js/gba.js` dentro de `js/fight-worker.js`). `js/arena.js`
-prepara os Pokémon, joga as lutas e mede as vitórias; `js/fight.js` é a tela das abas X1 e Batalha; `js/x1.js` guarda os adversários
+As duas abas usam o motor do próprio jogo (`data/battle.bin`, aberto por `js/gba.js` dentro de `js/fight-worker.js`). `js/arena.js`
+prepara os Pokémon, joga as lutas e mede as vitórias; `js/fight.js` é a tela da aba Batalha; `js/x1.js` guarda os adversários
 prontos (`data/ranking.json`). De `js/battle.js` só se usa a escolha de golpes, a tabela de tipos e os seis adversários da análise
 (`FOES`, `buildFoe`); as contas de luta dele não são mais usadas.
 
