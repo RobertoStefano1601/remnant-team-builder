@@ -1,7 +1,7 @@
 // Os adversários prontos das abas X1 e Batalha (data/ranking.json, feito em remnant-ranking/) e a lista para escolher um. As lutas são do motor do jogo (arena.js)
-import { NODES } from "./engine.js?v=43";
-import { pickMoves } from "./battle.js?v=43";
-import { itemFor } from "./arena.js?v=43";
+import { NODES } from "./engine.js?v=44";
+import { pickMoves } from "./battle.js?v=44";
+import { itemFor } from "./arena.js?v=44";
 
 let data = null, loading = null, X = null, ui = null, list = 0;
 

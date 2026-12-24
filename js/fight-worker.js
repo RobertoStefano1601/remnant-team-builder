@@ -1,5 +1,5 @@
 // O motor de batalha do jogo, numa linha à parte: recebe os times, devolve o que aconteceu e pergunta a próxima escolha
-import { machine } from "./gba.js?v=43";
+import { machine } from "./gba.js?v=44";
 
 let base = null, info = null, m = null, ask = null, over = false, events = [], state = null, tally = null;
 

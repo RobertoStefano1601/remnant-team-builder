@@ -1,8 +1,8 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=43";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=43";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=43";
-import { x1Panel, battlePanel } from "./fight.js?v=43";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=44";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=44";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=44";
+import { x1Panel, battlePanel } from "./fight.js?v=44";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 let ITEMS = {};
@@ -1209,11 +1209,12 @@ function copy(text) {
 
 // O time do adversário na aba Batalha: o código de outro time, sem mexer no seu
 function pasteTeam(done) {
-    $("io-title").textContent = "Time do adversário";
-    $("io-help").textContent = "Cole o código de um time exportado aqui no site. O seu time não muda.";
+    $("io-title").textContent = "Importar time para a IA";
+    $("io-help").textContent = "Cole o código (ou o .json) de um time exportado aqui no site. A IA do jogo usa esse time contra o seu, e o seu não muda.";
     $("io-text").value = "";
     $("io-text").readOnly = false;
-    $("io-actions").innerHTML = '<button id="io-go">Usar como adversário</button>';
+    $("io-actions").innerHTML = `<button id="io-go">Usar como adversário</button><label class="file ghost">Abrir arquivo<input id="io-upload" type="file" accept=".json,application/json" hidden></label>`;
+    $("io-upload").onchange = async (e) => { const f = e.target.files[0]; if (f) $("io-text").value = await f.text(); };
     $("io-go").onclick = () => {
         let data;
         try { data = decode($("io-text").value); } catch (err) { return toast("Não entendi: " + err.message); }

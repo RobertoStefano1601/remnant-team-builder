@@ -1,6 +1,6 @@
 // O motor de batalha do jogo para o site inteiro: prepara os Pokémon, joga lutas e mede vitórias (a luta em si está no fight-worker.js)
-import { pickMoves } from "./battle.js?v=43";
-import { translate } from "./fight-text.js?v=43";
+import { pickMoves } from "./battle.js?v=44";
+import { translate } from "./fight-text.js?v=44";
 
 export let info = null, byId = null, back = null;      // (data/battle.json; os números do jogo e o nome de cada coisa)
 let loading = null;
@@ -20,14 +20,14 @@ export const itemKey = (text) => info.lower[(text || "").trim().toLowerCase()] |
 // Um motor pronto para receber lutas
 export function openWorker(onData) {
     return loadInfo().then(() => new Promise((ok, no) => {
-        const w = new Worker(new URL("./fight-worker.js?v=43", import.meta.url), { type: "module" });
+        const w = new Worker(new URL("./fight-worker.js?v=44", import.meta.url), { type: "module" });
         w.onerror = (e) => { no(new Error(e.message || "o motor não abriu")); onData({ type: "error", text: e.message || "o motor não abriu" }); };
         w.onmessage = ({ data }) => {
             if (data.type === "ready") return ok(w);
             if (data.type === "error") no(new Error(data.text));
             onData(data);
         };
-        w.postMessage({ type: "load", url: new URL("../data/battle.bin?v=43", import.meta.url).href, info: { sym: info.sym, chars: info.chars } });
+        w.postMessage({ type: "load", url: new URL("../data/battle.bin?v=44", import.meta.url).href, info: { sym: info.sym, chars: info.chars } });
     }));
 }
 

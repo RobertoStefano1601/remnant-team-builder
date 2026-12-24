@@ -1,8 +1,8 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES } from "./engine.js?v=43";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=43";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, measure, readFight, sentences, logHtml } from "./arena.js?v=43";
+import { STATS, NATURES, ROLES } from "./engine.js?v=44";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=44";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, measure, readFight, sentences, logHtml } from "./arena.js?v=44";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];
@@ -133,9 +133,9 @@ function drawSetup() {
     const left = card(sheet(p), '<span class="x1-tag up">do seu time</span>',
         `<p class="muted small">Para ver outro, escolha na lista do time. O primeiro da lista começa a luta.${filled.length ? ` Completei os golpes que faltavam de ${filled.map((q) => esc(q.name)).join(", ")}.` : ""}${lost.length ? ` Item que não existe no jogo, fica sem: ${lost.map((q) => esc(q.lost)).join(", ")}.` : ""}</p>`);
     const right = card(sheet(them[look]), `<span class="x1-tag down">${esc(foeLabel())}</span>`,
-        `${strip(them, look)}<div class="x1-btns">${foe.keys ? '<button id="bt-swap" class="ghost">Trocar este</button>' : ""}<button id="bt-draft" class="ghost">Sortear outros</button><button id="bt-paste" class="ghost">Colar um time</button></div>`);
+        `${strip(them, look)}<div class="x1-btns">${foe.keys ? '<button id="bt-swap" class="ghost">Trocar este</button>' : ""}<button id="bt-draft" class="ghost">Sortear outros</button></div>`);
     root.innerHTML = `<div class="x1-vs">${left}
-        <div class="panel x1-mid"><p class="muted">time contra time</p><div class="x1-big">${me.length} × ${them.length}</div><p class="muted">Quantos sortear contra você</p><div class="bt-count">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="ghost${n === them.length ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</div><button id="bt-go">Começar a batalha</button></div>${right}</div>
+        <div class="panel x1-mid"><p class="muted">time contra time</p><div class="x1-big">${me.length} × ${them.length}</div><p class="muted">Quantos sortear contra você</p><div class="bt-count">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="ghost${foe.keys && n === them.length ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</div><button id="bt-paste" class="ghost">Importar time para a IA</button><button id="bt-go">Começar a batalha</button></div>${right}</div>
         <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
     $("bt-draft").onclick = () => { draft(them.length); draw(); };
     for (const b of root.querySelectorAll("[data-n]")) b.onclick = () => { draft(+b.dataset.n); draw(); };
