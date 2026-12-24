@@ -1,8 +1,8 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES } from "./engine.js?v=44";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=44";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, measure, readFight, sentences, logHtml } from "./arena.js?v=44";
+import { STATS, NATURES, ROLES } from "./engine.js?v=45";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=45";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, measure, readFight, sentences, logHtml } from "./arena.js?v=45";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];
@@ -113,13 +113,13 @@ function draw() {
 
 const foeLabel = () => (foe.paste ? foe.paste.name || "time colado" : "adversário");
 
-// A mesma ficha da aba X1
-function card(p, tag, extra) {
+// A mesma ficha da aba X1 (live: na luta, o HP e os golpes para clicar)
+function card(p, tag, extra, live = {}) {
     const { esc, icon, typeChip } = ui, E = pool.X.E;
-    return `<div class="panel x1-card"><div class="x1-head">${p.icon ? icon(p.icon, 56) : ""}<div><h3>${esc(p.name)} ${p.types.map(typeChip).join("")}</h3>${tag}</div></div>
+    return `<div class="panel x1-card ${live.cls || ""}"><div class="x1-head">${p.icon ? icon(p.icon, 56) : ""}<div><h3>${esc(p.name)} ${p.types.map(typeChip).join("")}</h3>${tag}</div></div>${live.hp || ""}
         <p class="muted small">${p.state.role ? ROLES[p.state.role].key : "sem classe"} · ${esc(E.abilities[p.ability]?.name || "sem habilidade")} · ${NATURES[p.nature]} · ${esc(p.item || "sem item")}</p>
-        <p class="muted small">${STATS.map((n, i) => `${n} <b>${p.stats[i]}</b>`).join(" · ")}</p>
-        <ul class="x1-moves">${p.moves.map((m) => `<li title="${esc(E.moves[m].desc)}">${typeChip(E.moves[m].type)}<b>${esc(E.moves[m].name)}</b></li>`).join("")}</ul>${extra}</div>`;
+        <p class="muted small x1-stats">${STATS.map((n, i) => `${n} <b>${p.stats[i]}</b>`).join(" · ")}</p>
+        ${live.moves || `<ul class="x1-moves">${p.moves.map((m) => `<li title="${esc(E.moves[m].desc)}">${typeChip(E.moves[m].type)}<b>${esc(E.moves[m].name)}</b></li>`).join("")}</ul>`}${extra}</div>`;
 }
 const sheet = (p) => ({ ...p, types: [...new Set(p.icon.types)] });
 // (os seis em miniatura: quem está na ficha e quem já caiu)
@@ -218,39 +218,29 @@ function drawFight() {
             item: b.item ? back[b.item] || "item" : "", stats: sp && (key === p.species || sp.mega === p.species) ? pool.X.stats({ ...p.state, species: key }, p.nature) : p.stats };
     };
     const hp = (side) => {
-        const b = s.on[side], { name, sp } = speciesOf(b.species), pct = b.hp > 0 ? Math.max(1, Math.round((100 * b.hp) / b.max)) : 0;
+        const b = s.on[side], pct = b.hp > 0 ? Math.max(1, Math.round((100 * b.hp) / b.max)) : 0;
         const notes = [statusOf(b.status), ...b.stage.map((n, i) => n && `${STAGE[i]} ${n > 0 ? "+" : "−"}${Math.abs(n)}`)].filter(Boolean);
-        return `<div class="x1-hp">${sp ? icon(sp, 40) : ""}<div><b>${esc(name)}</b> <small class="muted">${b.hp}/${b.max}</small><div class="fight-bar${pct <= 20 ? " low" : pct <= 50 ? " mid" : ""}"><i style="width:${pct}%"></i></div><small class="muted">${notes.join(" · ") || "&nbsp;"}</small></div></div>`;
+        return `<div class="bt-hp"><div class="fight-bar${pct <= 20 ? " low" : pct <= 50 ? " mid" : ""}"><i style="width:${pct}%"></i></div><b>${b.hp}/${b.max}</b><small class="muted">${notes.join(" · ") || "&nbsp;"}</small></div>`;
     };
     const b = s.on[0], a = f.ask, who = esc(speciesOf(b.species).name), wait = f.busy ? "disabled" : "";
-    let title = "Fim da luta", act = "", end = "";
-    if (f.over) {
-        const word = { win: "Você venceu!", lose: "Você perdeu.", draw: "Ninguém venceu.", crash: "A luta travou aqui. Desculpe, comece outra." }[f.over];
-        end = `<p class="headline ${f.over === "win" ? "up" : "down"}">${word}</p>`;
-    } else if (a) {
-        title = a.kind === 0 ? `Turno ${f.turnNo}: escolha o golpe de ${who}` : a.kind === 1 ? "Quem entra agora?" : "Quem volta à luta?";
-        const moves = b.moves.map((m, i) => {
-            const k = byId.MOVE[m.id], mv = E.moves[k];
-            if (!m.id) return "";
-            const name = mv ? mv.name : (k || "").slice(5).replace(/_/g, " ");
-            return `<button class="ghost" data-m="${i}" ${a.moves >> i & 1 && !f.busy ? "" : "disabled"} title="${esc(mv?.desc || "")}">${mv ? typeChip(mv.type) : ""}<b>${esc(name)}</b><small>${mv?.power > 1 ? `força ${mv.power} · ` : ""}PP ${m.pp}</small></button>`;
-        }).join("");
-        const bench = s.party[0].map((p, i) => {
-            if (i === b.idx && a.kind === 0) return "";
-            const { name, sp } = speciesOf(p.species);
-            return `<button class="ghost" data-p="${i}" ${a.party >> i & 1 && !f.busy ? "" : "disabled"}>${sp ? icon(sp, 32) : ""}<span><b>${esc(name)}</b><small>${p.hp > 0 ? `${p.hp}/${p.max}${statusOf(p.status) ? " · " + statusOf(p.status) : ""}` : "caiu"}</small></span></button>`;
-        }).join("");
-        act = `${a.kind === 0 ? `${a.moves & 15 ? `<div class="x1-picks">${moves}</div>` : `<button id="bt-struggle" ${wait}>Sem golpes: lutar com STRUGGLE</button>`}
-                ${a.mega ? `<label class="bt-mega"><input type="checkbox" id="bt-mega" ${f.mega ? "checked" : ""} ${wait}>Virar MEGA neste turno</label>` : ""}` : ""}
-            ${bench ? `${a.kind === 0 ? `<p class="muted small bt-sub">Ou troque de Pokémon${a.trapped ? " (preso, não pode sair)" : ""}</p>` : ""}<div class="bt-bench">${bench}</div>` : ""}`;
-    }
-    const side = (i, who) => card(active(i), who, f.teams[0].length + f.teams[1].length === 2 ? "" : strip(f.teams[i], s.on[i].idx, s.party[i]));
-    root.innerHTML = `<div class="bt-on"><div class="x1-vs">${side(0, '<span class="x1-tag up">do seu time</span>')}
-        <div class="panel x1-mid"><p class="muted">de pé</p><div class="x1-big">${up(0)} × ${up(1)}</div><p class="muted">${f.turnNo ? `turno ${f.turnNo}` : ""}</p>
-            ${f.over ? `<button id="bt-again">Lutar de novo</button>${tab === "team" && !foe.paste ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">${tab === "team" ? "Mudar os times" : "Voltar"}</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${side(1, `<span class="x1-tag down">${esc(f.foe)}</span>`)}</div>
-        <div class="panel" id="bt-fight"><div class="x1-bar"><h3>${title}</h3></div>
-            <div class="x1-sides">${hp(0)}${hp(1)}</div>${end}${act}
-            <div class="log" id="bt-log" aria-live="polite">${logHtml(f.log, esc)}</div></div></div>`;
+    // (os golpes e a troca ficam na sua ficha; embaixo, só o texto)
+    const can = (bits, i) => (a && !f.over && !f.busy && bits >> i & 1 ? "" : "disabled");
+    const moves = `<div class="x1-moves">${a?.kind === 0 && !(a.moves & 15) && !f.over ? `<button id="bt-struggle" ${wait}>Sem golpes: lutar com STRUGGLE</button>` : b.moves.map((m, i) => {
+        const k = byId.MOVE[m.id], mv = E.moves[k];
+        if (!m.id) return "";
+        const name = mv ? mv.name : (k || "").slice(5).replace(/_/g, " ");
+        return `<button class="ghost" data-m="${i}" ${can(a?.kind === 0 ? a.moves : 0, i)} title="${esc(mv?.desc || "")}">${mv ? typeChip(mv.type) : ""}<b>${esc(name)}</b><small>${mv?.power > 1 ? `força ${mv.power} · ` : ""}PP ${m.pp}</small></button>`;
+    }).join("")}</div>${a?.kind === 0 && a.mega && !f.over ? `<label class="bt-mega"><input type="checkbox" id="bt-mega" ${f.mega ? "checked" : ""} ${wait}>Virar MEGA neste turno</label>` : ""}`;
+    const bench = s.party[0].length < 2 ? "" : `<p class="muted small bt-sub">${a?.trapped ? "Preso: não pode trocar" : "Trocar de Pokémon"}</p><div class="bt-bench">${s.party[0].map((p, i) => {
+        const { name, sp } = speciesOf(p.species), here = i === b.idx && p.hp > 0;
+        return `<button class="ghost${here ? " on" : ""}${p.hp > 0 ? "" : " out"}" data-p="${i}" title="${esc(name)}" ${here ? "disabled" : can(a?.party || 0, i)}>${sp ? icon(sp, 24) : ""}<span><b>${esc(name)}</b><small>${here ? "em campo" : p.hp > 0 ? `${p.hp}/${p.max}${statusOf(p.status) ? " · " + statusOf(p.status) : ""}` : "caiu"}</small></span></button>`;
+    }).join("")}</div>`;
+    const word = f.over && { win: "Você venceu!", lose: "Você perdeu.", draw: "Ninguém venceu.", crash: "A luta travou aqui. Desculpe, comece outra." }[f.over];
+    const say = word ? `<p class="headline ${f.over === "win" ? "up" : "down"}">${word}</p>` : `<p class="bt-say">${!a || f.busy ? "…" : a.kind === 0 ? `Escolha o golpe de ${who}` : a.kind === 1 ? "Quem entra agora?" : "Quem volta à luta?"}</p>`;
+    root.innerHTML = `<div class="bt-on"><div class="x1-vs">${card(active(0), '<span class="x1-tag up">do seu time</span>', bench, { hp: hp(0), moves, cls: "bt-me" })}
+        <div class="panel x1-mid"><p class="muted">de pé</p><div class="x1-big">${up(0)} × ${up(1)}</div><p class="muted">${f.turnNo ? `turno ${f.turnNo}` : ""}</p>${say}
+            ${f.over ? `<button id="bt-again">Lutar de novo</button>${tab === "team" && !foe.paste ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">${tab === "team" ? "Mudar os times" : "Voltar"}</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${card(active(1), `<span class="x1-tag down">${esc(f.foe)}</span>`, s.party[1].length < 2 ? "" : strip(f.teams[1], s.on[1].idx, s.party[1]), { hp: hp(1), cls: "bt-foe" })}</div>
+        <div class="panel" id="bt-fight"><div class="log" id="bt-log" aria-live="polite">${logHtml(f.log, esc)}</div></div></div>`;
     const log = $("bt-log");
     log.scrollTop = log.scrollHeight;
     for (const x of root.querySelectorAll("[data-m]")) x.onclick = () => answer(+x.dataset.m + (f.mega ? 4096 : 0));
