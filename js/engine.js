@@ -37,16 +37,16 @@ const WEATHERS = { SUN: "sol", RAIN: "chuva", SAND: "tempestade de areia", HAIL:
 const STATUSES = { SLEEP: "posto para dormir", BURN: "queimado", PARALYSIS: "paralisado", POISON: "envenenado", FREEZE: "congelado", CONFUSION: "confuso" };
 
 const ONE = 256, TREE_GROWTH = 36, STAY_GROWS = 30, STAY_GROWS_2 = 10;
-const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_OTHER = 9, CHOICE_BESIDE = 2;
+const CHOICE_HP = 6, CHOICE_STAT = 4, CHOICE_ATTACK = 3, CHOICE_OTHER = 2, OWN_OTHER = 6, CHOICE_BESIDE = 2;
 const WORTH_FOOT = 40, WORTH_TOP = 160, WORTH_START = 76;
 const NODE_STATS = { [K.ROOT]: [2, 0, 0, 0], [K.TANK]: [5, 1, 1, -2], [K.ASSASSIN]: [3, 3, -2, 4] };
-const OWN_TANK = [7, 1, 5, -2], OWN_ASSASSIN = [4, 6, -2, 4];
+const OWN_TANK = [6, 1, 3, -2], OWN_ASSASSIN = [4, 6, -2, 5];
 // Os nós pequenos do caminho da própria linha (OwnChoice no jogo): o que ganha o status escolhido, o que ganha o HP
-// quando é ele o escolhido, e o HP que vem junto de qualquer outro
+// quando é ele o escolhido, o HP que vem junto de qualquer outro e a SPEED que vem com ele
 const OWN_CHOICE = {
-    DEFENSE: { [K.DEF]: [11, CHOICE_HP, 5] },
-    ATTACK: { [K.ATK]: [6, CHOICE_HP, 3], [K.REFLEX]: [5, CHOICE_HP, CHOICE_BESIDE] },
-    SUPPORT: { [K.SPD]: [8, 9, 4], [K.REFLEX]: [6, CHOICE_HP, 3] },
+    DEFENSE: { [K.DEF]: [7, CHOICE_HP, 4, 0] },
+    ATTACK: { [K.ATK]: [6, CHOICE_HP, 3, 2], [K.REFLEX]: [5, CHOICE_HP, CHOICE_BESIDE, 0] },
+    SUPPORT: { [K.SPD]: [4, 9, 6, 0], [K.REFLEX]: [5, CHOICE_HP, 4, 0] },
 };
 const NO_FORM = 3;
 
@@ -329,7 +329,7 @@ export class Game {
                 if (stat === HP) quarters[HP] += (mine ? mine[1] : CHOICE_HP) * worth;
                 else quarters[stat] += (mine ? mine[0] : stat === ATK || stat === SPA ? CHOICE_ATTACK : CHOICE_STAT) * worth;
                 if (k === K.DEF) quarters[stat === DEF ? SPD : DEF] += (mine ? OWN_OTHER : CHOICE_OTHER) * worth;
-                if (stat !== HP && worth > WORTH_START) quarters[HP] += (mine ? mine[2] : CHOICE_BESIDE) * worth;
+                if (stat !== HP && worth > WORTH_START) { quarters[HP] += (mine ? mine[2] : CHOICE_BESIDE) * worth; quarters[SPE] += (mine ? mine[3] : 0) * worth; }
                 continue;
             }
             if (this.packIsEmpty(tree, state.nodes, node)) {

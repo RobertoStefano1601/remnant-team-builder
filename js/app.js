@@ -1,8 +1,8 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=46";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=46";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=46";
-import { battlePanel } from "./fight.js?v=46";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=47";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=47";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=47";
+import { battlePanel } from "./fight.js?v=47";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 let ITEMS = {};
