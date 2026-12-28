@@ -1,6 +1,6 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog } from "./share.js?v=52";
+import { getJson, exportDialog, importDialog } from "./share.js?v=53";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
@@ -147,7 +147,7 @@ function draw() {
           <input id="i-q" placeholder="Procurar item ou golpe" value="${esc(F.q)}">
           <select id="i-cat" aria-label="Categoria"><option value="">Tudo</option>${CATS.map((c) => `<option ${c === F.cat ? "selected" : ""}>${c}</option>`).join("")}</select>
           <select id="i-type" aria-label="Tipo do TM"><option value="">Todos os tipos</option>${ui.types.map((t) => `<option ${t === F.type ? "selected" : ""}>${t}</option>`).join("")}</select>
-          <select id="i-set" class="wide" aria-label="Quais TMs">${[["", "Todos os TMs da série"], ["good", "Só os bons e raros"], ["now", "Só os que já são TM no jogo"]].map(([v, x]) => `<option value="${v}" ${v === F.set ? "selected" : ""}>${x}</option>`).join("")}</select>
+          <select id="i-set" class="wide" aria-label="Quais TMs">${[["", "TMs da última geração e os do jogo"], ["good", "Só os bons e raros"], ["now", "Só os que já são TM no jogo"]].map(([v, x]) => `<option value="${v}" ${v === F.set ? "selected" : ""}>${x}</option>`).join("")}</select>
           <label class="small"><input type="checkbox" id="i-missing" ${F.missing ? "checked" : ""}> Só os que não estão em lugar nenhum</label>
         </div>
         <div class="wild-list"></div>
