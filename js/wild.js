@@ -1,9 +1,9 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=68";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=69";
 
-const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
+const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", STORE_WATER = "remnant-wild-water-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
 const KINDS = { mato: "Mato", surf: "Surf", good: "Pesca · GOOD ROD", super: "Pesca · SUPER ROD" };
 const SHORT = { mato: "mato", surf: "surf", good: "good rod", super: "super rod" };
@@ -182,9 +182,19 @@ function fromText(text) {
 const exportText = () => exportDialog(ui, "selvagens", toText(whereIs()));
 const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next.plan; pts = next.points; auto = {}; }));
 
+// o surf e a pesca já escolhidos (data/agua.json, de tools/agua.py): no site público entram uma vez, só nas partes vazias.
+// No computador eles já estão na planilha
+function addWater(water) {
+    if (["localhost", "127.0.0.1"].includes(location.hostname) && !new URLSearchParams(location.search).has("publico")) return;
+    if (localStorage.getItem(STORE_WATER) === water.version) return;
+    for (const p of W.places) for (const k of kindsOf(p)) if (water.plan[p.id]?.[k] && !filled(p.id, k)) setSlots(p.id, k, [...water.plan[p.id][k]]);
+    localStorage.setItem(STORE_WATER, water.version);
+    localStorage.setItem(STORE, JSON.stringify(plan));
+}
+
 // ---- a tela
 function load() {
-    return loading ||= Promise.all([getJson("wild.json"), getJson("ranking.json")]).then(([w, r]) => {
+    return loading ||= Promise.all([getJson("wild.json"), getJson("ranking.json"), getJson("agua.json")]).then(([w, r, water]) => {
         W = w;
         wins = r.mons;
         parent = {}; kids = {};
@@ -195,6 +205,7 @@ function load() {
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
         try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
         try { auto = JSON.parse(localStorage.getItem(STORE_AUTO)) || {}; } catch { auto = {}; }
+        addWater(water);
         return sheetOpen("wild", ui, () => ({ plan, pts, auto }), (d) => { ({ plan, pts, auto } = d); save(); }, { on: () => ui.active() && !!ui.el.querySelector(".wild-points"), draw });
     }).catch((err) => { loading = null; throw err; });
 }
@@ -216,7 +227,7 @@ function photo(p) {
     const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
     const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
-        <img src="data/mapas/${p.id}.png?v=68" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <img src="data/mapas/${p.id}.png?v=69" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
         <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
       <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
 }

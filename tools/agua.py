@@ -2,6 +2,7 @@
 rank do Smogon em quão raro é. Da vaga mais comum para a mais rara. O mato fica com ele.
 
     python3 tools/agua.py [porta]      # põe na planilha pelo "Abrir Remnant" no ar; só preenche partes vazias
+    python3 tools/agua.py site         # escreve data/agua.json, com que o site público começa (js/wild.js)
 """
 import json, os, sys, urllib.request
 SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +38,8 @@ MoralCity: PSYDUCK SLOWPOKE GOLDUCK SLOWKING SLOWBRO | MAGIKARP GOLDEEN DRATINI 
 Stairway: MASQUERAIN DRATINI DRAGONAIR PELIPPER AZUMARILL | MAGIKARP FEEBAS DRATINI | FEEBAS DRATINI DRAGONAIR MILOTIC GYARADOS
 VictoryRoad: GOLDUCK FLOATZEL QUAGSIRE SLOWBRO SWAMPERT | MAGIKARP BARBOACH CORPHISH | WHISCASH SEAKING CRAWDAUNT GYARADOS KINGDRA
 VictoryRoad_CaveB1F: GOLDUCK LANTURN GASTRODON_WEST AZUMARILL EMPOLEON | MAGIKARP GOLDEEN REMORAID | SEAKING OCTILLERY MILOTIC STARMIE GYARADOS
+Sanitation_Grotto: CHINCHOU MARILL GOLDUCK LANTURN AZUMARILL | MAGIKARP BARBOACH CHINCHOU | WHISCASH FEEBAS SEAKING LANTURN MILOTIC
+Sanitation_Underwater: CHINCHOU HORSEA SEADRA LANTURN KINGDRA
 SoiledLake: GRIMER TENTACOOL MUK QUAGSIRE TENTACRUEL | MAGIKARP BARBOACH GRIMER | WHISCASH MUK QWILFISH CRAWDAUNT MILOTIC
 """
 KINDS = ("surf", "good", "super")
@@ -55,7 +58,11 @@ def plan():
     return out
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:] == ["site"]:
+    import hashlib
+    p = plan(); v = hashlib.md5(json.dumps(p, sort_keys=True).encode()).hexdigest()[:8]
+    json.dump({"version": v, "plan": p}, open(f"{SITE}/data/agua.json", "w"), separators=(",", ":")); print("data/agua.json", v)
+elif __name__ == "__main__":
     at = f"http://localhost:{sys.argv[1] if len(sys.argv) > 1 else 8123}/planilha"
     d = json.load(urllib.request.urlopen(at)); w = (d["dados"] or {}).get("wild") or {"plan": {}, "pts": {}, "auto": {}}; n = 0
     for i, ks in plan().items():

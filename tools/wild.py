@@ -33,15 +33,17 @@ JOURNEY = {
     "HARBORAGE a SEREN TOWN": [("Route13", "", "msp"), ("WildForest", "", "msp"), ("Route14", "céu", "msp"), ("MoralCity", "", "sp"), ("Stairway", "", "msp")],
     "KAPITOWN à Liga": [("VictoryRoad_Passage", "passagem secreta", "m"), ("VictoryRoad", "lado de fora", "msp"), ("VictoryRoad_Grotto", "1º andar, escritórios", "m"),
                          ("VictoryRoad_Cave1F", "2º andar, servidores", "m"), ("VictoryRoad_CaveB1F", "3º andar, átrio", "msp")],
-    APART: [("SoiledLake", "embaixo de FILTERBUG", "msp"), ("StormCave", "pela ROUTE 8", "m"), ("CharredTower", "pela ROUTE 11", "m"), ("Fault", "embaixo da mina", "m")],
+    APART: [("Sanitation_Grotto", "gruta do mergulho", "msp"), ("Sanitation_Underwater", "fundo da gruta", "s"), ("SoiledLake", "embaixo de FILTERBUG", "msp"),
+            ("StormShaft", "subida pela ROUTE 8", "m"), ("StormCave", "pela ROUTE 8", "m"), ("CharredTower", "pela ROUTE 11", "m"),
+            ("Mine_B2F", "2º subsolo, com STRENGTH", "m"), ("Fault", "embaixo da mina", "m")],
 }
 PLACES = [(area, *p) for area, ps in JOURNEY.items() for p in ps]
 # a água escura da mina (aberta no jogo em 2026-12-28, tools/remnant/dark_water.py)
 DARK = {"Favela", "Route4", "Route5", "Route6", "MiningTown"}
-# têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário e a mina da FORÇA
-SKIP = {"Capital_HQ", "Capital_HQ2F", "Capital_HQ3F", "Route7_PumpHouse", "Sanitation_Gym", "TechCity_VoltHall", "TechCity_VoltHall2F", "TechCity_VoltHall3F", "League", "Maelstrom", "Mine_B2F", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "MoralCity_Temple", "PortCity_Gym", "PortCity_Gym2",
+# têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário
+SKIP = {"Capital_HQ", "Capital_HQ2F", "Capital_HQ3F", "Route7_PumpHouse", "Sanitation_Gym", "TechCity_VoltHall", "TechCity_VoltHall2F", "TechCity_VoltHall3F", "League", "Maelstrom", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "MoralCity_Temple", "PortCity_Gym", "PortCity_Gym2",
         "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "PowerPlant_Turbines", "RiverCaves",
-        "Route11_Incinerator", "Sanitation_Grotto", "Sanitation_Underwater", "Trench", "TrenchGrotto"}
+        "Route11_Incinerator", "Trench", "TrenchGrotto"}
 # o que combina com cada lugar, para o botão Sugerir: os tipos do chão e quem não pode faltar nele. Água: os da água doce ou do mar
 THEMES = {
     "Camp": ("NORMAL BUG", "SENTRET ZIGZAGOON WURMPLE CATERPIE WEEDLE PIDGEY STARLY HOOTHOOT SEEDOT BIDOOF"),
@@ -78,6 +80,9 @@ THEMES = {
     "VictoryRoad_CaveB1F": ("DRAGON PSYCHIC STEEL", "DRATINI BAGON GIBLE LARVITAR BELDUM RALTS EEVEE SCYTHER RIOLU ABSOL"),
     "SoiledLake": ("POISON", "CARNIVINE CROAGUNK WOOPER GRIMER SKORUPI GULPIN ZUBAT EKANS STUNKY"),
     "CharredTower": ("FIRE GHOST", "HOUNDOUR SLUGMA MAGMAR NUMEL TORKOAL GASTLY DUSKULL MISDREAVUS SHUPPET VULPIX"),
+    "StormShaft": ("ELECTRIC ROCK", "VOLTORB MAGNEMITE SHINX ELECTRIKE ELEKID GEODUDE NOSEPASS"),
+    "Mine_B2F": ("ROCK GROUND STEEL", "RHYHORN ONIX ARON LARVITAR BELDUM SHUCKLE MAWILE NOSEPASS SABLEYE GEODUDE"),
+    "Sanitation_Grotto": ("WATER ROCK", "ZUBAT WOOPER PSYDUCK LUNATONE SABLEYE SHELLOS_WEST GEODUDE"),
     "StormCave": ("ELECTRIC", "ELECTRIKE MAGNEMITE VOLTORB ELECTABUZZ SHINX MAREEP PIKACHU"),
     "Fault": ("GROUND ROCK FIRE", "RHYHORN ONIX NUMEL SLUGMA TORKOAL GEODUDE LARVITAR TRAPINCH HIPPOPOTAS LUNATONE SOLROCK"),
     "RiverTunnel": ("ROCK GROUND", "ZUBAT GEODUDE WHISMUR DUNSPARCE DIGLETT NOSEPASS ONIX"),
