@@ -1,6 +1,6 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=61";
+import { getJson, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=62";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
@@ -8,9 +8,14 @@ const CATS = ["TMs", "Tutores", "Segurar", "Mega", "Evolução", "Cura", "Berrie
 const CAT = { P: "Físico", S: "Especial", X: "Status" };
 const PLACE = { "Difícil": 0, "Médio": 1, "Não precisa": 3 };          // (o resto fica entre os dois)
 
+// (quando cada HM fica disponível, como o jogo está em 2026-12-28; FLY não serve de obstáculo)
+const HMS = { ROCK_SMASH: ["ROCK SMASH", "ginásio 2"], SURF: ["SURF", "ginásio 4"], FLASH: ["FLASH", "depois do ginásio 4"], DIVE: ["DIVE", "depois do ginásio 6"],
+    WATERFALL: ["WATERFALL", "depois do ginásio 7"], STRENGTH: ["STRENGTH", "ginásio 8"], CUT: ["CUT", "hoje ninguém dá esta HM"] };
+const hmName = (h) => (HMS[h] ? HMS[h][0] : "o que combinar com o lugar");
+
 let ready = false, W = null, ui = null, at = 0;
-let plan = {};                                   // { spots: {vaga: item | "-"}, shops: {loja: [itens]}, extra: {lugar: [{item, note}]} }
-let sel = { sec: "extra", i: -1 };               // sec: "spots", "extra" ou o id de uma loja
+let plan = {};                                   // { spots: {vaga: item | "-"}, shops: {loja: [itens]}, extra: {lugar: [{item, note}]}, hard: {lugar: [{item, hm, note}]} }
+let sel = { sec: "extra", i: -1 };               // sec: "spots", "extra", "hard" ou o id de uma loja
 let F = { q: "", cat: "TMs", type: "", set: "", missing: false };
 
 const isTm = (k) => k.startsWith("ITEM_TM_");
@@ -23,17 +28,19 @@ const text = (k) => (taught(k) ? move(k).desc : W.items[k]?.desc || "");
 const place = () => W.places[at];
 const now = (s) => plan.spots[s.id] || s.item;                       // "-" = tirado
 const stock = (s) => plan.shops[s.id] || s.items;
-const extras = (p) => plan.extra[p.map] || [];
-const clean = (p) => ({ spots: {}, shops: {}, extra: {}, ...p });
+const isAdd = (sec) => sec === "extra" || sec === "hard";        // (as duas partes de item a mais; "hard" é o que fica atrás de uma HM)
+const added = (p, sec) => plan[sec][p.map] || [];
+const clean = (p) => ({ spots: {}, shops: {}, extra: {}, hard: {}, ...p });
 const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); sheetSave("items"); };
-const changes = (p) => p.spots.filter((s) => plan.spots[s.id]).length + p.shops.filter((s) => plan.shops[s.id]).length + extras(p).length;
+const changes = (p) => p.spots.filter((s) => plan.spots[s.id]).length + p.shops.filter((s) => plan.shops[s.id]).length + added(p, "extra").length + added(p, "hard").length;
 
 function whereIs() {
     const out = {}, add = (k, p) => { if (k !== "-") (out[k] ||= []).push(p.name); };
     for (const p of W.places) {
         for (const s of p.spots) add(now(s), p);
         for (const s of p.shops) for (const k of stock(s)) add(k, p);
-        for (const x of extras(p)) add(x.item, p);
+        for (const x of added(p, "extra")) add(x.item, p);
+        for (const x of added(p, "hard")) add(x.item, { name: `${p.name} (difícil${x.hm ? `, ${hmName(x.hm)}` : ""})` });
     }
     return out;
 }
@@ -42,20 +49,20 @@ function whereIs() {
 function edit(fn) { const before = JSON.stringify(plan); fn(); save(); draw(); return () => { plan = JSON.parse(before); save(); draw(); }; }
 function setSpot(s, k) { if (k === s.item) delete plan.spots[s.id]; else plan.spots[s.id] = k; }
 function setStock(s, list) { if (list.join() === s.items.join()) delete plan.shops[s.id]; else plan.shops[s.id] = list; }
-function setExtra(p, list) { if (list.length) plan.extra[p.map] = list; else delete plan.extra[p.map]; }
+function setAdded(p, sec, list) { if (list.length) plan[sec][p.map] = list; else delete plan[sec][p.map]; }
 function put(k, to = sel) {
     const p = place(), { sec, i } = to;
-    if (isTutor(k) && sec !== "extra") return ui.toast("Tutor é uma pessoa: clique antes na parte \"Novo aqui\".");
+    if (isTutor(k) && !isAdd(sec)) return ui.toast("Tutor é uma pessoa: clique antes na parte \"Novo aqui\".");
     if (sec === "spots") {
         if (i < 0) return ui.toast("Clique primeiro na vaga que você quer trocar.");
         sel = { sec, i: -1 };
         return edit(() => setSpot(p.spots[i], k));
     }
-    if (sec === "extra") {
-        const list = extras(p).map((x) => ({ ...x }));
-        if (i >= 0) list[i].item = k; else list.push({ item: k, note: "" });
+    if (isAdd(sec)) {
+        const list = added(p, sec).map((x) => ({ ...x }));
+        if (i >= 0) list[i].item = k; else list.push({ item: k, note: "", ...(sec === "hard" ? { hm: "" } : {}) });
         sel = { sec, i: -1 };
-        return edit(() => setExtra(p, list));
+        return edit(() => setAdded(p, sec, list));
     }
     const shop = p.shops.find((s) => s.id === sec), list = [...stock(shop)];
     if (list.includes(k)) return ui.toast(`${name(k)} já está à venda aí.`);
@@ -67,13 +74,14 @@ function put(k, to = sel) {
 // ---- o texto que vai e volta
 const code = (k) => (k === "-" ? "-" : k.slice(5));
 function toText() {
-    const out = [HEAD, "# só o que mudou; \"-\" tira o item dali; \"novo\" é um item a mais naquele lugar; TUTOR_ é alguém que ensina o golpe", ""];
+    const out = [HEAD, "# só o que mudou; \"-\" tira o item dali; \"novo\" é um item a mais naquele lugar; TUTOR_ é alguém que ensina o golpe", "# \"difícil\" é um item a mais atrás de um obstáculo: a HM escrita depois do @, ou a que combinar com o lugar", ""];
     for (const p of W.places) {
         if (!changes(p)) continue;
         out.push(`${p.name} [${p.map}]`);
         for (const s of p.spots) if (plan.spots[s.id]) out.push(`  vaga ${s.id} (${s.kind}, ${s.where}): ${code(s.item)} -> ${code(plan.spots[s.id])}`);
         for (const s of p.shops) if (plan.shops[s.id]) out.push(`  loja ${s.id} (${s.name}): ${stock(s).map(code).join(", ") || "-"}`);
-        for (const x of extras(p)) out.push(`  novo: ${code(x.item)}${x.note ? ` | ${x.note}` : ""}`);
+        for (const x of added(p, "extra")) out.push(`  novo: ${code(x.item)}${x.note ? ` | ${x.note}` : ""}`);
+        for (const x of added(p, "hard")) out.push(`  difícil: ${code(x.item)}${x.hm ? ` @ ${x.hm}` : ""}${x.note ? ` | ${x.note}` : ""}`);
         out.push("");
     }
     return out.join("\n");
@@ -96,6 +104,10 @@ function fromText(t) {
         } else if ((m = /^\s*novo:\s*(\w+)\s*(?:\|\s*(.*))?$/.exec(line))) {
             const k = item(m[1]);
             if (k) (next.extra[p.map] ||= []).push({ item: k, note: (m[2] || "").trim() });
+        } else if ((m = /^\s*difícil:\s*(\w+)(?:\s*@\s*(\w+))?\s*(?:\|\s*(.*))?$/.exec(line))) {
+            const k = item(m[1]);
+            if (m[2] && !HMS[m[2]]) bad.push(m[2]);
+            if (k) (next.hard[p.map] ||= []).push({ item: k, note: (m[3] || "").trim(), hm: HMS[m[2]] ? m[2] : "" });
         } else bad.push(line.trim());
     }
     return { next, bad };
@@ -116,10 +128,10 @@ export function itemsPanel(el, ctx) {
     }).catch((err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os itens: ${ui.esc(err.message)}</p>`; });
 }
 
-function slotHtml(k, i, sec, { label = "", was = "", x = true, note = null } = {}) {
+function slotHtml(k, i, sec, { label = "", was = "", x = true, note = null, hm = null } = {}) {
     const { esc } = ui, gone = k === "-";
     return `<div class="wild-slot it-slot${gone ? " empty" : ""}${sel.sec === sec && sel.i === i ? " on" : ""}${was ? " changed" : ""}" data-n="${i}" role="button" tabindex="0" title="${gone ? "" : esc(text(k))}">
-        <span>${gone ? '<span class="muted">nada</span>' : esc(name(k))}<small>${esc(label)}${was ? `${label ? " · " : ""}era ${esc(was)}` : ""}</small>${note === null ? "" : `<input class="it-note" value="${esc(note)}" placeholder="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"} (opcional)" aria-label="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"}">`}</span>
+        <span>${gone ? '<span class="muted">nada</span>' : esc(name(k))}<small>${esc(label)}${was ? `${label ? " · " : ""}era ${esc(was)}` : ""}</small>${note === null ? "" : `<input class="it-note" value="${esc(note)}" placeholder="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"} (opcional)" aria-label="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"}">`}${hm === null ? "" : `<select class="it-hm" aria-label="Obstáculo"><option value="">Obstáculo: o que combinar</option>${Object.entries(HMS).map(([v, [n, w]]) => `<option value="${v}" ${v === hm ? "selected" : ""}>${n} (${w})</option>`).join("")}</select>`}</span>
         ${was ? `<button class="wild-x it-back" title="Voltar ao que está no jogo" aria-label="Voltar ao que está no jogo">↺</button>` : ""}${x && !gone ? `<button class="wild-x it-del" aria-label="Tirar ${esc(name(k))}">✕</button>` : ""}</div>`;
 }
 
@@ -137,7 +149,9 @@ function draw() {
         grid(p.spots.map((s, i) => slotHtml(now(s), i, "spots", { label: s.kind === "presente" ? s.where : `${s.kind}, ${s.where}${s.n ? `, ${s.n} unidades` : ""}`, was: plan.spots[s.id] ? name(s.item) : "" })).join("")),
         p.spots.some((s) => plan.spots[s.id])) : "";
     const extra = box("extra", "Novo aqui", "itens e tutores a mais: eu escolho o ponto do mapa, ou você escreve onde",
-        extras(p).length ? grid(extras(p).map((x, i) => slotHtml(x.item, i, "extra", { note: x.note })).join("")) : '<p class="muted small it-none">Nenhum. Com esta parte marcada, clique num item da lista.</p>');
+        added(p, "extra").length ? grid(added(p, "extra").map((x, i) => slotHtml(x.item, i, "extra", { note: x.note })).join("")) : '<p class="muted small it-none">Nenhum. Com esta parte marcada, clique num item da lista.</p>');
+    const hard = box("hard", "Difícil de obter", "fica atrás de uma HM: eu mexo no mapa para ter o obstáculo",
+        added(p, "hard").length ? grid(added(p, "hard").map((x, i) => slotHtml(x.item, i, "hard", { note: x.note, hm: x.hm || "" })).join("")) : '<p class="muted small it-none">Nenhum. Clique nesta parte e depois num item, TM ou Mega Stone da lista.</p>');
     const shops = p.shops.map((s) => box(s.id, s.name, `à venda, ${stock(s).length} itens`,
         stock(s).length ? grid(stock(s).map((k, i) => slotHtml(k, i, s.id, { label: s.prices && s.items.includes(k) ? `¥${s.prices[s.items.indexOf(k)].toLocaleString("pt-BR")}` : s.items.includes(k) ? "" : "novo na loja" })).join("")) : '<p class="muted small it-none">Loja vazia.</p>', plan.shops[s.id])).join("");
     el.innerHTML = `<div class="wild">
@@ -145,7 +159,7 @@ function draw() {
       <div class="wild-main">
         <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions">${sheetNote()}<button id="i-export">Exportar</button><button id="i-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Aqui está o que o jogo tem hoje. O que você não mexer continua igual. HMs, itens da história e as peças do meio das trocas em cadeia não aparecem.${fresh ? ` TMs novos em uso: ${fresh}.` : ""}</p>
-        ${extra}${spots}${shops}
+        ${extra}${hard}${spots}${shops}
       </div>
       <aside class="wild-pick">
         <div class="wild-filters">
@@ -205,12 +219,14 @@ function wire(where) {
             s.ondragleave = () => s.classList.remove("over");
             s.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); const k = e.dataTransfer.getData("text/plain"); if (known(k)) put(k, { sec, i }); };
             if (undo) undo.onclick = (e) => { e.stopPropagation(); edit(() => { delete plan.spots[p.spots[i].id]; }); };
+            const hm = s.querySelector(".it-hm");
+            if (hm) { hm.onclick = (e) => e.stopPropagation(); hm.onchange = () => edit(() => { plan.hard[p.map][i].hm = hm.value; }); }
             if (del) del.onclick = (e) => {
                 e.stopPropagation();
                 sel = { sec, i: -1 };
-                edit(() => (sec === "spots" ? setSpot(p.spots[i], "-") : shop ? setStock(shop, stock(shop).filter((_, j) => j !== i)) : setExtra(p, extras(p).filter((_, j) => j !== i))));
+                edit(() => (sec === "spots" ? setSpot(p.spots[i], "-") : shop ? setStock(shop, stock(shop).filter((_, j) => j !== i)) : setAdded(p, sec, added(p, sec).filter((_, j) => j !== i))));
             };
-            if (note) { note.onclick = (e) => e.stopPropagation(); note.oninput = () => { plan.extra[p.map][i].note = note.value.replace(/[|\n]/g, " "); save(); }; }
+            if (note) { note.onclick = (e) => e.stopPropagation(); note.oninput = () => { plan[sec][p.map][i].note = note.value.replace(/[|\n]/g, " "); save(); }; }
         }
     }
 }

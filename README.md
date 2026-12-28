@@ -96,6 +96,9 @@ lá fica no navegador, com Exportar e Importar.
 
 ### Itens e TMs, Treinadores
 
+Em cada lugar, "Difícil de obter" guarda o item, TM ou Mega Stone que fica atrás de uma HM (`HMS` em `js/items.js`, com o momento em
+que cada uma sai no jogo; a mesma lista em `tools/planilha.py`). Sem HM escolhida, vale a que combinar com o lugar.
+
 `js/items.js` e `js/trainers.js` mudam o que está no jogo e exportam só as mudanças. Tudo vem de `data/game.json`; refazer quando
 os itens, as lojas ou os treinadores mudarem no jogo (a planilha é a de `remnant-ranking/equilibrio/tms_planilha.py`):
 

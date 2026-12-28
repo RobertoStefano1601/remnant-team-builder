@@ -21,12 +21,13 @@ KINDS = {"mato": "Mato ou chão", "surf": "Surf", "good": "GOOD ROD", "super": "
 SHEETS = {
     "wild": {"Selvagens": ["Lugar", "Parte", "Chance", "Hoje no jogo", "Novo", "Sugestão", "Código"],
              "Pontos de árvore": ["Lugar", "Hoje: de", "Hoje: a", "Novo: de", "Novo: a", "Código"]},
-    "items": {"Itens e TMs": ["Lugar", "Tipo", "Onde", "Hoje no jogo", "Novo", "Observação", "Código"]},
+    "items": {"Itens e TMs": ["Lugar", "Tipo", "Onde", "Hoje no jogo", "Novo", "Obstáculo", "Observação", "Código"]},
     "trainers": {"Treinadores": ["Lugar", "Treinador", "Vaga", "Hoje no jogo", "Novo", "Item", "Golpe 1", "Golpe 2", "Golpe 3", "Golpe 4", "Nature", "Habilidade", "Código"]},
 }
-EDIT = {"Novo", "Novo: de", "Novo: a", "Observação", "Item", "Golpe 1", "Golpe 2", "Golpe 3", "Golpe 4", "Nature", "Habilidade"}
-WIDE = {"Lugar": 26, "Treinador": 26, "Onde": 30, "Hoje no jogo": 34, "Novo": 24, "Observação": 40, "Código": 44, "Tipo": 12, "Parte": 15, "Item": 18, "Habilidade": 18}
+EDIT = {"Obstáculo", "Novo", "Novo: de", "Novo: a", "Observação", "Item", "Golpe 1", "Golpe 2", "Golpe 3", "Golpe 4", "Nature", "Habilidade"}
+WIDE = {"Lugar": 26, "Treinador": 26, "Onde": 30, "Hoje no jogo": 34, "Novo": 24, "Observação": 40, "Obstáculo": 16, "Código": 44, "Tipo": 12, "Parte": 15, "Item": 18, "Habilidade": 18}
 
+HMS = ["ROCK SMASH", "SURF", "FLASH", "DIVE", "WATERFALL", "STRENGTH", "CUT"]        # (o que fica entre o jogador e um item "difícil"; js/items.js)
 SPECIES = {k: v["name"] for k, v in E["species"].items()}
 MOVES = {k: v["name"] for k, v in E["moves"].items()}
 ITEMS = {k: v["name"] for k, v in G["items"].items()}
@@ -77,14 +78,16 @@ def rows(tab, d):
     if tab == "items":
         spots, shops, extra = d.get("spots") or {}, d.get("shops") or {}, d.get("extra") or {}; a = []
         for p in G["places"]:
-            for s in p["spots"]: a.append([p["name"], s["kind"], s["where"], thing(s["item"]), thing(spots[s["id"]]) if s["id"] in spots else "", "", "vaga:" + s["id"]])
+            for s in p["spots"]: a.append([p["name"], s["kind"], s["where"], thing(s["item"]), thing(spots[s["id"]]) if s["id"] in spots else "", "", "", "vaga:" + s["id"]])
             for s in p["shops"]:
                 new = shops.get(s["id"]); new = s["items"] if new is None else new
-                a += [[p["name"], "loja", s["name"], thing(o) if o else "", "" if n is None else thing(n), "", "loja:" + s["id"]] for o, n in pairs(s["items"], new)]
-                a.append([p["name"], "loja", s["name"], "", "", "", "loja:" + s["id"]])
+                a += [[p["name"], "loja", s["name"], thing(o) if o else "", "" if n is None else thing(n), "", "", "loja:" + s["id"]] for o, n in pairs(s["items"], new)]
+                a.append([p["name"], "loja", s["name"], "", "", "", "", "loja:" + s["id"]])
             have = extra.get(p["map"]) or []
-            a += [[p["name"], "novo", "", "", thing(x["item"]), x.get("note") or "", "novo:" + p["map"]] for x in have]
-            a += [[p["name"], "novo", "", "", "", "", "novo:" + p["map"]] for _ in range(2)]
+            a += [[p["name"], "novo", "", "", thing(x["item"]), "", x.get("note") or "", "novo:" + p["map"]] for x in have]
+            a += [[p["name"], "novo", "", "", "", "", "", "novo:" + p["map"]] for _ in range(2)]
+            a += [[p["name"], "difícil", "", "", thing(x["item"]), (x.get("hm") or "").replace("_", " "), x.get("note") or "", "dificil:" + p["map"]] for x in (d.get("hard") or {}).get(p["map"]) or []]
+            a += [[p["name"], "difícil", "", "", "", "", "", "dificil:" + p["map"]] for _ in range(2)]
         return {"Itens e TMs": a}
     a = []
     for p in G["places"]:
@@ -120,7 +123,7 @@ def fill(ws, head, data):
 def table(wb, name, bad):
     if name not in wb.sheetnames: return
     it = wb[name].iter_rows(values_only=True); head = [str(h or "").strip() for h in next(it, [])]
-    lost = [h for h in next(v for v in SHEETS.values() if name in v)[name] if h not in head]
+    lost = [h for h in next(v for v in SHEETS.values() if name in v)[name] if h not in head and h != "Obstáculo"]
     if lost: raise ValueError(f"a folha {name} está sem a coluna {', '.join(lost)}")
     for n, r in enumerate(it, 2):
         v = {h: "" if x is None else x if isinstance(x, (int, float)) else str(x).strip() for h, x in zip(head, r) if h}
@@ -148,7 +151,7 @@ def parse(wb):
         if not all(isinstance(x, (int, float)) and x == int(x) for x in (a, b)) or not 0 <= a <= b <= 9: no(f"pontos {a} a {b}"); continue
         if [a, b] != p["points"]: pts[p["id"]] = [int(a), int(b)]
     spot = {s["id"]: s for p in G["places"] for s in p["spots"]}; shop = {s["id"]: s for p in G["places"] for s in p["shops"]}
-    maps = {p["map"] for p in G["places"]}; items = {"spots": {}, "shops": {}, "extra": {}}; stock = {}
+    maps = {p["map"] for p in G["places"]}; items = {"spots": {}, "shops": {}, "extra": {}, "hard": {}}; stock = {}
     for v, no in table(wb, "Itens e TMs", bad):
         kind, _, i = v["Código"].partition(":"); new = str(v["Novo"])
         k = "-" if new == "-" else look(BY_THING, new, no) if new else ""
@@ -164,6 +167,10 @@ def parse(wb):
             elif k != spot[i]["item"]: items["spots"][i] = k
         elif kind == "novo" and i in maps:
             if k != "-": items["extra"].setdefault(i, []).append({"item": k, "note": re.sub(r"[|\n]", " ", str(v["Observação"]))})
+        elif kind == "dificil" and i in maps:
+            hm = str(v.get("Obstáculo") or "").upper().replace("_", " ")
+            if hm and hm not in HMS: no(f"obstáculo {hm}"); hm = ""
+            if k != "-": items["hard"].setdefault(i, []).append({"item": k, "hm": hm.replace(" ", "_"), "note": re.sub(r"[|\n]", " ", str(v["Observação"]))})
         else: no(v["Código"])
     items["shops"] = {i: l for i, l in stock.items() if l != shop[i]["items"]}
     team = {t["ids"][0]: t for p in G["places"] for t in p["trainers"]}; teams, turn = {}, {}
