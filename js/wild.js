@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=66";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=67";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -216,7 +216,7 @@ function photo(p) {
     const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
     const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
-        <img src="data/mapas/${p.id}.png?v=66" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <img src="data/mapas/${p.id}.png?v=67" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
         <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
       <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
 }
@@ -254,7 +254,7 @@ function draw() {
         <div class="wild-points"><strong>Pontos de árvore</strong>
           <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
           <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
-          <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? '<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>' : ""}</div>
+          <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? `<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>` : ""}</div>
         ${sections}
       </div>
       <aside class="wild-pick">
