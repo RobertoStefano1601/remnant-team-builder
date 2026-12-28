@@ -56,13 +56,22 @@ python3 tools/unique.py ../pokemon-remnant       # sempre depois: os textos e os
 
 As contas dos status são as de `src/remnant_tree.c` (level 50, IV 31, sem EV), portadas em `js/engine.js`.
 
+## Aba Selvagens
+
+`js/wild.js` monta quem aparece em cada lugar (fica guardado no navegador) e exporta um texto para pôr no jogo. Os lugares, as
+chances e o que há hoje vêm de `data/wild.json`; refazer quando os selvagens ou os mapas mudarem no jogo:
+
+```bash
+python3 tools/wild.py ../pokemon-remnant
+```
+
 ## Ao publicar
 
-Trocar o número do `?v=` nos três arquivos de uma vez (o atual pelo seguinte), para o navegador não misturar um arquivo
+Trocar o número do `?v=` em todos os arquivos de uma vez (o atual pelo seguinte), para o navegador não misturar um arquivo
 antigo que ele guardou com os dados novos:
 
 ```bash
-sed -i '' 's/?v=38"/?v=39"/g' index.html js/app.js js/battle.js
+sed -i '' 's/?v=50"/?v=51"/g' index.html js/*.js
 ```
 
 ## Rodar no computador

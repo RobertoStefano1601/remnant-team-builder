@@ -1,8 +1,9 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=49";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=49";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=49";
-import { battlePanel } from "./fight.js?v=49";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=50";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=50";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=50";
+import { battlePanel } from "./fight.js?v=50";
+import { wildPanel } from "./wild.js?v=50";
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 let ITEMS = {};
@@ -162,6 +163,7 @@ function setupHeader() {
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
     $("tab-battle").onclick = () => setView("battle");
+    $("tab-wild").onclick = () => setView("wild");
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -196,6 +198,9 @@ function renderHeader() {
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
     $("tab-battle").classList.toggle("on", view === "battle");
     $("tab-battle").setAttribute("aria-selected", view === "battle");
+    $("tab-wild").classList.toggle("on", view === "wild");
+    $("tab-wild").setAttribute("aria-selected", view === "wild");
+    $("app").classList.toggle("is-wild", view === "wild");
     $("team-name").value = team.name || "";
 }
 
@@ -401,6 +406,10 @@ function render() {
     renderHeader();
     renderTeam();
     const ed = $("editor");
+    if (view === "wild") {
+        wildPanel(ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === "wild" });
+        return;
+    }
     const mon = team.mons[selected];
     if (!mon) {
         ed.innerHTML = `<div class="empty"><h2>Monte o seu time</h2><p class="muted">Escolha até 6 Pokémon, distribua os pontos nas árvores e exporte para mandar.</p>

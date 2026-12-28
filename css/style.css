@@ -474,3 +474,56 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 #bt-fight .log { margin-top: 0; }
 .fight-bar.mid i { background: var(--amber); }
 .fight-bar.low i { background: var(--red); }
+
+/* aba Selvagens: os lugares, as vagas de cada um e a lista de Pokémon */
+.is-wild .team, .is-wild #moment, .is-wild .top > .actions { display: none; }
+.is-wild .layout { grid-template-columns: minmax(0, 1fr); }
+.wild { display: grid; grid-template-columns: 220px minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.wild-places, .wild-pick { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; position: sticky; top: 104px; max-height: calc(100vh - 120px); }
+.wild-places { overflow: auto; padding: 8px; }
+.wild-places h4 { margin: 12px 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.wild-places h4:first-child { margin-top: 4px; }
+.wild-place { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; color: var(--text); text-align: left; font-weight: 500; font-size: 13px; padding: 6px 8px; }
+.wild-place:hover, .wild-place.on { background: var(--panel2); }
+.wild-place.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.wild-place small { display: block; color: var(--muted); font-size: 11px; }
+.wild-place em { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wild-place em.some { color: var(--amber); } .wild-place em.full { color: var(--green); }
+.wild-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wild-head h2 { margin: 0; font-size: 22px; }
+.wild-help { margin: 8px 0 12px; line-height: 1.45; max-width: 75ch; }
+.wild-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; cursor: pointer; }
+.wild-sec.on { border-color: var(--accent); }
+.wild-sec header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.wild-sec h3 { margin: 0; font-size: 15px; }
+.wild-clear { margin-left: auto; }
+.wild-clear, .wild-use { padding: 3px 9px; font-size: 12px; }
+.wild-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.wild-slot { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 2px 0 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.wild-slot.empty { background: none; border-style: dashed; }
+.wild-slot.on, .wild-slot.over { border-color: var(--amber); border-style: solid; }
+.wild-slot i { font-style: normal; font-size: 12px; color: var(--amber); width: 30px; flex: none; font-variant-numeric: tabular-nums; }
+.wild-slot > span:not(.icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wild-slot small { display: block; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.wild-x { background: none; color: var(--muted); padding: 6px; font-size: 12px; }
+.wild-x:hover { color: var(--red); }
+.wild-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 10px; }
+.wild-now .wild-use { margin-left: 6px; }
+.wild-pick { display: flex; flex-direction: column; }
+.wild-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
+.wild-filters input:not([type]), .wild-filters #w-sort, .wild-filters label { grid-column: 1 / -1; }
+.wild-filters select { min-width: 0; font-size: 13px; }
+.wild-list { overflow: auto; padding: 8px; display: grid; gap: 4px; min-height: 0; }
+.wild-mon { display: flex; align-items: center; gap: 8px; background: var(--panel2); color: var(--text); border: 1px solid transparent; text-align: left; font-weight: 400; font-size: 13px; padding: 5px 8px; }
+.wild-mon:hover { border-color: var(--accent); filter: none; }
+.wild-mon > span:not(.icon) { flex: 1; min-width: 0; }
+.wild-mon small { display: block; font-size: 12px; margin-top: 2px; }
+.wild-mon.used strong { color: var(--green); }
+.wr { color: var(--w); font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 1200px) { .wild { grid-template-columns: 190px minmax(0, 1fr) 300px; } .wild-places, .wild-pick { top: 12px; max-height: calc(100vh - 24px); } }
+@media (max-width: 900px) {
+  .wild { grid-template-columns: minmax(0, 1fr); }
+  .wild-places, .wild-pick { position: static; max-height: 45vh; }
+  .wild-list { flex: 1; }
+}
+@media (max-width: 700px) { .tab { padding: 10px 9px; font-size: 14px; white-space: nowrap; } }
