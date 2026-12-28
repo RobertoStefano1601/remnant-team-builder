@@ -1,11 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=62";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=62";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=62";
-import { battlePanel } from "./fight.js?v=62";
-import { wildPanel } from "./wild.js?v=62";
-import { itemsPanel } from "./items.js?v=62";
-import { trainersPanel } from "./trainers.js?v=62";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=63";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=63";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=63";
+import { battlePanel } from "./fight.js?v=63";
+import { wildPanel } from "./wild.js?v=63";
+import { itemsPanel } from "./items.js?v=63";
+import { trainersPanel } from "./trainers.js?v=63";
 
 // As abas de montar o jogo: só aparecem para quem abre o site com ?jogo no fim do endereço (o navegador lembra). Os dados são públicos como o resto
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
@@ -215,6 +215,9 @@ function renderHeader() {
 const BADGES = [["YIELD", "#e2b33c"], ["GRIT", "#b9875c"], ["CLEAR", "#53b3e6"], ["CIRCUIT", "#d8d23c"],
     ["RUSH", "#e06aa0"], ["MINT", "#5fd3a0"], ["ANCHOR", "#7090e6"], ["STILL", "#c4b3ee"]];
 
+const ELITE4 = 9;                                                  // (settings.leader: 1 a 8 são os ginásios)
+const leaderName = (n) => (n === ELITE4 ? "Elite Four" : `Líder do ginásio ${n}`);
+
 // O momento do jogo: de quem é o time, as insígnias (clicáveis) e o que isso dá
 function renderMoment() {
     const s = team.settings, lead = !!s.leader, b = G.badges(s), total = G.total(s);
@@ -224,10 +227,11 @@ function renderMoment() {
         const title = lead ? `Líder do ginásio ${k} (${name})` : `${k}ª insígnia: ${name}` + (lit(k) && !s.league && k === s.badges ? " · clique de novo para tirar" : "");
         return `<button class="badge${lit(k) ? " on" : ""}" data-b="${k}" style="--c:${col}" title="${title}" aria-pressed="${lit(k)}"><span>${k}</span></button>`;
     }).join("");
-    const league = lead ? "" : `<button class="badge league${s.league ? " on" : ""}" data-b="league" title="Liga vencida: abre o topo das árvores e dá ${G.R.league} pontos a mais" aria-pressed="${!!s.league}">Liga</button>`;
+    const league = lead ? `<button class="badge league${s.leader === ELITE4 ? " on" : ""}" data-b="${ELITE4}" title="Membro da Elite Four" aria-pressed="${s.leader === ELITE4}">Elite Four</button>`
+        : `<button class="badge league${s.league ? " on" : ""}" data-b="league" title="Liga vencida: abre o topo das árvores e dá ${G.R.league} pontos a mais" aria-pressed="${!!s.league}">Liga</button>`;
     const pts = `<b class="pts">${total}</b> pontos por Pokémon`;
     const line = lead
-        ? `<span title="O líder tem 1 ponto a mais do que quem chega sem grind">Ginásio ${s.leader} (${BADGES[s.leader - 1][0]}): ${pts}, abre até ${b} insígnia${b === 1 ? "" : "s"}.</span>`
+        ? `<span title="O líder tem 1 ponto a mais do que quem chega sem grind">${s.leader === ELITE4 ? "Elite Four" : `Ginásio ${s.leader} (${BADGES[s.leader - 1][0]})`}: ${pts}, abre até ${b} insígnia${b === 1 ? "" : "s"}.</span>`
         : s.league ? `Liga vencida: ${pts}, com o topo das árvores aberto.`
         : s.badges ? `Com ${s.badges} insígnia${s.badges === 1 ? "" : "s"}: ${pts}.`
         : `No começo, sem insígnias: ${pts}.`;
@@ -240,11 +244,11 @@ function renderMoment() {
         <button data-who="player" class="${lead ? "" : "on"}">Meu time</button><button data-who="leader" class="${lead ? "on" : ""}">Time de líder</button>
       </div>
       <div class="moment-main">
-        <div class="badges"><span class="badges-label">${lead ? "Qual ginásio?" : "Suas insígnias"}</span>${medals}${league}</div>
+        <div class="badges"><span class="badges-label">${lead ? "Qual líder?" : "Suas insígnias"}</span>${medals}${league}</div>
         <div class="moment-line"><span>${line}</span>${grind}</div>
       </div>`;
     for (const btn of $("moment").querySelectorAll(".seg button")) btn.onclick = () => {
-        if (btn.dataset.who === "leader") { if (!s.leader) s.leader = Math.min(8, Math.max(1, s.badges)); }
+        if (btn.dataset.who === "leader") { if (!s.leader) s.leader = s.league ? ELITE4 : Math.min(8, Math.max(1, s.badges)); }
         else s.leader = 0;
         syncSettings();
     };
@@ -1174,7 +1178,7 @@ function decode(text) {
 }
 
 function summary(t) {
-    const lines = [`${t.name || "Time"} · ${t.settings.leader ? "Líder do ginásio " + t.settings.leader : t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
+    const lines = [`${t.name || "Time"} · ${t.settings.leader ? leaderName(t.settings.leader) : t.settings.league ? "Liga vencida" : t.settings.badges + " insígnias"} · ${G.total(t.settings)} pontos`, ""];
     for (const mon of t.mons) {
         const { state } = G.replay(mon.start, t.settings, mon.gender === 255 ? undefined : mon.gender, mon.history, mon.nature);
         const sp = G.E.species[state.species];

@@ -11,7 +11,8 @@ Um site simples para montar o time do Pokémon Remnant fora do jogo: escolher os
 2. Escolha as insígnias (ou "Liga vencida") e os pontos das lutas: isso decide quantos pontos cada Pokémon tem e o que abre.
    Para líder de ginásio: escolha "Líder do ginásio" de 1 a 8. O líder N abre na árvore o que pede até N insígnias
    e tem 1 ponto a mais do que o jogador que chega (com N-1 insígnias) tem sem grind, só com os pontos das insígnias
-   (ginásio 1: 4 pontos, ginásio 8: 13).
+   (ginásio 1: 4 pontos, ginásio 8: 11). "Elite Four" segue a mesma conta com as 8 insígnias: 12 pontos, com o topo das árvores
+   fechado, porque ele só abre depois da Liga vencida.
 3. Adicione até 6 Pokémon. Clique num nó da árvore para ver o que ele dá e abrir (1 ponto cada).
 4. **Exportar time** gera um código (`RMN1.…`): mande para quem quiser. **Importar** aceita o código ou o `.json`.
 

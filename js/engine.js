@@ -143,6 +143,7 @@ export class Game {
         return { species, nodes: nodes >>> 0, choices: 0, swaps: 0, role: 0, lean: 0, special: 0, picked: 0, guard: 0, power: 0 };
     }
 
+    // (leader 9 = ELITE4: quem chega na Elite Four tem as 8 insígnias; o topo das árvores continua fechado, só abre com a Liga vencida)
     // Líder do ginásio N: 1 ponto a mais do que quem chega (N-1 insígnias) sem grind
     // (os pontos das insígnias, sem os das lutas)
     leaderPoints(leader) {
@@ -158,7 +159,7 @@ export class Game {
     spent(state) { return popcount(state.nodes & ~1); }
     points(state, settings) { return Math.max(0, this.total(settings) - this.spent(state)); }
     // (o líder sobe a árvore até a insígnia dele: o 7 abre o que pede 7)
-    badges(settings) { return settings.leader ? settings.leader : settings.league ? 8 : settings.badges; }
+    badges(settings) { return settings.leader ? Math.min(settings.leader, 8) : settings.league ? 8 : settings.badges; }
 
     isTop(layout, node) { return node.y <= layout.nodes[NODES - 2].y; }
 

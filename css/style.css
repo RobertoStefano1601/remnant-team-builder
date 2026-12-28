@@ -217,7 +217,7 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
   font-size: 12px; font-weight: 800; display: grid; place-items: center; transition: transform .1s; }
 .badge.on { background: radial-gradient(circle at 34% 30%, #ffffffa0 0 16%, transparent 17%), var(--c); border: 2px solid color-mix(in srgb, var(--c) 55%, #000); color: #1a1a1a; }
 .badge:hover { transform: scale(1.12); filter: none; }
-.badge.league { width: auto; border-radius: 99px; padding: 0 11px; margin-left: 4px; --c: #e8b04a; }
+.badge.league { width: auto; border-radius: 99px; padding: 0 11px; margin-left: 4px; --c: #e8b04a; } .badge.league.on { background: var(--c); }
 .moment-line { font-size: 13px; color: var(--muted); display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; }
 .moment-line b.pts { color: var(--amber); font-size: 16px; }
 .grind { display: inline-flex; gap: 6px; align-items: center; color: var(--text); cursor: pointer; }
