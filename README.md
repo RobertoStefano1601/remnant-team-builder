@@ -85,3 +85,15 @@ e abrir http://localhost:8000.
 ## Sobre a senha
 
 O site é estático (GitHub Pages): a senha só esconde a tela, não protege nada. Quem abrir o código consegue ver tudo.
+
+### Itens e TMs, Treinadores
+
+`js/items.js` e `js/trainers.js` mudam o que está no jogo e exportam só as mudanças. Tudo vem de `data/game.json`; refazer quando
+os itens, as lojas ou os treinadores mudarem no jogo (a planilha é a de `remnant-ranking/equilibrio/tms_planilha.py`):
+
+```
+python3 tools/game.py ../pokemon-remnant ../pokemon-remnant/docs/remnant/tms.xlsx
+```
+
+As três abas de montar o jogo só aparecem para quem abre o site com `?jogo` no fim do endereço (o navegador lembra depois). É só
+para não estragar a surpresa de quem monta time: os dados ficam públicos no repositório.

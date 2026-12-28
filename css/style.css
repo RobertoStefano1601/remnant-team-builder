@@ -526,4 +526,20 @@ div.log p { margin: 2px 0; line-height: 1.4; }
   .wild-places, .wild-pick { position: static; max-height: 45vh; }
   .wild-list { flex: 1; }
 }
-@media (max-width: 700px) { .tab { padding: 10px 9px; font-size: 14px; white-space: nowrap; } }
+@media (max-width: 700px) { .tabs { overflow-x: auto; min-width: 0; } .tab { padding: 10px 9px; font-size: 14px; white-space: nowrap; flex: none; } }
+
+/* abas Itens e TMs e Treinadores (o resto é o da aba Selvagens) */
+.tab[hidden] { display: none; }
+.it-slot { height: auto; min-height: 46px; padding: 5px 2px 5px 10px; }
+.it-slot > span:not(.icon), .it-slot small { white-space: normal; overflow: visible; }
+.it-slot.changed { border-color: var(--green); }
+.it-note { width: 100%; margin-top: 4px; font-size: 12px; padding: 4px 6px; }
+.it-none { margin: 0; }
+.wild-mon.it-item .it-in { color: var(--green); }
+.wild-filters select.wide { grid-column: 1 / -1; }
+.tr-card header { flex-wrap: wrap; }
+.tr-tag { font-size: 11px; color: var(--amber); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+button.wild-slot { color: var(--muted); justify-content: center; font-weight: 400; }
+.tr-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); cursor: default; }
+.tr-detail label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.tr-detail input, .tr-detail select { min-width: 0; width: 100%; font-size: 13px; }

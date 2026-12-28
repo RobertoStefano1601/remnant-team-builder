@@ -1,9 +1,16 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=50";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=50";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=50";
-import { battlePanel } from "./fight.js?v=50";
-import { wildPanel } from "./wild.js?v=50";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=51";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=51";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=51";
+import { battlePanel } from "./fight.js?v=51";
+import { wildPanel } from "./wild.js?v=51";
+import { itemsPanel } from "./items.js?v=51";
+import { trainersPanel } from "./trainers.js?v=51";
+
+// As abas de montar o jogo: só aparecem para quem abre o site com ?jogo no fim do endereço (o navegador lembra). Os dados são públicos como o resto
+const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
+if (new URLSearchParams(location.search).has("jogo")) localStorage.setItem("remnant-maker", "1");
+const maker = !!localStorage.getItem("remnant-maker");
 
 // A senha só esconde a tela: o site é público e o código também (GitHub Pages)
 let ITEMS = {};
@@ -26,6 +33,7 @@ const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
 
 let G, team, selected = 0, selectedNode = 0, pending = null, popNode = -1;
 let view = (sessionStorage.getItem("remnant-view") || "build").replace("x1", "battle"), fichaOpen = false;
+if (MAKER[view] && !maker) view = "build";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -163,7 +171,7 @@ function setupHeader() {
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
     $("tab-battle").onclick = () => setView("battle");
-    $("tab-wild").onclick = () => setView("wild");
+    for (const v in MAKER) { $("tab-" + v).hidden = !maker; $("tab-" + v).onclick = () => setView(v); }
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -198,9 +206,8 @@ function renderHeader() {
     $("tab-analyze").setAttribute("aria-selected", view === "analyze");
     $("tab-battle").classList.toggle("on", view === "battle");
     $("tab-battle").setAttribute("aria-selected", view === "battle");
-    $("tab-wild").classList.toggle("on", view === "wild");
-    $("tab-wild").setAttribute("aria-selected", view === "wild");
-    $("app").classList.toggle("is-wild", view === "wild");
+    for (const v in MAKER) { $("tab-" + v).classList.toggle("on", view === v); $("tab-" + v).setAttribute("aria-selected", view === v); }
+    $("app").classList.toggle("is-wild", !!MAKER[view]);
     $("team-name").value = team.name || "";
 }
 
@@ -406,8 +413,9 @@ function render() {
     renderHeader();
     renderTeam();
     const ed = $("editor");
-    if (view === "wild") {
-        wildPanel(ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === "wild" });
+    if (MAKER[view]) {
+        const mine = view;
+        MAKER[view](ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === mine });
         return;
     }
     const mon = team.mons[selected];

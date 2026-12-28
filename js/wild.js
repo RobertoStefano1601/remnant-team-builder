@@ -1,6 +1,8 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
+import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=51";
+
 const STORE = "remnant-wild-v1";
 const HEAD = "REMNANT SELVAGENS v1";
 const KINDS = { mato: "Mato", surf: "Surf", good: "Pesca · GOOD ROD", super: "Pesca · SUPER ROD" };
@@ -19,7 +21,6 @@ const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : KINDS[k]);
 const slotsOf = (id, k) => plan[id]?.[k] || W.rates[k].map(() => "");
 const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
-const color = (v) => (v === undefined ? "#777" : v < 40 ? "#f4b6b0" : v < 50 ? "#f9dfa3" : v <= 65 ? "#bfe3b4" : "#a9cdf2");
 const save = () => localStorage.setItem(STORE, JSON.stringify(plan));
 
 // ---- as famílias
@@ -94,45 +95,12 @@ function fromText(text) {
     }
     return { next, bad };
 }
-function dialog(title, help, text, readOnly, actions) {
-    const { $ } = ui;
-    $("io-title").textContent = title;
-    $("io-help").textContent = help;
-    $("io-text").value = text;
-    $("io-text").readOnly = readOnly;
-    $("io-actions").innerHTML = actions;
-    $("io").showModal();
-}
-function exportText() {
-    const { $ } = ui, text = toText(whereIs());
-    dialog("Exportar selvagens", "Mande este texto (ou o arquivo) para o Claude pôr no jogo. Ele também serve para continuar em outro navegador, em Importar.", text, true,
-        `<button id="io-copy">Copiar</button><button id="io-file" class="ghost">Baixar .txt</button>`);
-    $("io-copy").onclick = () => ui.copyText(text);
-    $("io-file").onclick = () => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-        a.download = "selvagens-remnant.txt";
-        a.click();
-    };
-}
-function importText() {
-    const { $, toast } = ui;
-    dialog("Importar selvagens", "Cole o texto exportado aqui. Ele entra no lugar de tudo o que está montado agora.", "", false,
-        `<button id="io-go">Importar</button><label class="file ghost">Abrir arquivo<input id="io-upload" type="file" accept=".txt,text/plain" hidden></label>`);
-    $("io-upload").onchange = async (e) => { const f = e.target.files[0]; if (f) $("io-text").value = await f.text(); };
-    $("io-go").onclick = () => {
-        let r;
-        try { r = fromText($("io-text").value); } catch (err) { return toast("Não entendi: " + err.message); }
-        $("io").close();
-        const undo = edit(() => { plan = r.next; });
-        toast(r.bad.length ? `Importado, mas não reconheci: ${r.bad.slice(0, 5).join(", ")}.` : "Importado.", "Desfazer", undo);
-    };
-}
+const exportText = () => exportDialog(ui, "selvagens", toText(whereIs()));
+const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next; }));
 
 // ---- a tela
 function load() {
-    const get = (f) => fetch("data/" + f, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(f + " " + r.status); return r.json(); });
-    return loading ||= Promise.all([get("wild.json"), get("ranking.json")]).then(([w, r]) => {
+    return loading ||= Promise.all([getJson("wild.json"), getJson("ranking.json")]).then(([w, r]) => {
         W = w;
         wins = r.mons;
         parent = {}; kids = {};
