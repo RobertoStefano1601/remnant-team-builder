@@ -502,11 +502,13 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
 .wild-slot { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 2px 0 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
 .wild-slot.empty { background: none; border-style: dashed; }
+.wild-slot.auto { border-style: dashed; border-color: var(--accent); }
 .wild-slot.on, .wild-slot.over { border-color: var(--amber); border-style: solid; }
 .wild-slot i { font-style: normal; font-size: 12px; color: var(--amber); width: 30px; flex: none; font-variant-numeric: tabular-nums; }
 .wild-slot > span:not(.icon) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wild-slot small { display: block; white-space: nowrap; color: var(--muted); font-size: 11px; }
 .wild-x { background: none; color: var(--muted); padding: 6px; font-size: 12px; }
+.wild-ok { background: none; color: var(--green); padding: 6px 2px; font-size: 13px; }
 .wild-x:hover { color: var(--red); }
 .wild-now { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 10px; }
 .wild-now .wild-use { margin-left: 6px; }

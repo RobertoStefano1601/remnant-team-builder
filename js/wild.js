@@ -1,15 +1,16 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=58";
+import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=59";
 
-const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", MAX_PTS = 9;
+const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
 const KINDS = { mato: "Mato", surf: "Surf", good: "Pesca · GOOD ROD", super: "Pesca · SUPER ROD" };
 const SHORT = { mato: "mato", surf: "surf", good: "good rod", super: "super rod" };
 
 let W = null, wins = null, loading = null, ui = null;
 let plan = {}, at = 0, kind = "", slot = -1;                          // plan[lugar][seção] = as vagas, na ordem das chances ("" = vazia)
+let auto = {};                                                     // as vagas que o Sugerir preencheu e ninguém confirmou: "lugar:seção:vaga:espécie"
 let pts = {};                                                      // pts[lugar] = [de, até]: os pontos de árvore, só onde mudou
 let F = { q: "", type: "", gen: "", sort: "end", missing: false };
 let parent, kids;
@@ -22,7 +23,8 @@ const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : KINDS[k]);
 const slotsOf = (id, k) => plan[id]?.[k] || W.rates[k].map(() => "");
 const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
-const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); };
+const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); localStorage.setItem(STORE_AUTO, JSON.stringify(auto)); };
+const autoKey = (id, k, i, s) => `${id}:${k}:${i}:${s}`;
 const pointsOf = (p) => pts[p.id] || p.points;
 function setPoints(p, a, b) {
     if (a === p.points[0] && b === p.points[1]) delete pts[p.id];
@@ -51,7 +53,7 @@ function missingOnes(where) {
 }
 
 // ---- mexer
-function edit(fn) { const before = JSON.stringify([plan, pts]); fn(); save(); draw(); return () => { [plan, pts] = JSON.parse(before); save(); draw(); }; }
+function edit(fn) { const before = JSON.stringify([plan, pts, auto]); fn(); save(); draw(); return () => { [plan, pts, auto] = JSON.parse(before); save(); draw(); }; }
 function setSlots(id, k, list) {
     (plan[id] ||= {})[k] = list;
     if (!list.some(Boolean)) delete plan[id][k];
@@ -63,7 +65,88 @@ function put(species, k = kind, i = slot) {
     if (i < 0) return ui.toast(`${kindName(place(), k)}: as ${list.length} vagas estão cheias. Clique numa vaga para trocar quem está nela.`);
     list[i] = species;
     slot = -1;
-    edit(() => setSlots(place().id, k, list));
+    edit(() => { delete auto[autoKey(place().id, k, i, species)]; setSlots(place().id, k, list); });
+}
+
+// ---- Sugerir: preenche só as vagas vazias (e troca as que ele mesmo pôs e ninguém confirmou). Só primeiras formas.
+// Conta o tema do lugar (os tipos e os escolhidos à mão em tools/wild.py), a força da família conforme a altura do jogo,
+// quem ainda não tem lugar nenhum e quem já está em muitos
+const EMPTY_AREA = "Hoje sem nenhum (só se você quiser)";
+function suggest(ids) {
+    const inside = new Set(ids);
+    for (const p of W.places) if (inside.has(p.id)) for (const k of kindsOf(p)) {
+        const list = slotsOf(p.id, k).map((s, i) => (s && auto[autoKey(p.id, k, i, s)] ? (delete auto[autoKey(p.id, k, i, s)], "") : s));
+        setSlots(p.id, k, list);
+    }
+    const strong = (k) => pct(best(k) || k) ?? 50;
+    const pool = Object.keys(ui.G.E.species).filter((k) => isFirst(k) && !["lendário", "fóssil", "presente"].includes(W.other[k]));
+    const order = [...pool].sort((a, b) => strong(a) - strong(b)), rank = Object.fromEntries(order.map((k, i) => [k, i / (order.length - 1)]));
+    const typesOf = Object.fromEntries(pool.map((k) => [k, new Set(family(k).flatMap((f) => sp(f).types))]));
+    const story = W.places.filter((p) => p.area !== EMPTY_AREA);
+    // (os lugares à parte vêm no fim da lista, e é por essa altura que se chega neles)
+    const height = (p) => Math.min(1, Math.max(0, story.indexOf(p)) / (story.length - 7));
+    const spots = W.places.filter((p) => inside.has(p.id)).flatMap((p) => kindsOf(p).map((k) => {
+        const list = [...slotsOf(p.id, k)];
+        return { p, k, list, here: new Set(list.filter(Boolean)), free: list.filter((s) => !s).length, chosen: [], theme: p.theme[k], at: height(p) };
+    })).filter((s) => s.free);
+    const uses = {};
+    for (const p of W.places) for (const k of kindsOf(p)) for (const s of new Set(slotsOf(p.id, k))) if (s) uses[s] = (uses[s] || 0) + 1;
+    const lost = new Set(missingOnes(whereIs()));
+    const luck = {}, dice = (s, k) => (luck[`${s.p.id}${s.k}${k}`] ??= Math.random() * 10);
+    const fits = (s, k) => {
+        const own = s.theme.picks.includes(k), typed = s.theme.types.some((t) => sp(k).types.includes(t)), later = s.theme.types.some((t) => typesOf[k].has(t));
+        if ((!own && !typed && !later) || s.here.has(k) || k === "SPECIES_UNOWN") return -Infinity;
+        if (!own && W.other[k]) return -Infinity;                                       // (os de ovo só entram onde foram escolhidos)
+        if (s.k !== "mato") { if (!own && !s.theme.also.includes(k)) return -Infinity; }          // (peixe de mar fica no mar)
+        else if (!own && (kids[k]?.length > 3 || (sp(k).types.includes("WATER") && !s.theme.types.includes("WATER")))) return -Infinity;
+        return (own ? 40 : 0) + (typed ? 22 : later ? 8 : 0) - Math.abs(rank[k] - s.at) * 30 + dice(s, k);
+    };
+    const take = (s, k) => { s.here.add(k); s.chosen.push(k); s.free--; uses[k] = (uses[k] || 0) + 1; };
+    // primeiro quem ainda não tem lugar, começando por quem tem menos onde ficar (num lugar só, até metade das vagas)
+    if (spots.length > 4) {
+        const wait = [...lost].filter((k) => rank[k] !== undefined).map((k) => [k, spots.filter((s) => fits(s, k) > -Infinity).length]).sort((a, b) => a[1] - b[1]);
+        for (const [k] of wait) {
+            let top = null, most = -Infinity;
+            for (const s of spots) {
+                const v = s.free ? fits(s, k) - s.chosen.length * 3 : -Infinity;
+                if (v > most) { most = v; top = s; }
+            }
+            if (top) { take(top, k); lost.delete(k); }
+        }
+    }
+    for (const s of spots) while (s.free) {
+        let top = null, most = -Infinity;
+        for (const k of pool) {
+            const v = fits(s, k) + (lost.has(k) ? 14 : 0) - (uses[k] || 0) * (s.k === "mato" ? 9 : 2);
+            if (v > most) { most = v; top = k; }
+        }
+        if (!top) {                                                                      // (acabou quem combina: repete)
+            for (let i = 0; s.chosen.length && s.free; i++, s.free--) s.chosen.push(s.chosen[i]);
+            break;
+        }
+        take(s, top);
+        lost.delete(top);
+    }
+    // as vagas mais comuns ficam com os mais fracos, e o MAGIKARP é sempre comum
+    let n = 0;
+    for (const s of spots) {
+        s.chosen.sort((a, b) => (b === "SPECIES_MAGIKARP") - (a === "SPECIES_MAGIKARP") || strong(a) - strong(b));
+        s.list.forEach((x, i) => {
+            if (x || !s.chosen.length) return;
+            const k = s.chosen.shift();
+            s.list[i] = k;
+            auto[autoKey(s.p.id, s.k, i, k)] = 1;
+            n++;
+        });
+        setSlots(s.p.id, s.k, s.list);
+    }
+    return n;
+}
+function doSuggest(ids, where) {
+    let n = 0;
+    slot = -1;
+    const undo = edit(() => { n = suggest(ids); });
+    ui.toast(n ? `${n} vagas sugeridas ${where}.` : "Não há vaga vazia para sugerir.", "Desfazer", undo);
 }
 
 // ---- o texto que vai e volta
@@ -111,7 +194,7 @@ function fromText(text) {
     return { next: { plan: next, points }, bad };
 }
 const exportText = () => exportDialog(ui, "selvagens", toText(whereIs()));
-const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next.plan; pts = next.points; }));
+const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next.plan; pts = next.points; auto = {}; }));
 
 // ---- a tela
 function load() {
@@ -125,6 +208,7 @@ function load() {
         }
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
         try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
+        try { auto = JSON.parse(localStorage.getItem(STORE_AUTO)) || {}; } catch { auto = {}; }
     }).catch((err) => { loading = null; throw err; });
 }
 
@@ -156,8 +240,8 @@ function draw() {
         const now = [...new Set(p.now[k])];
         return `<section class="wild-sec${k === kind ? " on" : ""}" data-kind="${k}">
           <header><h3>${kindName(p, k)}</h3><span class="muted small">${n ? `${n} de ${list.length} vagas` : "vazio: fica como está no jogo"}</span>${n ? `<button class="ghost wild-clear">Limpar</button>` : ""}</header>
-          <div class="wild-slots">${list.map((s, i) => `<div class="wild-slot${s ? "" : " empty"}${k === kind && i === slot ? " on" : ""}" data-n="${i}" ${s ? 'draggable="true"' : ""} role="button" tabindex="0" aria-label="Vaga de ${W.rates[k][i]}%${s ? ": " + esc(sp(s).name) : ", vazia"}">
-              <i>${W.rates[k][i]}%</i>${s ? `${icon(sp(s))}<span>${esc(sp(s).name)}${sum[s] > W.rates[k][i] ? `<small>ao todo ${sum[s]}%</small>` : ""}</span><button class="wild-x" aria-label="Tirar ${esc(sp(s).name)}">✕</button>` : `<span class="muted">vazia</span>`}</div>`).join("")}</div>
+          <div class="wild-slots">${list.map((s, i) => `<div class="wild-slot${s ? "" : " empty"}${s && auto[autoKey(p.id, k, i, s)] ? " auto" : ""}${k === kind && i === slot ? " on" : ""}" data-n="${i}" ${s ? 'draggable="true"' : ""} role="button" tabindex="0" aria-label="Vaga de ${W.rates[k][i]}%${s ? ": " + esc(sp(s).name) : ", vazia"}">
+              <i>${W.rates[k][i]}%</i>${s ? `${icon(sp(s))}<span>${esc(sp(s).name)}${sum[s] > W.rates[k][i] ? `<small>ao todo ${sum[s]}%</small>` : ""}</span>${auto[autoKey(p.id, k, i, s)] ? `<button class="wild-ok" title="Manter esta sugestão" aria-label="Manter ${esc(sp(s).name)}">✓</button>` : ""}<button class="wild-x" aria-label="Tirar ${esc(sp(s).name)}">✕</button>` : `<span class="muted">vazia</span>`}</div>`).join("")}</div>
           ${now.length ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${now.map((s) => `<span title="${esc(sp(s)?.name || key(s))}">${sp(s) ? icon(sp(s), 24) : esc(key(s))}</span>`).join("")}<button class="ghost wild-use" title="Os evoluídos entram como a primeira forma">Usar estes</button></div>` : ""}
         </section>`;
     }).join("");
@@ -165,8 +249,9 @@ function draw() {
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
         <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div>
-          <div class="actions"><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
+          <div class="actions"><button id="w-suggest" class="ghost" title="Preenche as vagas vazias deste lugar">Sugerir</button><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
+        <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓. <button class="ghost" id="w-suggest-all">Sugerir em todos os lugares</button></p>
         <div class="wild-points"><strong>Pontos de árvore</strong>
           <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
           <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
@@ -211,6 +296,8 @@ function wire(where, miss) {
     for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; kind = ""; slot = -1; draw(); };
     $("w-export").onclick = () => (Object.keys(plan).length || Object.keys(pts).length ? exportText() : toast("Ponha pelo menos um Pokémon num lugar, ou mude os pontos de um, antes de exportar."));
     $("w-import").onclick = importText;
+    $("w-suggest").onclick = () => doSuggest([id], `em ${place().name}`);
+    $("w-suggest-all").onclick = () => doSuggest(W.places.filter((p) => p.area !== EMPTY_AREA).map((p) => p.id), "em todos os lugares");
     $("w-from").onchange = (e) => { const p = place(), a = +e.target.value; edit(() => setPoints(p, a, Math.max(a, pointsOf(p)[1]))); };
     $("w-to").onchange = (e) => { const p = place(), b = +e.target.value; edit(() => setPoints(p, Math.min(b, pointsOf(p)[0]), b)); };
     if ($("w-pts-back")) $("w-pts-back").onclick = () => edit(() => { delete pts[place().id]; });
@@ -234,7 +321,8 @@ function wire(where, miss) {
             const i = +s.dataset.n;
             s.onclick = (e) => { e.stopPropagation(); slot = kind === k && slot === i ? -1 : i; kind = k; draw(); };
             s.onkeydown = (e) => { if (e.target === s && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); s.click(); } };
-            const x = s.querySelector(".wild-x");
+            const x = s.querySelector(".wild-x"), ok = s.querySelector(".wild-ok");
+            if (ok) ok.onclick = (e) => { e.stopPropagation(); edit(() => { delete auto[autoKey(id, k, i, slotsOf(id, k)[i])]; }); };
             if (x) x.onclick = (e) => { e.stopPropagation(); kind = k; slot = -1; const l = [...slotsOf(id, k)]; l[i] = ""; edit(() => setSlots(id, k, l)); };
             s.ondragstart = (e) => e.dataTransfer.setData("text/plain", `slot:${k}:${i}`);
             s.ondragover = (e) => { e.preventDefault(); s.classList.add("over"); };

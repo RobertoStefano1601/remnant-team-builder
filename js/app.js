@@ -1,11 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=58";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=58";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=58";
-import { battlePanel } from "./fight.js?v=58";
-import { wildPanel } from "./wild.js?v=58";
-import { itemsPanel } from "./items.js?v=58";
-import { trainersPanel } from "./trainers.js?v=58";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=59";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=59";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=59";
+import { battlePanel } from "./fight.js?v=59";
+import { wildPanel } from "./wild.js?v=59";
+import { itemsPanel } from "./items.js?v=59";
+import { trainersPanel } from "./trainers.js?v=59";
 
 // As abas de montar o jogo: só aparecem para quem abre o site com ?jogo no fim do endereço (o navegador lembra). Os dados são públicos como o resto
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
