@@ -1,17 +1,17 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog } from "./share.js?v=51";
+import { getJson, exportDialog, importDialog } from "./share.js?v=52";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
 const CATS = ["TMs", "Segurar", "Mega", "Evolução", "Cura", "Berries", "Bolas", "Outros"];
 const CAT = { P: "Físico", S: "Especial", X: "Status" };
-const PLACE = { "Difícil": 0, "Médio": 1 };
+const PLACE = { "Difícil": 0, "Médio": 1, "Não precisa": 3 };          // (o resto fica entre os dois)
 
 let W = null, ui = null, at = 0;
 let plan = {};                                   // { spots: {vaga: item | "-"}, shops: {loja: [itens]}, extra: {lugar: [{item, note}]} }
 let sel = { sec: "extra", i: -1 };               // sec: "spots", "extra" ou o id de uma loja
-let F = { q: "", cat: "TMs", type: "", missing: false };
+let F = { q: "", cat: "TMs", type: "", set: "", missing: false };
 
 const isTm = (k) => k.startsWith("ITEM_TM_");
 const move = (k) => ui.G.E.moves["MOVE_" + k.slice(8)];
@@ -139,7 +139,7 @@ function draw() {
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
         <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions"><button id="i-export">Exportar</button><button id="i-import" class="ghost">Importar</button></div></div>
-        <p class="muted small wild-help">Aqui está o que o jogo tem hoje. O que você não mexer continua igual. HMs, itens da história e as peças do meio das trocas em cadeia não aparecem.${fresh ? ` TMs novos em uso: ${fresh} de ${W.tmFree}.` : ""}</p>
+        <p class="muted small wild-help">Aqui está o que o jogo tem hoje. O que você não mexer continua igual. HMs, itens da história e as peças do meio das trocas em cadeia não aparecem.${fresh ? ` TMs novos em uso: ${fresh}${fresh > W.tmFree ? `, mais que os ${W.tmFree} que cabem hoje: ponha mesmo assim, que aí eu preciso ampliar o jogo` : ` (cabem ${W.tmFree} sem ampliar o jogo)`}.` : ""}</p>
         ${extra}${spots}${shops}
       </div>
       <aside class="wild-pick">
@@ -147,6 +147,7 @@ function draw() {
           <input id="i-q" placeholder="Procurar item ou golpe" value="${esc(F.q)}">
           <select id="i-cat" aria-label="Categoria"><option value="">Tudo</option>${CATS.map((c) => `<option ${c === F.cat ? "selected" : ""}>${c}</option>`).join("")}</select>
           <select id="i-type" aria-label="Tipo do TM"><option value="">Todos os tipos</option>${ui.types.map((t) => `<option ${t === F.type ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select id="i-set" class="wide" aria-label="Quais TMs">${[["", "Todos os TMs da série"], ["good", "Só os bons e raros"], ["now", "Só os que já são TM no jogo"]].map(([v, x]) => `<option value="${v}" ${v === F.set ? "selected" : ""}>${x}</option>`).join("")}</select>
           <label class="small"><input type="checkbox" id="i-missing" ${F.missing ? "checked" : ""}> Só os que não estão em lugar nenhum</label>
         </div>
         <div class="wild-list"></div>
@@ -161,11 +162,11 @@ function drawList(where) {
     const all = [...Object.keys(W.tms), ...Object.keys(W.items)];
     const cat = (k) => (isTm(k) ? "TMs" : W.items[k].cat);
     // (procurar pelo nome olha todas as categorias)
-    const list = all.filter((k) => (q ? name(k).toUpperCase().includes(q) : !F.cat || cat(k) === F.cat) && (!F.type || (isTm(k) && move(k).type === F.type)) && (!F.missing || !where[k]));
+    const list = all.filter((k) => (q ? name(k).toUpperCase().includes(q) : !F.cat || cat(k) === F.cat) && (!F.type || (isTm(k) && move(k).type === F.type)) && (!F.set || (isTm(k) && (F.set === "now" ? W.tms[k].now : W.tms[k].place in PLACE && W.tms[k].place !== "Não precisa"))) && (!F.missing || !where[k]));
     list.sort((a, b) => CATS.indexOf(cat(a)) - CATS.indexOf(cat(b)) || (isTm(a) ? (PLACE[W.tms[a].place] ?? 2) - (PLACE[W.tms[b].place] ?? 2) || W.tms[b].gain - W.tms[a].gain : name(a).localeCompare(name(b))));
     el.querySelector(".wild-list").innerHTML = list.map((k) => {
         const used = [...new Set(where[k] || [])], t = W.tms[k], m = t && move(k);
-        const info = t ? `${CAT[m.cat]}${m.cat !== "X" && m.power > 1 ? ` ${m.power}` : ""} · ${t.gain} famílias ganhariam${t.place ? ` · lugar ${t.place.toLowerCase()}` : ""}${t.now ? "" : " · TM novo"}` : text(k);
+        const info = t ? `${CAT[m.cat]}${m.cat !== "X" && m.power > 1 ? ` ${m.power}` : ""} · ${t.gain} famílias ganhariam${t.place === "Não precisa" ? " · quase todos já têm na árvore" : t.place ? ` · lugar ${t.place.toLowerCase()}` : ""}${t.now ? "" : " · TM novo"}` : text(k);
         return `<button class="wild-mon it-item${used.length ? " used" : ""}" data-k="${k}" draggable="true" title="${esc(text(k))}"><span><strong>${esc(t ? m.name : name(k))}</strong><small class="muted">${esc(info)}</small>${used.length ? `<small class="it-in">em ${esc(used.slice(0, 3).join(", "))}${used.length > 3 ? ` e mais ${used.length - 3}` : ""}</small>` : ""}</span>${t ? `<div class="pick-types">${typeChip(m.type)}</div>` : ""}</button>`;
     }).join("") || '<p class="muted pad">Nenhum item com esses filtros.</p>';
     for (const b of el.querySelectorAll(".it-item")) {
@@ -183,6 +184,7 @@ function wire(where) {
     filter("i-q", "oninput", "q", (t) => t.value);
     filter("i-cat", "onchange", "cat", (t) => t.value);
     filter("i-type", "onchange", "type", (t) => t.value);
+    filter("i-set", "onchange", "set", (t) => t.value);
     filter("i-missing", "onchange", "missing", (t) => t.checked);
     for (const box of el.querySelectorAll(".wild-sec")) {
         const sec = box.dataset.sec, shop = p.shops.find((s) => s.id === sec), back = box.querySelector(".wild-clear");

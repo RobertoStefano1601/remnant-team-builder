@@ -112,10 +112,11 @@ def load_tms():
     by_name = {v["name"]: k for k, v in E["moves"].items()}
     wb = openpyxl.load_workbook(SHEET, read_only=True)
     place = {r[0]: r[7] for r in wb["Bons e raros"].iter_rows(min_row=3, values_only=True)}
+    hms = set(re.findall(r"F\((\w+)\)", re.search(r"#define FOREACH_HM\(F\)(.*?)\n\n", read("include/constants/tms_hms.h"), re.S)[1]))
     out = {}
     for r in wb["Todos"].iter_rows(min_row=3, values_only=True):
         k = by_name[r[0]][5:]
-        if k in tm_order or r[0] in place: out["ITEM_TM_" + k] = [r[5], r[6], place.get(r[0], "")]
+        if k not in hms: out["ITEM_TM_" + k] = [r[5], r[6], place.get(r[0], "") or ("Não precisa" if r[7] == "Não precisa" else "")]
     for k in tm_order: out.setdefault("ITEM_TM_" + k, [None, None, ""])
     return {k: {"trees": a, "gain": b, "place": c, **({"now": 1} if k[8:] in tm_order else {})} for k, (a, b, c) in out.items()}
 
