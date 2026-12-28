@@ -1,6 +1,6 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog } from "./share.js?v=53";
+import { getJson, exportDialog, importDialog } from "./share.js?v=54";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
@@ -139,7 +139,7 @@ function draw() {
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
         <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions"><button id="i-export">Exportar</button><button id="i-import" class="ghost">Importar</button></div></div>
-        <p class="muted small wild-help">Aqui está o que o jogo tem hoje. O que você não mexer continua igual. HMs, itens da história e as peças do meio das trocas em cadeia não aparecem.${fresh ? ` TMs novos em uso: ${fresh}${fresh > W.tmFree ? `, mais que os ${W.tmFree} que cabem hoje: ponha mesmo assim, que aí eu preciso ampliar o jogo` : ` (cabem ${W.tmFree} sem ampliar o jogo)`}.` : ""}</p>
+        <p class="muted small wild-help">Aqui está o que o jogo tem hoje. O que você não mexer continua igual. HMs, itens da história e as peças do meio das trocas em cadeia não aparecem.${fresh ? ` TMs novos em uso: ${fresh}.` : ""}</p>
         ${extra}${spots}${shops}
       </div>
       <aside class="wild-pick">

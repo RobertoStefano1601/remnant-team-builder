@@ -215,7 +215,7 @@ def main():
     alias = {k: next((a for a in (k[8:], k[8:].split("_")[0], k[8:] + "_NORMAL") if a in learn), None) for k in E["species"]}
     print("sem golpes:", [k for k, a in alias.items() if not a])
     learns = {k: sorted(num[m] for m in learn[a] if m in num) for k, a in alias.items() if a}
-    json.dump({"moves": names, "learns": learns, "items": items, "tms": tms, "tmFree": 100 - len(tm_order), "places": out}, open(os.path.join(DATA, "game.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"moves": names, "learns": learns, "items": items, "tms": tms, "places": out}, open(os.path.join(DATA, "game.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(len(items), "itens,", len(tms), "TMs,", sum(len(p["spots"]) for p in out), "vagas,", sum(len(p["shops"]) for p in out), "lojas,",
           sum(len(p["trainers"]) for p in out), "treinadores; fora da lista:", sorted(set(odd)))
     for p in out: print(p["name"], p["map"], len(p["spots"]), len(p["shops"]), len(p["trainers"]))
