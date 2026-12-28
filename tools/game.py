@@ -108,21 +108,21 @@ def load_items():
     return out
 
 
+# dos 50 de antes, os que quase nenhum set do Smogon usa
+WEAK = """ATTRACT DIG DOUBLE_TEAM HAIL HYPER_BEAM SAFEGUARD SANDSTORM SECRET_POWER SHOCK_WAVE SKILL_SWAP SNATCH STEEL_WING TORMENT WATER_PULSE""".split()
+
+
 def load_tms():
     by_name = {v["name"]: k for k, v in E["moves"].items()}
     wb = openpyxl.load_workbook(SHEET, read_only=True)
     place = {r[0]: r[7] for r in wb["Bons e raros"].iter_rows(min_row=3, values_only=True)}
-    hms = set(re.findall(r"F\((\w+)\)", re.search(r"#define FOREACH_HM\(F\)(.*?)\n\n", read("include/constants/tms_hms.h"), re.S)[1]))
-    # os TMs do SCARLET e VIOLET (o pedido dele, 28/12: só os que são TM na última geração), mais os que o jogo já tem
-    norm = lambda s: re.sub("[^A-Z0-9]", "", s.upper().replace("MOVE_", ""))
-    keys = {norm(v["name"]): k[5:] for k, v in E["moves"].items()} | {norm(k): k[5:] for k in E["moves"]}
-    last = {keys.get(norm(m)) for v in json.loads(read("tools/learnset_helpers/porymoves_files/sv.json")).values() for m in v.get("TMMoves", [])}
+    # só os TMs que estão no jogo: os 50 de antes e, desde 28/12, os 95 melhores da última geração pelos sets do Smogon
     out = {}
     for r in wb["Todos"].iter_rows(min_row=3, values_only=True):
         k = by_name[r[0]][5:]
-        if k not in hms and (k in last or k in tm_order): out["ITEM_TM_" + k] = [r[5], r[6], place.get(r[0], "") or ("Não precisa" if r[7] == "Não precisa" else "")]
+        if k in tm_order: out["ITEM_TM_" + k] = [r[5], r[6], place.get(r[0], "") or ("Não precisa" if r[7] == "Não precisa" else "")]
     for k in tm_order: out.setdefault("ITEM_TM_" + k, [None, None, ""])
-    return {k: {"trees": a, "gain": b, "place": c, **({"now": 1} if k[8:] in tm_order else {})} for k, (a, b, c) in out.items()}
+    return {k: {"trees": a, "gain": b, "place": c, **({"now": 1} if tm_order.index(k[8:]) < 50 else {}), **({"weak": 1} if k[8:] in WEAK else {})} for k, (a, b, c) in out.items()}
 
 
 # ---- os treinadores
