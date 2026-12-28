@@ -1,6 +1,6 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=69";
+import { getJson, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=70";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
