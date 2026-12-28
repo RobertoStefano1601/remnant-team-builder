@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=65";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=66";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -19,7 +19,7 @@ const key = (k) => k.replace(/^SPECIES_/, "");
 const sp = (k) => ui.G.E.species[k];
 const place = () => W.places[at];
 const kindsOf = (p) => Object.keys(p.now);
-const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : KINDS[k]);
+const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : k === "surf" && p.dive ? "Mergulho" : KINDS[k]);
 const slotsOf = (id, k) => plan[id]?.[k] || W.rates[k].map(() => "");
 const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
@@ -71,7 +71,7 @@ function put(species, k = kind, i = slot) {
 // ---- Sugerir: preenche só as vagas vazias (e troca as que ele mesmo pôs e ninguém confirmou). Só primeiras formas.
 // Conta o tema do lugar (os tipos e os escolhidos à mão em tools/wild.py), a força da família conforme a altura do jogo,
 // quem ainda não tem lugar nenhum e quem já está em muitos
-const EMPTY_AREA = "Hoje sem nenhum (só se você quiser)";
+const APART = "Cavernas dos lendários";
 function suggest(p) {
     for (const k of kindsOf(p)) {
         const list = slotsOf(p.id, k).map((s, i) => (s && auto[autoKey(p.id, k, i, s)] ? (delete auto[autoKey(p.id, k, i, s)], "") : s));
@@ -81,9 +81,8 @@ function suggest(p) {
     const pool = Object.keys(ui.G.E.species).filter((k) => isFirst(k) && !["lendário", "fóssil", "presente"].includes(W.other[k]));
     const order = [...pool].sort((a, b) => strong(a) - strong(b)), rank = Object.fromEntries(order.map((k, i) => [k, i / (order.length - 1)]));
     const typesOf = Object.fromEntries(pool.map((k) => [k, new Set(family(k).flatMap((f) => sp(f).types))]));
-    const story = W.places.filter((p) => p.area !== EMPTY_AREA);
-    // (os lugares à parte vêm no fim da lista, e é por essa altura que se chega neles)
-    const height = (p) => Math.min(1, Math.max(0, story.indexOf(p)) / (story.length - 7));
+    const story = W.places.filter((p) => p.area !== APART);
+    const height = (p) => (p.area === APART ? 1 : story.indexOf(p) / (story.length - 1));
     const spots = kindsOf(p).map((k) => {
         const list = [...slotsOf(p.id, k)];
         return { p, k, list, here: new Set(list.filter(Boolean)), free: list.filter((s) => !s).length, chosen: [], theme: p.theme[k], at: height(p) };
@@ -211,6 +210,17 @@ export function wildPanel(el, ctx) {
 const numbers = (on) => Array.from({ length: MAX_PTS + 1 }, (_, i) => `<option ${i === on ? "selected" : ""}>${i}</option>`).join("");
 const badge = (k) => `<b class="wr" style="--w:${color(pct(k))}">${pct(k) ?? "?"}%</b>`;
 
+// a foto do mapa: acesa só onde fica a parte marcada
+let big = false;
+function photo(p) {
+    const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
+    const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
+    return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
+        <img src="data/mapas/${p.id}.png?v=66" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
+      <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.${p.dark && kind !== "mato" ? ' <strong class="wild-dark">Água escura: no jogo de hoje ainda não dá para entrar nem pescar nela.</strong>' : ""}</figcaption></figure>`;
+}
+
 function draw() {
     const { el, esc, icon } = ui, p = place(), ks = kindsOf(p);
     if (!ks.includes(kind)) { kind = ks[0]; slot = -1; }
@@ -227,7 +237,7 @@ function draw() {
         list.forEach((s, i) => s && (sum[s] = (sum[s] || 0) + W.rates[k][i]));
         const now = [...new Set(p.now[k])];
         return `<section class="wild-sec${k === kind ? " on" : ""}" data-kind="${k}">
-          <header><h3>${kindName(p, k)}</h3><span class="muted small">${n ? `${n} de ${list.length} vagas` : "vazio: fica como está no jogo"}</span>${n ? `<button class="ghost wild-clear">Limpar</button>` : ""}</header>
+          <header><h3>${kindName(p, k)}</h3><span class="muted small">${n ? `${n} de ${list.length} vagas` : (p.now[k].some(Boolean) ? "vazio: fica como está no jogo" : "vazio: hoje não aparece ninguém")}</span>${n ? `<button class="ghost wild-clear">Limpar</button>` : ""}</header>
           <div class="wild-slots">${list.map((s, i) => `<div class="wild-slot${s ? "" : " empty"}${s && auto[autoKey(p.id, k, i, s)] ? " auto" : ""}${k === kind && i === slot ? " on" : ""}" data-n="${i}" ${s ? 'draggable="true"' : ""} role="button" tabindex="0" aria-label="Vaga de ${W.rates[k][i]}%${s ? ": " + esc(sp(s).name) : ", vazia"}">
               <i>${W.rates[k][i]}%</i>${s ? `${icon(sp(s))}<span>${esc(sp(s).name)}${sum[s] > W.rates[k][i] ? `<small>ao todo ${sum[s]}%</small>` : ""}</span>${auto[autoKey(p.id, k, i, s)] ? `<button class="wild-ok" title="Manter esta sugestão" aria-label="Manter ${esc(sp(s).name)}">✓</button>` : ""}<button class="wild-x" aria-label="Tirar ${esc(sp(s).name)}">✕</button>` : `<span class="muted">vazia</span>`}</div>`).join("")}</div>
           ${now.length ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${now.map((s) => `<span title="${esc(sp(s)?.name || key(s))}">${sp(s) ? icon(sp(s), 24) : esc(key(s))}</span>`).join("")}<button class="ghost wild-use" title="Põe nas vagas os mesmos de hoje">Usar estes</button></div>` : ""}
@@ -238,12 +248,13 @@ function draw() {
       <div class="wild-main">
         <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div>
           <div class="actions">${sheetNote()}<button id="w-suggest" class="ghost" title="Preenche as vagas vazias deste lugar">Sugerir</button><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
+        ${photo(p)}
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
         <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias deste lugar, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓.</p>
         <div class="wild-points"><strong>Pontos de árvore</strong>
           <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
           <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
-          <span class="muted small">${pts[p.id] ? `no jogo hoje: ${p.points[0]} a ${p.points[1]}` : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? '<button class="ghost" id="w-pts-back">Voltar ao do jogo</button>' : ""}</div>
+          <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? '<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>' : ""}</div>
         ${sections}
       </div>
       <aside class="wild-pick">
@@ -290,6 +301,7 @@ function drawList(where, miss) {
 function wire(where, miss) {
     const { el, $, toast } = ui, id = place().id;
     for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; kind = ""; slot = -1; draw(); };
+    $("w-photo").onclick = () => { big = !big; draw(); };
     $("w-export").onclick = () => (Object.keys(plan).length || Object.keys(pts).length ? exportText() : toast("Ponha pelo menos um Pokémon num lugar, ou mude os pontos de um, antes de exportar."));
     $("w-import").onclick = importText;
     $("w-suggest").onclick = () => doSuggest(place());

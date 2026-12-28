@@ -7,28 +7,43 @@ Do jogo saem o nome de cada lugar, o que aparece nele hoje, a chance de cada vag
 (ovo, fóssil, presente). A lista de lugares e a ordem são daqui; quem tem mato e água foi conferido nos mapas (2026-12-28).
 O texto que a aba exporta volta para src/data/wild_encounters.json do jogo pelo id do mapa.
 """
-import json, os, re, sys
+import json, os, re, struct, sys
 
 GAME = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "../pokemon-remnant")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "wild.json")
+PHOTOS = os.path.join(os.path.dirname(OUT), "mapas")
 read = lambda p: open(os.path.join(GAME, p), encoding="utf-8").read()
 
-# mapa, o que o distingue dos outros do mesmo nome, seções (m mato ou chão, s surf, p pesca), e se hoje é um lugar vazio
-GAME_ORDER, APART, EMPTY = "Na ordem do jogo", "Lugares à parte", "Hoje sem nenhum (só se você quiser)"
-PLACES = [(GAME_ORDER, *p) for p in [
-    ("Route1", "", "msp"), ("Route2", "fazendas", "m"), ("Route3", "", "m"), ("Favela", "", "m"), ("Favela_Cave", "caverna", "m"),
-    ("Favela_Tunnel", "túnel", "m"), ("Route4", "cemitério", "m"), ("Route5", "montanha", "m"), ("Mine", "entrada", "m"),
-    ("Mine_B1F", "subsolo", "m"), ("Route6", "poluída", "m"), ("Route7", "campo e rio", "msp"), ("PowerPlant", "lado de fora", "msp"),
-    ("Route8", "elétrica", "msp"), ("Metalworks_Works", "1º andar, aço", "m"), ("Metalworks_Works2F", "2º andar, fogo", "m"),
-    ("Metalworks_WorksB1F", "subsolo, gelo", "m"), ("Route9", "", "msp"), ("Route10", "", "msp"), ("Route11", "cinzas", "m"),
-    ("Route12", "costa", "msp"), ("PortCity", "", "sp"), ("River", "rio", "msp"), ("Route13", "", "msp"), ("WildForest", "", "msp"),
-    ("Route14", "céu", "msp"), ("Stairway", "", "m"), ("MoralCity", "", "sp"), ("VictoryRoad", "", "msp"), ("VictoryRoad_CaveB1F", "subsolo", "sp"),
-]] + [(APART, *p) for p in [
-    ("RiverUnderwater", "fundo do rio", "s"), ("Route16", "mar", "sp"), ("SoiledLake", "", "m"), ("CharredTower", "", "m"),
-    ("StormCave", "", "m"), ("Fault", "", "m"),
-]] + [(EMPTY, *p) for p in [("Village", "", "sp"), ("Market", "", "sp"), ("Sanitation", "", "sp"), ("RiverTunnel", "", "m")]]
+# a viagem, trecho a trecho: mapa, o que o distingue dos outros do mesmo nome, seções (m mato ou chão, s surf, p pesca). Conferido
+# nos mapas por check(), que também acusa mapa novo com mato ou água que não esteja aqui nem em SKIP
+APART = "Cavernas dos lendários"
+JOURNEY = {
+    "FALLOW a BARTER TOWN": [("Camp", "acampamento", "m"), ("Village", "", "sp"), ("Route1", "", "msp"), ("Market", "", "sp")],
+    "BARTER TOWN a BALE TOWN": [("Route2", "fazendas", "msp"), ("FarmCity", "lagoa da fazenda", "sp")],
+    "BALE TOWN a PAUPERA TOWN": [("Route3", "", "m"), ("Favela", "favela", "msp"), ("Favela_Cave", "caverna", "m"), ("Favela_Tunnel", "túnel", "msp")],
+    "PAUPERA TOWN a MAMMON TOWN": [("Route4", "cemitério", "msp"), ("Route5", "montanha", "msp"), ("Mine", "entrada", "m"), ("Mine_B1F", "subsolo", "m")],
+    "MAMMON TOWN a FILTERBUG": [("Route6", "poluída", "msp"), ("Sanitation", "", "sp")],
+    "FILTERBUG a FLOWPOWER": [("Route7", "campo e rio", "msp"), ("PowerPlant", "lado de fora", "msp")],
+    "FLOWPOWER a OMEGAI CITY": [("Route8", "elétrica", "msp")],
+    "OMEGAI CITY a ALLOYALTY": [("Route9", "", "msp"), ("Metalworks_Works", "1º andar, aço", "m"), ("Metalworks_Works2F", "2º andar, fogo", "m"),
+                                ("Metalworks_WorksB1F", "subsolo, gelo", "m"), ("RiverTunnel", "da ROUTE 6 a ALLOYALTY", "m")],
+    "DOPABETIA a KAPITOWN": [("Route10", "", "msp"), ("Capital", "lagoa", "sp")],
+    "KAPITOWN a HARBORAGE": [("Route11", "cinzas", "m"), ("Route12", "costa", "msp"), ("PortCity", "porto", "sp")],
+    "O mar e o rio de HARBORAGE": [("Route16", "mar", "sp"), ("River", "rio", "msp"), ("RiverUnderwater", "fundo da ROUTE 15", "s"), ("Tailrace", "canal de descarga", "sp")],
+    "HARBORAGE a SEREN TOWN": [("Route13", "", "msp"), ("WildForest", "", "msp"), ("Route14", "céu", "msp"), ("MoralCity", "", "sp"), ("Stairway", "", "msp")],
+    "KAPITOWN à Liga": [("VictoryRoad", "", "msp"), ("VictoryRoad_CaveB1F", "subsolo", "sp")],
+    APART: [("SoiledLake", "embaixo de FILTERBUG", "msp"), ("StormCave", "pela ROUTE 8", "m"), ("CharredTower", "pela ROUTE 11", "m"), ("Fault", "embaixo da mina", "m")],
+}
+PLACES = [(area, *p) for area, ps in JOURNEY.items() for p in ps]
+# a água escura da mina: no jogo de hoje ela é sólida (nem surf nem pesca)
+DARK = {"Favela", "Route4", "Route5", "Route6"}
+# têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário e a mina da FORÇA
+SKIP = {"League", "Maelstrom", "Mine_B2F", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "MoralCity_Temple", "PortCity_Gym", "PortCity_Gym2",
+        "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "PowerPlant_Turbines", "RiverCaves",
+        "Route11_Incinerator", "Sanitation_Grotto", "Sanitation_Underwater", "Trench", "TrenchGrotto"}
 # o que combina com cada lugar, para o botão Sugerir: os tipos do chão e quem não pode faltar nele. Água: os da água doce ou do mar
 THEMES = {
+    "Camp": ("NORMAL BUG", "SENTRET ZIGZAGOON WURMPLE CATERPIE WEEDLE PIDGEY STARLY HOOTHOOT SEEDOT BIDOOF"),
     "Route1": ("NORMAL FLYING", "STARLY PIDGEY SHINX ZIGZAGOON TAILLOW RALTS SEEDOT MAREEP POOCHYENA SENTRET BIDOOF WURMPLE LOTAD"),
     "Route2": ("GRASS BUG", "ODDISH HOPPIP MAREEP DODUO PONYTA COMBEE CHERUBI LEDYBA TAUROS MILTANK SUNKERN PARAS SEEDOT SPINARAK"),
     "Route3": ("NORMAL GROUND POISON", "SPEAROW NIDORAN_F NIDORAN_M MANKEY GROWLITHE ELECTRIKE SANDSHREW EKANS GLAMEOW AIPOM VULPIX RATTATA"),
@@ -67,6 +82,7 @@ FRESH = {"surf": "MARILL PSYDUCK GOLDEEN POLIWAG LOTAD WOOPER SURSKIT BUIZEL SLO
 SEA = {"surf": "TENTACOOL WINGULL WAILMER MANTINE SPHEAL SEEL LAPRAS CORSOLA PIPLUP",
        "good": "MAGIKARP TENTACOOL KRABBY SHELLDER HORSEA REMORAID LUVDISC", "super": "KRABBY SHELLDER STARYU HORSEA REMORAID CARVANHA CHINCHOU CORSOLA QWILFISH FINNEON CLAMPERL RELICANTH WAILMER"}
 AT_SEA = {"Route12", "PortCity", "Route16", "RiverUnderwater"}
+DIRTY = {"surf": "GRIMER TENTACOOL WOOPER CROAGUNK KOFFING", "good": "MAGIKARP BARBOACH TENTACOOL GRIMER", "super": "GRIMER BARBOACH TENTACOOL QWILFISH CARVANHA CORPHISH"}
 OWN_WATER = {("RiverUnderwater", "surf"): "CLAMPERL CHINCHOU RELICANTH HORSEA LUVDISC", ("Route8", "surf"): "CHINCHOU POLIWAG GOLDEEN MARILL PSYDUCK",
              ("MoralCity", "super"): "DRATINI FEEBAS GOLDEEN MAGIKARP POLIWAG", ("Sanitation", "surf"): "WOOPER PSYDUCK TENTACOOL MARILL POLIWAG"}
 
@@ -81,12 +97,59 @@ def named(text, species):
 def theme(name, kinds, species):
     out = {}
     for k in kinds:
-        types, picks = THEMES[name] if k == "mato" else ("WATER", OWN_WATER.get((name, k)) or (SEA if name in AT_SEA else FRESH)[k])
+        types, picks = THEMES[name] if k == "mato" else ("WATER", OWN_WATER.get((name, k)) or (DIRTY if name in DARK else SEA if name in AT_SEA else FRESH)[k])
         picks = named(picks, species)
         out[k] = {"types": types.split(), "picks": picks}
         if k != "mato":     # (o resto da mesma água, menos provável)
             out[k]["also"] = sorted(set(named(" ".join((SEA if name in AT_SEA else FRESH).values()), species)) - set(picks))
     return out
+
+
+# ---- os mapas: onde está cada coisa e a foto
+def blocks(name, layouts, attrs, m):
+    e = layouts[m["layout"]]
+    n = e["width"] * e["height"]
+    g = struct.unpack(f"<{n}H", open(os.path.join(GAME, e["blockdata_filepath"]), "rb").read())
+    return e, g, [attrs(e["primary_tileset"], v & 0x3FF) if v & 0x3FF < 512 else attrs(e["secondary_tileset"], (v & 0x3FF) - 512) for v in g]
+
+
+def reader():
+    """os layouts e o comportamento de cada bloco (o nome dele, MB_...)"""
+    layouts = {l.get("id"): l for l in json.loads(read("data/layouts/layouts.json"))["layouts"]}
+    names = re.findall(r"^\s*(MB_\w+)", re.search(r"enum[^{]*\{(.*?)\}", read("include/constants/metatile_behaviors.h"), re.S)[1], re.M)
+    bits = dict(re.findall(r"\[(MB_\w+)\]\s*=\s*([^,\n]+)", read("src/metatile_behavior.c")))
+    headers, tiles, known = read("src/data/tilesets/headers.h"), read("src/data/tilesets/metatiles.h"), {}
+
+    def attrs(tileset, i):
+        if tileset not in known:
+            sym = re.search(r"struct Tileset %s =.*?metatileAttributes = (\w+)" % tileset, headers, re.S)[1]
+            b = open(os.path.join(GAME, re.search(sym + r'\[\] = INCBIN_U16\("(.*?)"', tiles)[1]), "rb").read()
+            known[tileset] = struct.unpack(f"<{len(b) // 2}H", b)
+        return names[known[tileset][i] & 0xFF] if i < len(known[tileset]) else "MB_NORMAL"
+    return layouts, attrs, {k for k, v in bits.items() if "SURFABLE" in v}, {k for k, v in bits.items() if "ENCOUNTERS" in v}
+
+
+def runs(on, w):
+    """as células acesas, em faixas [x, y, quantas]"""
+    out = []
+    for i, x in enumerate(on):
+        if not x: continue
+        if out and out[-1][1] == i // w and out[-1][0] + out[-1][2] == i % w: out[-1][2] += 1
+        else: out.append([i % w, i // w, 1])
+    return out
+
+
+def photo(name, e, g):
+    from PIL import Image
+    if GAME + "/tools/remnant" not in sys.path: sys.path.insert(0, GAME + "/tools/remnant")
+    from render_map import Tileset
+    here = os.getcwd(); os.chdir(GAME)
+    try:
+        t = Tileset(e["primary_tileset"], e["secondary_tileset"]); im = Image.new("RGB", (e["width"] * 16, e["height"] * 16))
+        for i, v in enumerate(g): im.paste(t.metatile(v & 0x3FF), (i % e["width"] * 16, i // e["width"] * 16))
+    finally: os.chdir(here)
+    os.makedirs(PHOTOS, exist_ok=True)
+    im.quantize(96, dither=Image.Dither.NONE).save(os.path.join(PHOTOS, name + ".png"), optimize=True)
 
 
 LEGENDS = {144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, *range(377, 387), *range(480, 494)}
@@ -104,6 +167,8 @@ def main():
                 "p": [["good", "fishing_mons", 2, 5], ["super", "fishing_mons", 5, 10]]}
     species = json.load(open(os.path.join(os.path.dirname(OUT), "engine.json")))["species"]
     places = []
+    layouts, attrs, surf, tall = reader()
+    level = [0, 0]                                       # (quem não tem pontos no jogo começa com os do lugar anterior da viagem)
     for area, name, note, kinds in PLACES:
         m = json.loads(read(f"data/maps/Remnant{name}/map.json"))
         e = now.get(m["id"], {})
@@ -112,8 +177,22 @@ def main():
             for key, field, a, b in sections[k]:
                 have[key] = [x["species"] for x in e[field]["mons"][a:b]] if field in e else []
         title = secs[m["region_map_section"]]
-        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": points.get(m["id"], [0, 0]), "theme": theme(name, have, species),
+        e_, g, b = blocks(name, layouts, attrs, m)
+        w = e_["width"]
+        land = runs([x in tall and x not in surf and not v >> 10 & 3 for x, v in zip(b, g)], w)
+        water = runs([x in surf and x != "MB_WATERFALL" and (name in DARK or not v >> 10 & 3) for x, v in zip(b, g)], w)
+        where = {k: land if k == "mato" else water for k in have}
+        assert all(where.values()), (name, "não tem", [k for k in where if not where[k]])
+        photo("Remnant" + name, e_, g)
+        level = points.get(m["id"], level)
+        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "guess": m["id"] not in points, "dark": name in DARK, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
                        "indoor": m["map_type"] in ("MAP_TYPE_UNDERGROUND", "MAP_TYPE_INDOOR")})
+    ours = {name for _, name, _, _ in PLACES} | SKIP
+    for d in sorted(os.listdir(os.path.join(GAME, "data/maps"))):
+        p = f"data/maps/{d}/map.json"
+        if not d.startswith("Remnant") or d[7:] in ours or not os.path.exists(os.path.join(GAME, p)): continue
+        _, g, b = blocks(d, layouts, attrs, json.loads(read(p)))
+        if any(not v >> 10 & 3 and (x in surf or x in tall) for x, v in zip(b, g)): print("!! fora da lista:", d)
     other = {k: "lendário" for k, s in species.items() if s["dex"] in LEGENDS}
     for s in re.findall(r"SPECIES_\w+", re.search(r"randomelement (SPECIES_PICHU.*)", read("data/maps/RemnantMarket/scripts.inc"))[1]): other[s] = "ovo"
     for s in re.findall(r"SPECIES_\w+", read("data/scripts/remnant_fossils.inc")): other[s] = "fóssil"
