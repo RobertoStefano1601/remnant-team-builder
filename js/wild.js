@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=64";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=65";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -12,7 +12,7 @@ let ready = false, W = null, wins = null, loading = null, ui = null;
 let plan = {}, at = 0, kind = "", slot = -1;                          // plan[lugar][seção] = as vagas, na ordem das chances ("" = vazia)
 let auto = {};                                                     // as vagas que o Sugerir preencheu e ninguém confirmou: "lugar:seção:vaga:espécie"
 let pts = {};                                                      // pts[lugar] = [de, até]: os pontos de árvore, só onde mudou
-let F = { q: "", type: "", gen: "", sort: "end", missing: false };
+let F = { q: "", type: "", gen: "", form: "", sort: "end", missing: false };
 let parent, kids;
 
 const key = (k) => k.replace(/^SPECIES_/, "");
@@ -37,7 +37,7 @@ function family(k) { const out = [k]; for (const f of out) out.push(...(kids[f] 
 const rootOf = (k) => { while (parent[k]) k = parent[k]; return k; };
 // a primeira camada: quem não vem de ninguém, ou só vem de um bebê que veio depois (PIKACHU, CLEFAIRY…; TOGETIC e LUCARIO não)
 const isFirst = (k) => W.other[k] !== "lendário" && (!parent[k] || (isBaby(parent[k]) && sp(k).dex !== sp(parent[k]).dex + 1));
-const firstOf = (k) => { while (!isFirst(k) && parent[k]) k = parent[k]; return k; };
+const stage = (k) => { let n = 0; while (!isFirst(k) && parent[k]) { k = parent[k]; n++; } return n; };
 const ends = (k) => family(k).filter((f) => !(kids[f] || []).length);
 const best = (k) => ends(k).filter((f) => f !== k).sort((a, b) => (pct(b) ?? 0) - (pct(a) ?? 0))[0];
 
@@ -230,7 +230,7 @@ function draw() {
           <header><h3>${kindName(p, k)}</h3><span class="muted small">${n ? `${n} de ${list.length} vagas` : "vazio: fica como está no jogo"}</span>${n ? `<button class="ghost wild-clear">Limpar</button>` : ""}</header>
           <div class="wild-slots">${list.map((s, i) => `<div class="wild-slot${s ? "" : " empty"}${s && auto[autoKey(p.id, k, i, s)] ? " auto" : ""}${k === kind && i === slot ? " on" : ""}" data-n="${i}" ${s ? 'draggable="true"' : ""} role="button" tabindex="0" aria-label="Vaga de ${W.rates[k][i]}%${s ? ": " + esc(sp(s).name) : ", vazia"}">
               <i>${W.rates[k][i]}%</i>${s ? `${icon(sp(s))}<span>${esc(sp(s).name)}${sum[s] > W.rates[k][i] ? `<small>ao todo ${sum[s]}%</small>` : ""}</span>${auto[autoKey(p.id, k, i, s)] ? `<button class="wild-ok" title="Manter esta sugestão" aria-label="Manter ${esc(sp(s).name)}">✓</button>` : ""}<button class="wild-x" aria-label="Tirar ${esc(sp(s).name)}">✕</button>` : `<span class="muted">vazia</span>`}</div>`).join("")}</div>
-          ${now.length ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${now.map((s) => `<span title="${esc(sp(s)?.name || key(s))}">${sp(s) ? icon(sp(s), 24) : esc(key(s))}</span>`).join("")}<button class="ghost wild-use" title="Os evoluídos entram como a primeira forma">Usar estes</button></div>` : ""}
+          ${now.length ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${now.map((s) => `<span title="${esc(sp(s)?.name || key(s))}">${sp(s) ? icon(sp(s), 24) : esc(key(s))}</span>`).join("")}<button class="ghost wild-use" title="Põe nas vagas os mesmos de hoje">Usar estes</button></div>` : ""}
         </section>`;
     }).join("");
     el.innerHTML = `<div class="wild">
@@ -251,7 +251,8 @@ function draw() {
           <input id="w-q" placeholder="Procurar pelo nome ou número" value="${esc(F.q)}">
           <select id="w-type" aria-label="Tipo"><option value="">Todos os tipos</option>${ui.types.map((t) => `<option ${t === F.type ? "selected" : ""}>${t}</option>`).join("")}</select>
           <select id="w-gen" aria-label="Geração"><option value="">Todas as gerações</option>${[1, 2, 3, 4].map((g) => `<option value="${g}" ${+F.gen === g ? "selected" : ""}>Geração ${g}</option>`).join("")}</select>
-          <select id="w-sort" aria-label="Ordem">${[["end", "Vitórias da forma final"], ["own", "Vitórias da 1ª forma"], ["weak", "Mais fracos primeiro"], ["dex", "Número"]].map(([v, t]) => `<option value="${v}" ${v === F.sort ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select id="w-form" aria-label="Formas">${[["", "Todas as formas"], ["first", "Só a primeira forma"], ["evolved", "Só as evoluções"]].map(([v, t]) => `<option value="${v}" ${v === F.form ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select id="w-sort" aria-label="Ordem">${[["end", "Vitórias da forma final"], ["own", "Vitórias dele mesmo"], ["weak", "Mais fracos primeiro"], ["dex", "Número"]].map(([v, t]) => `<option value="${v}" ${v === F.sort ? "selected" : ""}>${t}</option>`).join("")}</select>
           <label class="small"><input type="checkbox" id="w-missing" ${F.missing ? "checked" : ""}> Só os ${miss.length} ainda sem lugar</label>
         </div>
         <div class="wild-list"></div>
@@ -265,12 +266,19 @@ function drawList(where, miss) {
     const { el, esc, icon, typeChip, G } = ui, q = F.q.trim().toUpperCase(), lost = new Set(miss);
     const genOf = (d) => (d <= 151 ? 1 : d <= 251 ? 2 : d <= 386 ? 3 : 4);
     const end = (k) => pct(best(k) || k) ?? 0;
-    const list = Object.keys(G.E.species).filter((k) => isFirst(k) && (!F.missing || lost.has(k)) && (!F.gen || genOf(sp(k).dex) === +F.gen)
-        && family(k).some((f) => (!q || sp(f).name.toUpperCase().includes(q) || String(sp(f).dex) === q) && (!F.type || sp(f).types.includes(F.type))));
-    list.sort({ end: (a, b) => end(b) - end(a), own: (a, b) => (pct(b) ?? 0) - (pct(a) ?? 0), weak: (a, b) => end(a) - end(b), dex: (a, b) => sp(a).dex - sp(b).dex }[F.sort]);
+    // o nome acha a família inteira; o tipo é o do próprio Pokémon (ou, só com as primeiras formas na lista, o de quem ele vira)
+    const named = (f) => !q || sp(f).name.toUpperCase().includes(q) || String(sp(f).dex) === q, typed = (f) => !F.type || sp(f).types.includes(F.type);
+    const kin = (k) => family(rootOf(k));
+    const lostRoots = new Set([...lost].map(rootOf));
+    const list = Object.keys(G.E.species).filter((k) => W.other[k] !== "lendário" && (!F.form || isFirst(k) === (F.form === "first")) && (!F.missing || lostRoots.has(rootOf(k)))
+        && (!F.gen || genOf(sp(k).dex) === +F.gen) && kin(k).some(named) && (F.form === "first" ? family(k).some(typed) : typed(k)));
+    // (empatados ficam por família, da primeira forma à última)
+    const tie = (a, b) => sp(rootOf(a)).dex - sp(rootOf(b)).dex || stage(a) - stage(b) || sp(a).dex - sp(b).dex;
+    const by = { end: (a, b) => end(b) - end(a), own: (a, b) => (pct(b) ?? 0) - (pct(a) ?? 0), weak: (a, b) => end(a) - end(b), dex: (a, b) => sp(a).dex - sp(b).dex }[F.sort];
+    list.sort((a, b) => by(a, b) || tie(a, b));
     el.querySelector(".wild-list").innerHTML = list.map((k) => {
         const b = best(k), used = [...(where[k] || [])];
-        const notes = [W.other[k] ? `já vem de ${W.other[k]}` : "", used.length ? `em ${used.slice(0, 3).join(", ")}${used.length > 3 ? ` e mais ${used.length - 3}` : ""}` : ""].filter(Boolean).join(" · ");
+        const notes = [isFirst(k) ? "" : `evolui de ${sp(parent[k]).name}`, W.other[k] ? `já vem de ${W.other[k]}` : "", used.length ? `em ${used.slice(0, 3).join(", ")}${used.length > 3 ? ` e mais ${used.length - 3}` : ""}` : ""].filter(Boolean).join(" · ");
         return `<button class="wild-mon${used.length ? " used" : ""}" data-k="${k}" draggable="true">${icon(sp(k))}<span><strong>${esc(sp(k).name)}</strong> ${badge(k)}${b ? `<small>→ ${esc(sp(b).name)} ${badge(b)}</small>` : ""}${notes ? `<small class="muted">${esc(notes)}</small>` : ""}</span><div class="pick-types">${[...new Set(sp(k).types)].map(typeChip).join("")}</div></button>`;
     }).join("") || '<p class="muted pad">Nenhum Pokémon com esses filtros.</p>';
     for (const b of el.querySelectorAll(".wild-mon")) {
@@ -292,6 +300,7 @@ function wire(where, miss) {
     filter("w-q", "oninput", "q", (t) => t.value);
     filter("w-type", "onchange", "type", (t) => t.value);
     filter("w-gen", "onchange", "gen", (t) => t.value);
+    filter("w-form", "onchange", "form", (t) => t.value);
     filter("w-sort", "onchange", "sort", (t) => t.value);
     filter("w-missing", "onchange", "missing", (t) => t.checked);
     for (const sec of el.querySelectorAll(".wild-sec")) {
@@ -302,7 +311,7 @@ function wire(where, miss) {
         if (use) use.onclick = (e) => {
             e.stopPropagation();
             kind = k; slot = -1;
-            toast("Entraram os de hoje, na primeira forma.", "Desfazer", edit(() => setSlots(id, k, place().now[k].map((s) => (sp(s) ? firstOf(s) : "")))));
+            toast("Entraram os de hoje.", "Desfazer", edit(() => setSlots(id, k, place().now[k].map((s) => (sp(s) ? s : "")))));
         };
         for (const s of sec.querySelectorAll(".wild-slot")) {
             const i = +s.dataset.n;

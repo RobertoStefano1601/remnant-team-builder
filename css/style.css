@@ -514,7 +514,7 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-now .wild-use { margin-left: 6px; }
 .wild-pick { display: flex; flex-direction: column; }
 .wild-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
-.wild-filters input:not([type]), .wild-filters #w-sort, .wild-filters label { grid-column: 1 / -1; }
+.wild-filters input:not([type]), .wild-filters #w-sort, .wild-filters #w-form, .wild-filters label { grid-column: 1 / -1; }
 .wild-filters select { min-width: 0; font-size: 13px; }
 .wild-list { overflow: auto; padding: 8px; display: grid; gap: 4px; min-height: 0; }
 .wild-mon { display: flex; align-items: center; gap: 8px; background: var(--panel2); color: var(--text); border: 1px solid transparent; text-align: left; font-weight: 400; font-size: 13px; padding: 5px 8px; }
