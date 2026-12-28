@@ -491,6 +491,7 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-place em.some { color: var(--amber); } .wild-place em.full { color: var(--green); }
 .wild-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .wild-head h2 { margin: 0; font-size: 22px; }
+.wild-points { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; }
 .wild-help { margin: 8px 0 12px; line-height: 1.45; max-width: 75ch; }
 .wild-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; cursor: pointer; }
 .wild-sec.on { border-color: var(--accent); }

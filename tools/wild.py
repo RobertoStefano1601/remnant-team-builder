@@ -36,6 +36,7 @@ def main():
     now = {e["map"]: e for e in group["encounters"]}
     secs = {s["id"]: s.get("name", "") for s in json.loads(read("src/data/region_map/region_map_sections.json"))["map_sections"]}
     fish = rates["fishing_mons"]
+    points = {m: [int(a), int(b)] for m, a, b in re.findall(r"\{(MAP_\w+), (\d+), (\d+)\}", read("src/data/remnant_wild_points.h"))}
     # (não existe OLD ROD no Remnant: as duas vagas dela eu completo na hora de pôr no jogo)
     sections = {"m": [["mato", "land_mons", 0, 12]], "s": [["surf", "water_mons", 0, 5]],
                 "p": [["good", "fishing_mons", 2, 5], ["super", "fishing_mons", 5, 10]]}
@@ -48,7 +49,7 @@ def main():
             for key, field, a, b in sections[k]:
                 have[key] = [x["species"] for x in e[field]["mons"][a:b]] if field in e else []
         title = secs[m["region_map_section"]]
-        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have,
+        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": points.get(m["id"], [0, 0]),
                        "indoor": m["map_type"] in ("MAP_TYPE_UNDERGROUND", "MAP_TYPE_INDOOR")})
     species = json.load(open(os.path.join(os.path.dirname(OUT), "engine.json")))["species"]
     other = {k: "lendário" for k, s in species.items() if s["dex"] in LEGENDS}

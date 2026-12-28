@@ -1,15 +1,16 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=57";
+import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=58";
 
-const STORE = "remnant-wild-v1";
+const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
 const KINDS = { mato: "Mato", surf: "Surf", good: "Pesca · GOOD ROD", super: "Pesca · SUPER ROD" };
 const SHORT = { mato: "mato", surf: "surf", good: "good rod", super: "super rod" };
 
 let W = null, wins = null, loading = null, ui = null;
 let plan = {}, at = 0, kind = "", slot = -1;                          // plan[lugar][seção] = as vagas, na ordem das chances ("" = vazia)
+let pts = {};                                                      // pts[lugar] = [de, até]: os pontos de árvore, só onde mudou
 let F = { q: "", type: "", gen: "", sort: "end", missing: false };
 let parent, kids;
 
@@ -21,7 +22,12 @@ const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : KINDS[k]);
 const slotsOf = (id, k) => plan[id]?.[k] || W.rates[k].map(() => "");
 const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
-const save = () => localStorage.setItem(STORE, JSON.stringify(plan));
+const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); };
+const pointsOf = (p) => pts[p.id] || p.points;
+function setPoints(p, a, b) {
+    if (a === p.points[0] && b === p.points[1]) delete pts[p.id];
+    else pts[p.id] = [a, b];
+}
 
 // ---- as famílias
 const isBaby = (k) => W.other[k] === "ovo";
@@ -45,7 +51,7 @@ function missingOnes(where) {
 }
 
 // ---- mexer
-function edit(fn) { const before = JSON.stringify(plan); fn(); save(); draw(); return () => { plan = JSON.parse(before); save(); draw(); }; }
+function edit(fn) { const before = JSON.stringify([plan, pts]); fn(); save(); draw(); return () => { [plan, pts] = JSON.parse(before); save(); draw(); }; }
 function setSlots(id, k, list) {
     (plan[id] ||= {})[k] = list;
     if (!list.some(Boolean)) delete plan[id][k];
@@ -65,8 +71,9 @@ function toText(where) {
     const out = [HEAD, "# chance de cada vaga e quem aparece nela; \"-\" é uma vaga vazia", ""];
     for (const p of W.places) {
         const ks = kindsOf(p).filter((k) => filled(p.id, k));
-        if (!ks.length) continue;
+        if (!ks.length && !pts[p.id]) continue;
         out.push(`${p.name}${p.note ? ` (${p.note})` : ""} [${p.id}]`);
+        if (pts[p.id]) out.push(`  pontos: ${pts[p.id][0]} a ${pts[p.id][1]}`);
         for (const k of ks) out.push(`  ${SHORT[k]}: ` + slotsOf(p.id, k).map((s, i) => `${W.rates[k][i]}% ${s ? key(s) : "-"}`).join(", "));
         out.push("");
     }
@@ -76,12 +83,20 @@ function toText(where) {
 }
 function fromText(text) {
     if (!text.includes(HEAD)) throw new Error("não é um texto da aba Selvagens");
-    const next = {}, bad = [];
+    const next = {}, points = {}, bad = [];
     let p = null;
     for (const line of text.split(/\r?\n/)) {
         if (/^\s*#/.test(line) || !line.trim() || line.includes(HEAD)) continue;
         const h = /\[(\w+)\]\s*$/.exec(line);
         if (h) { p = W.places.find((x) => x.id === h[1]); if (!p) bad.push(h[1]); continue; }
+        const n = /^\s*pontos:\s*(\d+)\s*a\s*(\d+)\s*$/.exec(line);
+        if (n) {
+            const a = +n[1], b = +n[2];
+            if (!p) continue;
+            if (a > b || b > MAX_PTS) bad.push(line.trim());
+            else points[p.id] = [a, b];
+            continue;
+        }
         const m = /^\s*([\w ]+?):\s*(.*)$/.exec(line), k = m && Object.keys(SHORT).find((x) => SHORT[x] === m[1]);
         if (!p || !k || !kindsOf(p).includes(k)) continue;
         const names = m[2].split(",").map((s) => s.trim().replace(/^\d+%\s*/, ""));
@@ -93,10 +108,10 @@ function fromText(text) {
             return "";
         });
     }
-    return { next, bad };
+    return { next: { plan: next, points }, bad };
 }
 const exportText = () => exportDialog(ui, "selvagens", toText(whereIs()));
-const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next; }));
+const importText = () => importDialog(ui, "selvagens", fromText, (next) => edit(() => { plan = next.plan; pts = next.points; }));
 
 // ---- a tela
 function load() {
@@ -109,6 +124,7 @@ function load() {
             if (!(kids[e.from] ||= []).includes(e.to)) kids[e.from].push(e.to);
         }
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
+        try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
     }).catch((err) => { loading = null; throw err; });
 }
 
@@ -120,6 +136,7 @@ export function wildPanel(el, ctx) {
     load().then(() => ui.active() && draw(), (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os lugares: ${ui.esc(err.message)}</p>`; });
 }
 
+const numbers = (on) => Array.from({ length: MAX_PTS + 1 }, (_, i) => `<option ${i === on ? "selected" : ""}>${i}</option>`).join("");
 const badge = (k) => `<b class="wr" style="--w:${color(pct(k))}">${pct(k) ?? "?"}%</b>`;
 
 function draw() {
@@ -150,6 +167,10 @@ function draw() {
         <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div>
           <div class="actions"><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
+        <div class="wild-points"><strong>Pontos de árvore</strong>
+          <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
+          <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
+          <span class="muted small">${pts[p.id] ? `no jogo hoje: ${p.points[0]} a ${p.points[1]}` : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? '<button class="ghost" id="w-pts-back">Voltar ao do jogo</button>' : ""}</div>
         ${sections}
       </div>
       <aside class="wild-pick">
@@ -188,8 +209,11 @@ function drawList(where, miss) {
 function wire(where, miss) {
     const { el, $, toast } = ui, id = place().id;
     for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; kind = ""; slot = -1; draw(); };
-    $("w-export").onclick = () => (Object.keys(plan).length ? exportText() : toast("Ponha pelo menos um Pokémon num lugar antes de exportar."));
+    $("w-export").onclick = () => (Object.keys(plan).length || Object.keys(pts).length ? exportText() : toast("Ponha pelo menos um Pokémon num lugar, ou mude os pontos de um, antes de exportar."));
     $("w-import").onclick = importText;
+    $("w-from").onchange = (e) => { const p = place(), a = +e.target.value; edit(() => setPoints(p, a, Math.max(a, pointsOf(p)[1]))); };
+    $("w-to").onchange = (e) => { const p = place(), b = +e.target.value; edit(() => setPoints(p, Math.min(b, pointsOf(p)[0]), b)); };
+    if ($("w-pts-back")) $("w-pts-back").onclick = () => edit(() => { delete pts[place().id]; });
     const filter = (i, ev, f, get) => { $(i)[ev] = (e) => { F[f] = get(e.target); drawList(where, miss); el.querySelector(".wild-list").scrollTop = 0; }; };
     filter("w-q", "oninput", "q", (t) => t.value);
     filter("w-type", "onchange", "type", (t) => t.value);
