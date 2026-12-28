@@ -237,6 +237,9 @@ def store(tab, data):
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=SITE, **k)
     def log_message(self, *a): pass
+    def end_headers(self):                                # (o navegador sempre pergunta se mudou: nada de versão velha guardada)
+        if not any(b"cache-control" in h.lower() for h in getattr(self, "_headers_buffer", [])): self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
     def ours(self):                                       # (outra página aberta no navegador não pode ler nem escrever)
         ok = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}; o = self.headers.get("Origin")
         return self.headers.get("Host") in ok and (o is None or o.split("://")[-1] in ok)
