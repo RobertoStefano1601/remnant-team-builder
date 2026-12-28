@@ -218,7 +218,7 @@ function photo(p) {
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
         <img src="data/mapas/${p.id}.png?v=66" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
         <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
-      <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.${p.dark && kind !== "mato" ? ' <strong class="wild-dark">Água escura: no jogo de hoje ainda não dá para entrar nem pescar nela.</strong>' : ""}</figcaption></figure>`;
+      <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
 }
 
 function draw() {

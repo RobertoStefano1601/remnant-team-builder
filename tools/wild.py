@@ -21,7 +21,7 @@ JOURNEY = {
     "FALLOW a BARTER TOWN": [("Camp", "acampamento", "m"), ("Village", "", "sp"), ("Route1", "", "msp"), ("Market", "", "sp")],
     "BARTER TOWN a BALE TOWN": [("Route2", "fazendas", "msp"), ("FarmCity", "lagoa da fazenda", "sp")],
     "BALE TOWN a PAUPERA TOWN": [("Route3", "", "m"), ("Favela", "favela", "msp"), ("Favela_Cave", "caverna", "m"), ("Favela_Tunnel", "túnel", "msp")],
-    "PAUPERA TOWN a MAMMON TOWN": [("Route4", "cemitério", "msp"), ("Route5", "montanha", "msp"), ("Mine", "entrada", "m"), ("Mine_B1F", "subsolo", "m")],
+    "PAUPERA TOWN a MAMMON TOWN": [("Route4", "cemitério", "msp"), ("Route5", "montanha", "msp"), ("Mine", "entrada", "m"), ("Mine_B1F", "subsolo", "m"), ("MiningTown", "rio escuro", "sp")],
     "MAMMON TOWN a FILTERBUG": [("Route6", "poluída", "msp"), ("Sanitation", "", "sp")],
     "FILTERBUG a FLOWPOWER": [("Route7", "campo e rio", "msp"), ("PowerPlant", "lado de fora", "msp")],
     "FLOWPOWER a OMEGAI CITY": [("Route8", "elétrica", "msp")],
@@ -35,8 +35,8 @@ JOURNEY = {
     APART: [("SoiledLake", "embaixo de FILTERBUG", "msp"), ("StormCave", "pela ROUTE 8", "m"), ("CharredTower", "pela ROUTE 11", "m"), ("Fault", "embaixo da mina", "m")],
 }
 PLACES = [(area, *p) for area, ps in JOURNEY.items() for p in ps]
-# a água escura da mina: no jogo de hoje ela é sólida (nem surf nem pesca)
-DARK = {"Favela", "Route4", "Route5", "Route6"}
+# a água escura da mina (aberta no jogo em 2026-12-28, tools/remnant/dark_water.py)
+DARK = {"Favela", "Route4", "Route5", "Route6", "MiningTown"}
 # têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário e a mina da FORÇA
 SKIP = {"League", "Maelstrom", "Mine_B2F", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "MoralCity_Temple", "PortCity_Gym", "PortCity_Gym2",
         "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "PowerPlant_Turbines", "RiverCaves",
@@ -180,12 +180,12 @@ def main():
         e_, g, b = blocks(name, layouts, attrs, m)
         w = e_["width"]
         land = runs([x in tall and x not in surf and not v >> 10 & 3 for x, v in zip(b, g)], w)
-        water = runs([x in surf and x != "MB_WATERFALL" and (name in DARK or not v >> 10 & 3) for x, v in zip(b, g)], w)
+        water = runs([x in surf and x != "MB_WATERFALL" and not v >> 10 & 3 for x, v in zip(b, g)], w)
         where = {k: land if k == "mato" else water for k in have}
         assert all(where.values()), (name, "não tem", [k for k in where if not where[k]])
         photo("Remnant" + name, e_, g)
         level = points.get(m["id"], level)
-        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "guess": m["id"] not in points, "dark": name in DARK, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
+        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "guess": m["id"] not in points, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
                        "indoor": m["map_type"] in ("MAP_TYPE_UNDERGROUND", "MAP_TYPE_INDOOR")})
     ours = {name for _, name, _, _ in PLACES} | SKIP
     for d in sorted(os.listdir(os.path.join(GAME, "data/maps"))):

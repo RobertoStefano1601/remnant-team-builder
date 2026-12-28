@@ -499,7 +499,6 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-photo img, .wild-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .wild-photo path { fill: rgb(8 10 16 / .5); }
 .wild-photo figcaption { margin-top: 6px; }
-.wild-dark { color: var(--amber); font-weight: 600; }
 .wild-help { margin: 8px 0 12px; line-height: 1.45; max-width: 75ch; }
 .wild-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; cursor: pointer; }
 .wild-sec.on { border-color: var(--accent); }
