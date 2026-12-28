@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=59";
+import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=60";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -72,9 +72,8 @@ function put(species, k = kind, i = slot) {
 // Conta o tema do lugar (os tipos e os escolhidos à mão em tools/wild.py), a força da família conforme a altura do jogo,
 // quem ainda não tem lugar nenhum e quem já está em muitos
 const EMPTY_AREA = "Hoje sem nenhum (só se você quiser)";
-function suggest(ids) {
-    const inside = new Set(ids);
-    for (const p of W.places) if (inside.has(p.id)) for (const k of kindsOf(p)) {
+function suggest(p) {
+    for (const k of kindsOf(p)) {
         const list = slotsOf(p.id, k).map((s, i) => (s && auto[autoKey(p.id, k, i, s)] ? (delete auto[autoKey(p.id, k, i, s)], "") : s));
         setSlots(p.id, k, list);
     }
@@ -85,10 +84,10 @@ function suggest(ids) {
     const story = W.places.filter((p) => p.area !== EMPTY_AREA);
     // (os lugares à parte vêm no fim da lista, e é por essa altura que se chega neles)
     const height = (p) => Math.min(1, Math.max(0, story.indexOf(p)) / (story.length - 7));
-    const spots = W.places.filter((p) => inside.has(p.id)).flatMap((p) => kindsOf(p).map((k) => {
+    const spots = kindsOf(p).map((k) => {
         const list = [...slotsOf(p.id, k)];
         return { p, k, list, here: new Set(list.filter(Boolean)), free: list.filter((s) => !s).length, chosen: [], theme: p.theme[k], at: height(p) };
-    })).filter((s) => s.free);
+    }).filter((s) => s.free);
     const uses = {};
     for (const p of W.places) for (const k of kindsOf(p)) for (const s of new Set(slotsOf(p.id, k))) if (s) uses[s] = (uses[s] || 0) + 1;
     const lost = new Set(missingOnes(whereIs()));
@@ -102,18 +101,6 @@ function suggest(ids) {
         return (own ? 40 : 0) + (typed ? 22 : later ? 8 : 0) - Math.abs(rank[k] - s.at) * 30 + dice(s, k);
     };
     const take = (s, k) => { s.here.add(k); s.chosen.push(k); s.free--; uses[k] = (uses[k] || 0) + 1; };
-    // primeiro quem ainda não tem lugar, começando por quem tem menos onde ficar (num lugar só, até metade das vagas)
-    if (spots.length > 4) {
-        const wait = [...lost].filter((k) => rank[k] !== undefined).map((k) => [k, spots.filter((s) => fits(s, k) > -Infinity).length]).sort((a, b) => a[1] - b[1]);
-        for (const [k] of wait) {
-            let top = null, most = -Infinity;
-            for (const s of spots) {
-                const v = s.free ? fits(s, k) - s.chosen.length * 3 : -Infinity;
-                if (v > most) { most = v; top = s; }
-            }
-            if (top) { take(top, k); lost.delete(k); }
-        }
-    }
     for (const s of spots) while (s.free) {
         let top = null, most = -Infinity;
         for (const k of pool) {
@@ -142,11 +129,11 @@ function suggest(ids) {
     }
     return n;
 }
-function doSuggest(ids, where) {
+function doSuggest(p) {
     let n = 0;
     slot = -1;
-    const undo = edit(() => { n = suggest(ids); });
-    ui.toast(n ? `${n} vagas sugeridas ${where}.` : "Não há vaga vazia para sugerir.", "Desfazer", undo);
+    const undo = edit(() => { n = suggest(p); });
+    ui.toast(n ? `${n} vagas sugeridas em ${p.name}.` : "Não há vaga vazia para sugerir.", "Desfazer", undo);
 }
 
 // ---- o texto que vai e volta
@@ -251,7 +238,7 @@ function draw() {
         <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div>
           <div class="actions"><button id="w-suggest" class="ghost" title="Preenche as vagas vazias deste lugar">Sugerir</button><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
-        <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓. <button class="ghost" id="w-suggest-all">Sugerir em todos os lugares</button></p>
+        <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias deste lugar, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓.</p>
         <div class="wild-points"><strong>Pontos de árvore</strong>
           <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
           <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
@@ -296,8 +283,7 @@ function wire(where, miss) {
     for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; kind = ""; slot = -1; draw(); };
     $("w-export").onclick = () => (Object.keys(plan).length || Object.keys(pts).length ? exportText() : toast("Ponha pelo menos um Pokémon num lugar, ou mude os pontos de um, antes de exportar."));
     $("w-import").onclick = importText;
-    $("w-suggest").onclick = () => doSuggest([id], `em ${place().name}`);
-    $("w-suggest-all").onclick = () => doSuggest(W.places.filter((p) => p.area !== EMPTY_AREA).map((p) => p.id), "em todos os lugares");
+    $("w-suggest").onclick = () => doSuggest(place());
     $("w-from").onchange = (e) => { const p = place(), a = +e.target.value; edit(() => setPoints(p, a, Math.max(a, pointsOf(p)[1]))); };
     $("w-to").onchange = (e) => { const p = place(), b = +e.target.value; edit(() => setPoints(p, Math.min(b, pointsOf(p)[0]), b)); };
     if ($("w-pts-back")) $("w-pts-back").onclick = () => edit(() => { delete pts[place().id]; });
