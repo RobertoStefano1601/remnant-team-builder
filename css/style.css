@@ -546,3 +546,6 @@ button.wild-slot { color: var(--muted); justify-content: center; font-weight: 40
 .tr-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); cursor: default; }
 .tr-detail label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .tr-detail input, .tr-detail select { min-width: 0; width: 100%; font-size: 13px; }
+.sheet-state { align-self: center; color: var(--muted, #777); }
+.sheet-state.ok { color: #8fc985; }
+.sheet-state.excel, .sheet-state.off { color: #f0b070; }

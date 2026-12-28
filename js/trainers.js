@@ -1,12 +1,12 @@
 // A aba Treinadores: o time de cada um, lugar por lugar. Só os times que mudaram vão no texto exportado.
 // Os times de hoje vêm de data/game.json (tools/game.py); as vitórias, de data/ranking.json
-import { NATURES } from "./engine.js?v=60";
-import { getJson, winColor, exportDialog, importDialog } from "./share.js?v=60";
+import { NATURES } from "./engine.js?v=61";
+import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=61";
 
 const STORE = "remnant-trainers-v1";
 const HEAD = "REMNANT TREINADORES v1";
 
-let W = null, wins = null, ui = null, at = 0, moveBy = null, itemBy = null;
+let ready = false, W = null, wins = null, ui = null, at = 0, moveBy = null, itemBy = null;
 let plan = {};                                   // {treinador: [{sp, item, moves, nature, ability}]}
 let who = "", slot = -1;
 let F = { q: "", type: "", gen: "", sort: "win" };
@@ -19,7 +19,7 @@ const place = () => W.places[at];
 const idOf = (t) => t.ids[0];
 const team = (t) => plan[idOf(t)] || t.mons;
 const find = (id) => W.places.flatMap((p) => p.trainers).find((t) => idOf(t) === id);
-const save = () => localStorage.setItem(STORE, JSON.stringify(plan));
+const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); sheetSave("trainers"); };
 const label = (t) => `${t.cls} ${t.name}`.trim();
 const mean = (list) => { const v = list.map((m) => pct(m.sp)).filter((x) => x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; };
 
@@ -81,15 +81,17 @@ function fromText(text) {
 export function trainersPanel(el, ctx) {
     ui = ctx;
     ui.el = el;
-    if (W) return draw();
+    if (ready) return draw();
     el.innerHTML = '<p class="muted pad">Carregando os treinadores…</p>';
-    Promise.all([getJson("game.json"), getJson("ranking.json")]).then(([d, r]) => {
+    Promise.all([getJson("game.json"), getJson("ranking.json")]).then(async ([d, r]) => {
         W = { ...d, places: d.places.filter((p) => p.trainers.length) };
         wins = r.mons;
         moveBy = Object.fromEntries(Object.entries(ui.G.E.moves).map(([k, m]) => [m.name.toLowerCase(), k]));
         itemBy = Object.fromEntries(Object.values(W.items).map((i) => [i.name.toLowerCase(), i.name]));
         for (const t of W.places.flatMap((p) => p.trainers)) for (const m of t.mons) if (m.item) m.item = itemBy[m.item.toLowerCase()] || m.item;
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
+        await sheetOpen("trainers", ui, () => plan, (x) => { plan = x; save(); }, { on: () => ui.active() && !!ui.el.querySelector("#t-export"), draw });
+        ready = true;
         if (ui.active()) draw();
     }).catch((err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os treinadores: ${ui.esc(err.message)}</p>`; });
 }
@@ -128,7 +130,7 @@ function draw() {
     el.innerHTML = `<div class="wild">
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
-        <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions"><button id="t-export">Exportar</button><button id="t-import" class="ghost">Importar</button></div></div>
+        <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions">${sheetNote()}<button id="t-export">Exportar</button><button id="t-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Clique num Pokémon do time para trocar ou mexer nele, ou em "mais um" para pôr outro, e escolha na lista. O treinador que você não mexer continua igual. A porcentagem é a de vitórias do Pokémon no ranking do site.</p>
         ${cards}
         <datalist id="tr-items">${Object.values(W.items).filter((i) => ["Segurar", "Mega", "Berries"].includes(i.cat)).map((i) => `<option value="${esc(i.name)}">`).join("")}</datalist>

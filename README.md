@@ -86,6 +86,14 @@ e abrir http://localhost:8000.
 
 O site é estático (GitHub Pages): a senha só esconde a tela, não protege nada. Quem abrir o código consegue ver tudo.
 
+### Tudo numa planilha do projeto
+
+Dois cliques em `Abrir Remnant.command` (ou `python3 tools/planilha.py`) abrem o site no computador salvando em
+`pokemon-remnant/docs/remnant/jogo.xlsx`: Selvagens, Pontos de árvore, Itens e TMs e Treinadores. O que muda no site vai para ela
+sozinho; o que muda nela no Excel (coluna "Novo") entra no site quando a janela volta à frente. Com ela aberta no Excel o site
+espera para salvar. `jogo_antes.xlsx` é a cópia de antes da última mudança feita fora do site. No site publicado não há planilha:
+lá fica no navegador, com Exportar e Importar.
+
 ### Itens e TMs, Treinadores
 
 `js/items.js` e `js/trainers.js` mudam o que está no jogo e exportam só as mudanças. Tudo vem de `data/game.json`; refazer quando

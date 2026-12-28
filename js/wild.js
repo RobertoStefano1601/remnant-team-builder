@@ -1,14 +1,14 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=60";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=61";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
 const KINDS = { mato: "Mato", surf: "Surf", good: "Pesca · GOOD ROD", super: "Pesca · SUPER ROD" };
 const SHORT = { mato: "mato", surf: "surf", good: "good rod", super: "super rod" };
 
-let W = null, wins = null, loading = null, ui = null;
+let ready = false, W = null, wins = null, loading = null, ui = null;
 let plan = {}, at = 0, kind = "", slot = -1;                          // plan[lugar][seção] = as vagas, na ordem das chances ("" = vazia)
 let auto = {};                                                     // as vagas que o Sugerir preencheu e ninguém confirmou: "lugar:seção:vaga:espécie"
 let pts = {};                                                      // pts[lugar] = [de, até]: os pontos de árvore, só onde mudou
@@ -23,7 +23,7 @@ const kindName = (p, k) => (k === "mato" && p.indoor ? "Chão" : KINDS[k]);
 const slotsOf = (id, k) => plan[id]?.[k] || W.rates[k].map(() => "");
 const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
-const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); localStorage.setItem(STORE_AUTO, JSON.stringify(auto)); };
+const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); localStorage.setItem(STORE_AUTO, JSON.stringify(auto)); sheetSave("wild"); };
 const autoKey = (id, k, i, s) => `${id}:${k}:${i}:${s}`;
 const pointsOf = (p) => pts[p.id] || p.points;
 function setPoints(p, a, b) {
@@ -196,15 +196,16 @@ function load() {
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
         try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
         try { auto = JSON.parse(localStorage.getItem(STORE_AUTO)) || {}; } catch { auto = {}; }
+        return sheetOpen("wild", ui, () => ({ plan, pts, auto }), (d) => { ({ plan, pts, auto } = d); save(); }, { on: () => ui.active() && !!ui.el.querySelector(".wild-points"), draw });
     }).catch((err) => { loading = null; throw err; });
 }
 
 export function wildPanel(el, ctx) {
     ui = ctx;
     ui.el = el;
-    if (W) return draw();
+    if (W && ready) return draw();
     el.innerHTML = '<p class="muted pad">Carregando os lugares…</p>';
-    load().then(() => ui.active() && draw(), (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os lugares: ${ui.esc(err.message)}</p>`; });
+    load().then(() => { ready = true; if (ui.active()) draw(); }, (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os lugares: ${ui.esc(err.message)}</p>`; });
 }
 
 const numbers = (on) => Array.from({ length: MAX_PTS + 1 }, (_, i) => `<option ${i === on ? "selected" : ""}>${i}</option>`).join("");
@@ -236,7 +237,7 @@ function draw() {
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
         <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div>
-          <div class="actions"><button id="w-suggest" class="ghost" title="Preenche as vagas vazias deste lugar">Sugerir</button><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
+          <div class="actions">${sheetNote()}<button id="w-suggest" class="ghost" title="Preenche as vagas vazias deste lugar">Sugerir</button><button id="w-export">Exportar</button><button id="w-import" class="ghost">Importar</button></div></div>
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
         <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias deste lugar, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓.</p>
         <div class="wild-points"><strong>Pontos de árvore</strong>
