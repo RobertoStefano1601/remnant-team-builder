@@ -1,7 +1,7 @@
 // A aba Treinadores: o time de cada um, lugar por lugar. Só os times que mudaram vão no texto exportado.
 // Os times de hoje vêm de data/game.json (tools/game.py); as vitórias, de data/ranking.json
-import { NATURES } from "./engine.js?v=55";
-import { getJson, winColor, exportDialog, importDialog } from "./share.js?v=55";
+import { NATURES } from "./engine.js?v=56";
+import { getJson, winColor, exportDialog, importDialog } from "./share.js?v=56";
 
 const STORE = "remnant-trainers-v1";
 const HEAD = "REMNANT TREINADORES v1";

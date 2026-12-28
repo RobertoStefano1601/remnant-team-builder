@@ -116,7 +116,7 @@ def load_tms():
     by_name = {v["name"]: k for k, v in E["moves"].items()}
     wb = openpyxl.load_workbook(SHEET, read_only=True)
     place = {r[0]: r[7] for r in wb["Bons e raros"].iter_rows(min_row=3, values_only=True)}
-    # só os TMs que estão no jogo: os 50 de antes e, desde 28/12, os 95 melhores da última geração pelos sets do Smogon
+    # só os TMs que estão no jogo: os 50 de antes e, desde 28/12, os melhores pelos sets do Smogon, os clássicos e os do Radical Red
     out = {}
     for r in wb["Todos"].iter_rows(min_row=3, values_only=True):
         k = by_name[r[0]][5:]

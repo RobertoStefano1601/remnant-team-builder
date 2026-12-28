@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=55";
+import { getJson, winColor as color, exportDialog, importDialog } from "./share.js?v=56";
 
 const STORE = "remnant-wild-v1";
 const HEAD = "REMNANT SELVAGENS v1";
