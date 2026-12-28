@@ -1,10 +1,10 @@
 // A aba Itens e TMs: o que há no chão, de presente e à venda em cada lugar. Só o que mudou vai no texto exportado.
 // O jogo de hoje vem de data/game.json (tools/game.py)
-import { getJson, exportDialog, importDialog } from "./share.js?v=56";
+import { getJson, exportDialog, importDialog } from "./share.js?v=57";
 
 const STORE = "remnant-items-v1";
 const HEAD = "REMNANT ITENS v1";
-const CATS = ["TMs", "Segurar", "Mega", "Evolução", "Cura", "Berries", "Bolas", "Outros"];
+const CATS = ["TMs", "Tutores", "Segurar", "Mega", "Evolução", "Cura", "Berries", "Bolas", "Outros"];
 const CAT = { P: "Físico", S: "Especial", X: "Status" };
 const PLACE = { "Difícil": 0, "Médio": 1, "Não precisa": 3 };          // (o resto fica entre os dois)
 
@@ -14,10 +14,12 @@ let sel = { sec: "extra", i: -1 };               // sec: "spots", "extra" ou o i
 let F = { q: "", cat: "TMs", type: "", set: "", missing: false };
 
 const isTm = (k) => k.startsWith("ITEM_TM_");
-const move = (k) => ui.G.E.moves["MOVE_" + k.slice(8)];
-const known = (k) => !!(W.items[k] || W.tms[k]);
-const name = (k) => (isTm(k) ? "TM " + move(k).name : W.items[k]?.name || k.slice(5));
-const text = (k) => (isTm(k) ? move(k).desc : W.items[k]?.desc || "");
+const isTutor = (k) => k.startsWith("ITEM_TUTOR_");       // (não é item: alguém que ensina o golpe)
+const taught = (k) => isTm(k) || isTutor(k);
+const move = (k) => ui.G.E.moves["MOVE_" + k.slice(isTm(k) ? 8 : 11)];
+const known = (k) => !!(W.items[k] || W.tms[k] || W.tutors[k]);
+const name = (k) => (isTm(k) ? "TM " + move(k).name : isTutor(k) ? "Tutor de " + move(k).name : W.items[k]?.name || k.slice(5));
+const text = (k) => (taught(k) ? move(k).desc : W.items[k]?.desc || "");
 const place = () => W.places[at];
 const now = (s) => plan.spots[s.id] || s.item;                       // "-" = tirado
 const stock = (s) => plan.shops[s.id] || s.items;
@@ -43,6 +45,7 @@ function setStock(s, list) { if (list.join() === s.items.join()) delete plan.sho
 function setExtra(p, list) { if (list.length) plan.extra[p.map] = list; else delete plan.extra[p.map]; }
 function put(k, to = sel) {
     const p = place(), { sec, i } = to;
+    if (isTutor(k) && sec !== "extra") return ui.toast("Tutor é uma pessoa: clique antes na parte \"Novo aqui\".");
     if (sec === "spots") {
         if (i < 0) return ui.toast("Clique primeiro na vaga que você quer trocar.");
         sel = { sec, i: -1 };
@@ -64,7 +67,7 @@ function put(k, to = sel) {
 // ---- o texto que vai e volta
 const code = (k) => (k === "-" ? "-" : k.slice(5));
 function toText() {
-    const out = [HEAD, "# só o que mudou; \"-\" tira o item dali; \"novo\" é um item a mais naquele lugar", ""];
+    const out = [HEAD, "# só o que mudou; \"-\" tira o item dali; \"novo\" é um item a mais naquele lugar; TUTOR_ é alguém que ensina o golpe", ""];
     for (const p of W.places) {
         if (!changes(p)) continue;
         out.push(`${p.name} [${p.map}]`);
@@ -114,7 +117,7 @@ export function itemsPanel(el, ctx) {
 function slotHtml(k, i, sec, { label = "", was = "", x = true, note = null } = {}) {
     const { esc } = ui, gone = k === "-";
     return `<div class="wild-slot it-slot${gone ? " empty" : ""}${sel.sec === sec && sel.i === i ? " on" : ""}${was ? " changed" : ""}" data-n="${i}" role="button" tabindex="0" title="${gone ? "" : esc(text(k))}">
-        <span>${gone ? '<span class="muted">nada</span>' : esc(name(k))}<small>${esc(label)}${was ? `${label ? " · " : ""}era ${esc(was)}` : ""}</small>${note === null ? "" : `<input class="it-note" value="${esc(note)}" placeholder="Onde ou quem dá (opcional)" aria-label="Onde ou quem dá">`}</span>
+        <span>${gone ? '<span class="muted">nada</span>' : esc(name(k))}<small>${esc(label)}${was ? `${label ? " · " : ""}era ${esc(was)}` : ""}</small>${note === null ? "" : `<input class="it-note" value="${esc(note)}" placeholder="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"} (opcional)" aria-label="${isTutor(k) ? "Quem ensina e o que pede" : "Onde ou quem dá"}">`}</span>
         ${was ? `<button class="wild-x it-back" title="Voltar ao que está no jogo" aria-label="Voltar ao que está no jogo">↺</button>` : ""}${x && !gone ? `<button class="wild-x it-del" aria-label="Tirar ${esc(name(k))}">✕</button>` : ""}</div>`;
 }
 
@@ -131,7 +134,7 @@ function draw() {
     const spots = p.spots.length ? box("spots", "No chão e de presente", "clique numa vaga e depois no item que entra nela",
         grid(p.spots.map((s, i) => slotHtml(now(s), i, "spots", { label: s.kind === "presente" ? s.where : `${s.kind}, ${s.where}${s.n ? `, ${s.n} unidades` : ""}`, was: plan.spots[s.id] ? name(s.item) : "" })).join("")),
         p.spots.some((s) => plan.spots[s.id])) : "";
-    const extra = box("extra", "Itens novos aqui", "itens a mais: eu escolho o ponto do mapa, ou você escreve onde",
+    const extra = box("extra", "Novo aqui", "itens e tutores a mais: eu escolho o ponto do mapa, ou você escreve onde",
         extras(p).length ? grid(extras(p).map((x, i) => slotHtml(x.item, i, "extra", { note: x.note })).join("")) : '<p class="muted small it-none">Nenhum. Com esta parte marcada, clique num item da lista.</p>');
     const shops = p.shops.map((s) => box(s.id, s.name, `à venda, ${stock(s).length} itens`,
         stock(s).length ? grid(stock(s).map((k, i) => slotHtml(k, i, s.id, { label: s.prices && s.items.includes(k) ? `¥${s.prices[s.items.indexOf(k)].toLocaleString("pt-BR")}` : s.items.includes(k) ? "" : "novo na loja" })).join("")) : '<p class="muted small it-none">Loja vazia.</p>', plan.shops[s.id])).join("");
@@ -146,7 +149,7 @@ function draw() {
         <div class="wild-filters">
           <input id="i-q" placeholder="Procurar item ou golpe" value="${esc(F.q)}">
           <select id="i-cat" aria-label="Categoria"><option value="">Tudo</option>${CATS.map((c) => `<option ${c === F.cat ? "selected" : ""}>${c}</option>`).join("")}</select>
-          <select id="i-type" aria-label="Tipo do TM"><option value="">Todos os tipos</option>${ui.types.map((t) => `<option ${t === F.type ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select id="i-type" aria-label="Tipo do golpe"><option value="">Todos os tipos</option>${ui.types.map((t) => `<option ${t === F.type ? "selected" : ""}>${t}</option>`).join("")}</select>
           <select id="i-set" class="wide" aria-label="Quais TMs">${[["", "Todos os TMs do jogo"], ["good", "Só os bons e raros"], ["now", "Só os 50 de antes"]].map(([v, x]) => `<option value="${v}" ${v === F.set ? "selected" : ""}>${x}</option>`).join("")}</select>
           <label class="small"><input type="checkbox" id="i-missing" ${F.missing ? "checked" : ""}> Só os que não estão em lugar nenhum</label>
         </div>
@@ -159,14 +162,14 @@ function draw() {
 
 function drawList(where) {
     const { el, esc, typeChip } = ui, q = F.q.trim().toUpperCase();
-    const all = [...Object.keys(W.tms), ...Object.keys(W.items)];
-    const cat = (k) => (isTm(k) ? "TMs" : W.items[k].cat);
+    const all = [...Object.keys(W.tms), ...Object.keys(W.tutors), ...Object.keys(W.items)];
+    const cat = (k) => (isTm(k) ? "TMs" : isTutor(k) ? "Tutores" : W.items[k].cat);
     // (procurar pelo nome olha todas as categorias)
-    const list = all.filter((k) => (q ? name(k).toUpperCase().includes(q) : !F.cat || cat(k) === F.cat) && (!F.type || (isTm(k) && move(k).type === F.type)) && (!F.set || (isTm(k) && (F.set === "now" ? W.tms[k].now : W.tms[k].place in PLACE && W.tms[k].place !== "Não precisa"))) && (!F.missing || !where[k]));
-    list.sort((a, b) => CATS.indexOf(cat(a)) - CATS.indexOf(cat(b)) || (isTm(a) ? (PLACE[W.tms[a].place] ?? 2) - (PLACE[W.tms[b].place] ?? 2) || W.tms[b].gain - W.tms[a].gain : name(a).localeCompare(name(b))));
+    const list = all.filter((k) => (q ? name(k).toUpperCase().includes(q) : !F.cat || cat(k) === F.cat) && (!F.type || (taught(k) && move(k).type === F.type)) && (!F.set || (isTm(k) && (F.set === "now" ? W.tms[k].now : W.tms[k].place in PLACE && W.tms[k].place !== "Não precisa"))) && (!F.missing || !where[k]));
+    list.sort((a, b) => CATS.indexOf(cat(a)) - CATS.indexOf(cat(b)) || (isTm(a) ? (PLACE[W.tms[a].place] ?? 2) - (PLACE[W.tms[b].place] ?? 2) || W.tms[b].gain - W.tms[a].gain : isTutor(a) ? W.tutors[b].gain - W.tutors[a].gain : name(a).localeCompare(name(b))));
     el.querySelector(".wild-list").innerHTML = list.map((k) => {
-        const used = [...new Set(where[k] || [])], t = W.tms[k], m = t && move(k);
-        const info = t ? `${CAT[m.cat]}${m.cat !== "X" && m.power > 1 ? ` ${m.power}` : ""} · ${t.gain} famílias ganhariam${t.place === "Não precisa" ? " · quase todos já têm na árvore" : t.place ? ` · lugar ${t.place.toLowerCase()}` : ""}${t.weak ? " · o Smogon quase não usa" : ""}${t.now ? "" : " · TM novo"}` : text(k);
+        const used = [...new Set(where[k] || [])], t = W.tms[k] || W.tutors[k], m = t && move(k);
+        const info = t ? `${CAT[m.cat]}${m.cat !== "X" && m.power > 1 ? ` ${m.power}` : ""} · ${t.gain} famílias ganhariam${t.place === "Não precisa" ? " · quase todos já têm na árvore" : t.place ? ` · lugar ${t.place.toLowerCase()}` : ""}${t.weak ? " · o Smogon quase não usa" : ""}${t.now || isTutor(k) ? "" : " · TM novo"}` : text(k);
         return `<button class="wild-mon it-item${used.length ? " used" : ""}" data-k="${k}" draggable="true" title="${esc(text(k))}"><span><strong>${esc(t ? m.name : name(k))}</strong><small class="muted">${esc(info)}</small>${used.length ? `<small class="it-in">em ${esc(used.slice(0, 3).join(", "))}${used.length > 3 ? ` e mais ${used.length - 3}` : ""}</small>` : ""}</span>${t ? `<div class="pick-types">${typeChip(m.type)}</div>` : ""}</button>`;
     }).join("") || '<p class="muted pad">Nenhum item com esses filtros.</p>';
     for (const b of el.querySelectorAll(".it-item")) {

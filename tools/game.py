@@ -117,12 +117,14 @@ def load_tms():
     wb = openpyxl.load_workbook(SHEET, read_only=True)
     place = {r[0]: r[7] for r in wb["Bons e raros"].iter_rows(min_row=3, values_only=True)}
     # só os TMs que estão no jogo: os 50 de antes e, desde 28/12, os melhores pelos sets do Smogon, os clássicos e os do Radical Red
-    out = {}
+    tutors = [m[5:] for m in json.loads(read("src/data/pokemon/special_movesets.json"))["extraTutors"]]
+    out, taught = {}, {}
     for r in wb["Todos"].iter_rows(min_row=3, values_only=True):
         k = by_name[r[0]][5:]
+        if k in tutors: taught["ITEM_TUTOR_" + k] = {"trees": r[5], "gain": r[6], "place": ""}
         if k in tm_order: out["ITEM_TM_" + k] = [r[5], r[6], place.get(r[0], "") or ("Não precisa" if r[7] == "Não precisa" else "")]
     for k in tm_order: out.setdefault("ITEM_TM_" + k, [None, None, ""])
-    return {k: {"trees": a, "gain": b, "place": c, **({"now": 1} if tm_order.index(k[8:]) < 50 else {}), **({"weak": 1} if k[8:] in WEAK else {})} for k, (a, b, c) in out.items()}
+    return {k: {"trees": a, "gain": b, "place": c, **({"now": 1} if tm_order.index(k[8:]) < 50 else {}), **({"weak": 1} if k[8:] in WEAK else {})} for k, (a, b, c) in out.items()}, taught
 
 
 # ---- os treinadores
@@ -158,7 +160,7 @@ def load_trainers():
 
 
 def main():
-    items, tms, trainers = load_items(), load_tms(), load_trainers()
+    items, (tms, tutors), trainers = load_items(), load_tms(), load_trainers()
     groups = json.loads(read("data/maps/map_groups.json"))
     maps = sorted((n for g in groups["group_order"] for n in groups[g] if n.startswith("Remnant")), key=lambda n: place_of(n)[0])
     places, seen, odd = {}, set(), []
@@ -215,8 +217,8 @@ def main():
     alias = {k: next((a for a in (k[8:], k[8:].split("_")[0], k[8:] + "_NORMAL") if a in learn), None) for k in E["species"]}
     print("sem golpes:", [k for k, a in alias.items() if not a])
     learns = {k: sorted(num[m] for m in learn[a] if m in num) for k, a in alias.items() if a}
-    json.dump({"moves": names, "learns": learns, "items": items, "tms": tms, "places": out}, open(os.path.join(DATA, "game.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print(len(items), "itens,", len(tms), "TMs,", sum(len(p["spots"]) for p in out), "vagas,", sum(len(p["shops"]) for p in out), "lojas,",
+    json.dump({"moves": names, "learns": learns, "items": items, "tms": tms, "tutors": tutors, "places": out}, open(os.path.join(DATA, "game.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(len(items), "itens,", len(tms), "TMs,", len(tutors), "tutores,", sum(len(p["spots"]) for p in out), "vagas,", sum(len(p["shops"]) for p in out), "lojas,",
           sum(len(p["trainers"]) for p in out), "treinadores; fora da lista:", sorted(set(odd)))
     for p in out: print(p["name"], p["map"], len(p["spots"]), len(p["shops"]), len(p["trainers"]))
 
