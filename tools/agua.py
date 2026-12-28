@@ -56,13 +56,15 @@ def plan():
         assert {k: len(v) for k, v in out.get(p["id"], {}).items()} == need, (p["id"], need)
     for i, d in out.items():
         for k, v in d.items(): assert all(s in E for s in v) and len(set(v)) == len(v), (i, k)
+    out["RemnantMoralCity_Temple"] = {"mato": ["SPECIES_UNOWN"] * 12}      # (só ele no templo do MEW, pedido dele)
     return out
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["site"]:
     import hashlib
     p = plan(); v = hashlib.md5(json.dumps(p, sort_keys=True).encode()).hexdigest()[:8]
-    was = json.load(open(f"{SITE}/data/agua.json"))          # (a de antes vai junto: quem não mexeu nela recebe a nova)
+    import subprocess                                    # (a que está no ar vai junto: quem não mexeu nela recebe a nova)
+    was = json.loads(subprocess.check_output(["git", "show", "origin/main:data/agua.json"], cwd=SITE))
     if was["version"] == v: sys.exit("igual")
     json.dump({"version": v, "plan": p, "old": was["plan"]}, open(f"{SITE}/data/agua.json", "w"), separators=(",", ":")); print("data/agua.json", v)
 elif __name__ == "__main__":

@@ -93,7 +93,7 @@ function suggest(p) {
     const luck = {}, dice = (s, k) => (luck[`${s.p.id}${s.k}${k}`] ??= Math.random() * 10);
     const fits = (s, k) => {
         const own = s.theme.picks.includes(k), typed = s.theme.types.some((t) => sp(k).types.includes(t)), later = s.theme.types.some((t) => typesOf[k].has(t));
-        if ((!own && !typed && !later) || s.here.has(k) || k === "SPECIES_UNOWN") return -Infinity;
+        if ((!own && !typed && !later) || s.here.has(k) || (k === "SPECIES_UNOWN" && !own)) return -Infinity;
         if (!own && W.other[k]) return -Infinity;                                       // (os de ovo só entram onde foram escolhidos)
         if (s.k !== "mato") { if (!own && !s.theme.also.includes(k)) return -Infinity; }          // (peixe de mar fica no mar)
         else if (!own && (kids[k]?.length > 3 || (sp(k).types.includes("WATER") && !s.theme.types.includes("WATER")))) return -Infinity;

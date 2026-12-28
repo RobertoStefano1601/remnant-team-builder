@@ -35,13 +35,13 @@ JOURNEY = {
                          ("VictoryRoad_Cave1F", "2º andar, servidores", "m"), ("VictoryRoad_CaveB1F", "3º andar, átrio", "msp")],
     APART: [("Sanitation_Grotto", "gruta do mergulho", "msp"), ("Sanitation_Underwater", "fundo da gruta", "s"), ("SoiledLake", "embaixo de FILTERBUG", "msp"),
             ("StormShaft", "subida pela ROUTE 8", "m"), ("StormCave", "pela ROUTE 8", "m"), ("CharredTower", "pela ROUTE 11", "m"),
-            ("Mine_B2F", "2º subsolo, com STRENGTH", "m"), ("Fault", "embaixo da mina", "m")],
+            ("Mine_B2F", "2º subsolo, com STRENGTH", "m"), ("Fault", "embaixo da mina", "m"), ("MoralCity_Temple", "templo do MEW", "m")],
 }
 PLACES = [(area, *p) for area, ps in JOURNEY.items() for p in ps]
 # a água escura da mina (aberta no jogo em 2026-12-28, tools/remnant/dark_water.py)
 DARK = {"Favela", "Route4", "Route5", "Route6", "MiningTown"}
 # têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário
-SKIP = {"Capital_HQ", "Capital_HQ2F", "Capital_HQ3F", "Route7_PumpHouse", "Sanitation_Gym", "TechCity_VoltHall", "TechCity_VoltHall2F", "TechCity_VoltHall3F", "League", "Maelstrom", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "MoralCity_Temple", "PortCity_Gym", "PortCity_Gym2",
+SKIP = {"Capital_HQ", "Capital_HQ2F", "Capital_HQ3F", "Route7_PumpHouse", "Sanitation_Gym", "TechCity_VoltHall", "TechCity_VoltHall2F", "TechCity_VoltHall3F", "League", "Maelstrom", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "PortCity_Gym", "PortCity_Gym2",
         "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "PowerPlant_Turbines", "RiverCaves",
         "Route11_Incinerator", "Trench", "TrenchGrotto"}
 # o que combina com cada lugar, para o botão Sugerir: os tipos do chão e quem não pode faltar nele. Água: os da água doce ou do mar
@@ -83,6 +83,7 @@ THEMES = {
     "StormShaft": ("ELECTRIC ROCK", "VOLTORB MAGNEMITE SHINX ELECTRIKE ELEKID GEODUDE NOSEPASS"),
     "Mine_B2F": ("ROCK GROUND STEEL", "RHYHORN ONIX ARON LARVITAR BELDUM SHUCKLE MAWILE NOSEPASS SABLEYE GEODUDE"),
     "Sanitation_Grotto": ("WATER ROCK", "ZUBAT WOOPER PSYDUCK LUNATONE SABLEYE SHELLOS_WEST GEODUDE"),
+    "MoralCity_Temple": ("", "UNOWN"),       # (só ele, pedido dele)
     "StormCave": ("ELECTRIC", "ELECTRIKE MAGNEMITE VOLTORB ELECTABUZZ SHINX MAREEP PIKACHU"),
     "Fault": ("GROUND ROCK FIRE", "RHYHORN ONIX NUMEL SLUGMA TORKOAL GEODUDE LARVITAR TRAPINCH HIPPOPOTAS LUNATONE SOLROCK"),
     "RiverTunnel": ("ROCK GROUND", "ZUBAT GEODUDE WHISMUR DUNSPARCE DIGLETT NOSEPASS ONIX"),
