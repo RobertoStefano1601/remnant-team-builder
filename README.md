@@ -107,5 +107,5 @@ os itens, as lojas ou os treinadores mudarem no jogo (a planilha é a de `remnan
 python3 tools/game.py ../pokemon-remnant ../pokemon-remnant/docs/remnant/tms.xlsx
 ```
 
-As três abas de montar o jogo só aparecem para quem abre o site com `?jogo` no fim do endereço (o navegador lembra depois). É só
-para não estragar a surpresa de quem monta time: os dados ficam públicos no repositório.
+As três abas de montar o jogo só aparecem para quem entra com a senha do dono, que é outra. Quem já entrou com a senha comum troca
+abrindo o site com `?jogo` no fim do endereço. Como a outra, ela só esconde a tela: os dados ficam públicos no repositório.

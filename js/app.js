@@ -1,20 +1,21 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=63";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=63";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=63";
-import { battlePanel } from "./fight.js?v=63";
-import { wildPanel } from "./wild.js?v=63";
-import { itemsPanel } from "./items.js?v=63";
-import { trainersPanel } from "./trainers.js?v=63";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=64";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=64";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=64";
+import { battlePanel } from "./fight.js?v=64";
+import { wildPanel } from "./wild.js?v=64";
+import { itemsPanel } from "./items.js?v=64";
+import { trainersPanel } from "./trainers.js?v=64";
 
-// As abas de montar o jogo: só aparecem para quem abre o site com ?jogo no fim do endereço (o navegador lembra). Os dados são públicos como o resto
+// As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
-if (new URLSearchParams(location.search).has("jogo")) localStorage.setItem("remnant-maker", "1");
-const maker = !!localStorage.getItem("remnant-maker");
+localStorage.removeItem("remnant-maker");                          // (o jeito antigo, sem senha)
+let maker = false;
 
-// A senha só esconde a tela: o site é público e o código também (GitHub Pages)
+// As senhas só escondem a tela: o site é público, e o código e os dados também (GitHub Pages)
 let ITEMS = {};
 const PASS = "ec2c5736";        // hash curto da senha (FNV-1a)
+const OWNER = "c57ae641";       // o da senha do dono: abre também Selvagens, Itens e TMs e Treinadores
 const STORE = "remnant-team-v1";
 const CODE = "RMN1.";
 
@@ -33,7 +34,6 @@ const ITEM_NAMES = (k) => (k ? k.replace(/^ITEM_/, "").replace(/_/g, " ") : "");
 
 let G, team, selected = 0, selectedNode = 0, pending = null, popNode = -1;
 let view = (sessionStorage.getItem("remnant-view") || "build").replace("x1", "battle"), fichaOpen = false;
-if (MAKER[view] && !maker) view = "build";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -45,13 +45,21 @@ function shortHash(s) {
     return h.toString(16).padStart(8, "0");
 }
 
+function enter(as) {
+    maker = as === "dono";
+    if (MAKER[view] && !maker) view = "build";
+    boot();
+}
+
 function gate() {
-    if (sessionStorage.getItem("remnant-ok") === "1") return boot();
+    const ok = sessionStorage.getItem("remnant-ok");
+    if (ok === "dono" || (ok === "1" && !new URLSearchParams(location.search).has("jogo"))) return enter(ok);
     $("login-form").addEventListener("submit", (e) => {
         e.preventDefault();
-        if (shortHash($("login-pass").value) === PASS) {
-            sessionStorage.setItem("remnant-ok", "1");
-            boot();
+        const as = { [PASS]: "1", [OWNER]: "dono" }[shortHash($("login-pass").value)];
+        if (as) {
+            sessionStorage.setItem("remnant-ok", as);
+            enter(as);
         } else {
             $("login-error").hidden = false;
             $("login-pass").select();
