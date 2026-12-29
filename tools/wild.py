@@ -164,6 +164,8 @@ def photo(name, e, g):
     im.quantize(96, dither=Image.Dither.NONE).save(os.path.join(PHOTOS, name + ".png"), optimize=True)
 
 
+# onde só tem água, os pontos nunca ficam abaixo dos do jogador no ginásio 4, que libera o SURF (pedido dele): 3 do começo e 4 insígnias
+SURF_POINTS = 7
 LEGENDS = {144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, *range(377, 387), *range(480, 494)}
 
 
@@ -197,7 +199,9 @@ def main():
         assert all(where.values()), (name, "não tem", [k for k in where if not where[k]])
         photo("Remnant" + name, e_, g)
         level = points.get(m["id"], level)
-        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "guess": m["id"] not in points, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
+        least = 0 if "mato" in have else SURF_POINTS
+        assert level[0] >= least, (name, level)
+        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "least": least, "guess": m["id"] not in points, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
                        "indoor": m["map_type"] in ("MAP_TYPE_UNDERGROUND", "MAP_TYPE_INDOOR")})
     ours = {name for _, name, _, _ in PLACES} | SKIP
     for d in sorted(os.listdir(os.path.join(GAME, "data/maps"))):

@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=72";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=73";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", STORE_WATER = "remnant-wild-water-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -25,8 +25,9 @@ const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
 const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); localStorage.setItem(STORE_AUTO, JSON.stringify(auto)); sheetSave("wild"); };
 const autoKey = (id, k, i, s) => `${id}:${k}:${i}:${s}`;
-const pointsOf = (p) => pts[p.id] || p.points;
+const pointsOf = (p) => (pts[p.id]?.[0] >= p.least ? pts[p.id] : p.points);
 function setPoints(p, a, b) {
+    a = Math.max(a, p.least); b = Math.max(b, a);                  // (só água: nunca abaixo dos pontos do ginásio do SURF)
     if (a === p.points[0] && b === p.points[1]) delete pts[p.id];
     else pts[p.id] = [a, b];
 }
@@ -175,6 +176,7 @@ function fromText(text) {
             const a = +n[1], b = +n[2];
             if (!p) continue;
             if (a > b || b > MAX_PTS) bad.push(line.trim());
+            else if (a < p.least) bad.push(`${line.trim()} (${p.name}: só água, no mínimo ${p.least})`);
             else points[p.id] = [a, b];
             continue;
         }
@@ -233,7 +235,7 @@ export function wildPanel(el, ctx) {
     load().then(() => { ready = true; if (ui.active()) draw(); }, (err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os lugares: ${ui.esc(err.message)}</p>`; });
 }
 
-const numbers = (on) => Array.from({ length: MAX_PTS + 1 }, (_, i) => `<option ${i === on ? "selected" : ""}>${i}</option>`).join("");
+const numbers = (on, least) => Array.from({ length: MAX_PTS + 1 }, (_, i) => (i < least ? "" : `<option ${i === on ? "selected" : ""}>${i}</option>`)).join("");
 const badge = (k) => `<b class="wr" style="--w:${color(pct(k))}">${pct(k) ?? "?"}%</b>`;
 
 // a foto do mapa: acesa só onde fica a parte marcada
@@ -242,7 +244,7 @@ function photo(p) {
     const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
     const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
-        <img src="data/mapas/${p.id}.png?v=72" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <img src="data/mapas/${p.id}.png?v=73" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
         <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
       <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
 }
@@ -278,8 +280,8 @@ function draw() {
         <p class="muted small wild-help">Clique num Pokémon da lista para pôr na próxima vaga da parte marcada, ou arraste até a vaga. A mesma espécie pode ocupar várias. Vaga que sobrar vazia numa parte começada eu completo repetindo os que você pôs.</p>
         <p class="muted small wild-help"><strong>Sugerir</strong> preenche só as vagas vazias deste lugar, pelo tema e pela força. Marque ✓ nas sugestões que quer manter: clicar de novo troca as que ficaram sem ✓.</p>
         <div class="wild-points"><strong>Pontos de árvore</strong>
-          <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0])}</select></label>
-          <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1])}</select></label>
+          <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0], p.least)}</select></label>
+          <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1], p.least)}</select></label>
           <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? `<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>` : ""}</div>
         ${sections}
       </div>
