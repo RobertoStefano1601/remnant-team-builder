@@ -46,7 +46,7 @@ SHOPS = {
 FLOORS = {"B1F": "subsolo", "B2F": "2º subsolo", "Cave1F": "1º andar", "CaveB1F": "subsolo", "Grotto": "entrada", "Cave": "caverna", "Tunnel": "túnel", "Underwater": "debaixo d'água",
           "Works": "1º andar", "Works2F": "2º andar", "WorksB1F": "subsolo", "Incinerator": "ASHWORKS", "PumpHouse": "casa de bombas"}
 # quem o rival tem por parceiro vem de quem o jogador escolheu no acampamento
-PICK = {"TREECKO": "TYROGUE", "MUDKIP": "AZURILL", "TORCHIC": "MUNCHLAX"}
+PICK = {"TREECKO": "TYROGUE", "MUDKIP": "BUDEW", "TORCHIC": "MUNCHLAX"}
 
 secs = {s["id"]: s.get("name", "") for s in json.loads(read("src/data/region_map/region_map_sections.json"))["map_sections"]}
 layouts = {l["id"]: l for l in json.loads(read("data/layouts/layouts.json"))["layouts"] if l.get("id")}
