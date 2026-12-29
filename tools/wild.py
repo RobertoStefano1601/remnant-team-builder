@@ -23,7 +23,7 @@ JOURNEY = {
     "BALE TOWN a PAUPERA TOWN": [("Route3", "", "m"), ("Favela", "favela", "msp"), ("Favela_Cave", "caverna", "m"), ("Favela_Tunnel", "túnel", "msp")],
     "PAUPERA TOWN a MAMMON TOWN": [("Route4", "cemitério", "msp"), ("Route5", "montanha", "msp"), ("Mine", "entrada", "m"), ("Mine_B1F", "subsolo", "m"), ("MiningTown", "rio escuro", "sp")],
     "MAMMON TOWN a FILTERBUG": [("Route6", "poluída", "msp"), ("Sanitation", "", "sp")],
-    "FILTERBUG a FLOWPOWER": [("Route7", "campo e rio", "msp"), ("PowerPlant", "lado de fora", "msp")],
+    "FILTERBUG a FLOWPOWER": [("Route7", "campo e rio", "msp"), ("PowerPlant", "lado de fora", "msp"), ("PowerPlant_Turbines", "sala das turbinas", "m")],
     "FLOWPOWER a OMEGAI CITY": [("Route8", "elétrica", "msp")],
     "OMEGAI CITY a ALLOYALTY": [("Route9", "", "msp"), ("Metalworks_Works", "1º andar, aço", "m"), ("Metalworks_Works2F", "2º andar, fogo", "m"),
                                 ("Metalworks_WorksB1F", "subsolo, gelo", "m"), ("RiverTunnel", "da ROUTE 6 a ALLOYALTY", "m")],
@@ -42,7 +42,7 @@ PLACES = [(area, *p) for area, ps in JOURNEY.items() for p in ps]
 DARK = {"Favela", "Route4", "Route5", "Route6", "MiningTown"}
 # têm chão ou água que dariam selvagem, mas não são lugar disso: ginásios, prédios, chafariz, salas de lendário
 SKIP = {"Capital_HQ", "Capital_HQ2F", "Capital_HQ3F", "Route7_PumpHouse", "Sanitation_Gym", "TechCity_VoltHall", "TechCity_VoltHall2F", "TechCity_VoltHall3F", "League", "Maelstrom", "MiningTown_Gym", "MiningTown_GymB2F", "MiningTown_GymB3F", "PortCity_Gym", "PortCity_Gym2",
-        "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "PowerPlant_Turbines", "RiverCaves",
+        "PortCity_Gym3", "PortCity_Gym4", "PortCity_GymBridge", "PortCity_Wreck", "PowerPlant_Control", "RiverCaves",
         "Route11_Incinerator", "Trench", "TrenchGrotto"}
 # o que combina com cada lugar, para o botão Sugerir: os tipos do chão e quem não pode faltar nele. Água: os da água doce ou do mar
 THEMES = {
@@ -60,6 +60,7 @@ THEMES = {
     "Route6": ("POISON", "EKANS SEVIPER ZANGOOSE SKORUPI GULPIN GRIMER KOFFING STUNKY VENONAT CROAGUNK"),
     "Route7": ("GRASS BUG", "BELLSPROUT EXEGGCUTE TANGELA VENONAT SUNKERN SHROOMISH PARAS VOLBEAT ILLUMISE YANMA FARFETCHD"),
     "PowerPlant": ("ELECTRIC", "MAREEP PACHIRISU MAGNEMITE VOLTORB PIKACHU ELECTRIKE SHINX PORYGON DITTO PLUSLE MINUN"),
+    "PowerPlant_Turbines": ("ELECTRIC STEEL", "VOLTORB MAGNEMITE BRONZOR PACHIRISU PLUSLE MINUN ELECTABUZZ PORYGON DITTO MAREEP"),
     "Route8": ("ELECTRIC", "ELECTRIKE SHINX MAGNEMITE VOLTORB PIKACHU PLUSLE MINUN MAREEP ELECTABUZZ PACHIRISU"),
     "Metalworks_Works": ("STEEL", "MAGNEMITE ARON BRONZOR MAWILE SKARMORY PINECO NOSEPASS ONIX BELDUM SCYTHER GEODUDE"),
     "Metalworks_Works2F": ("FIRE", "SLUGMA NUMEL GROWLITHE PONYTA VULPIX HOUNDOUR TORKOAL MAGMAR"),
