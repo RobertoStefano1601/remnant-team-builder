@@ -164,7 +164,7 @@ def photo(name, e, g):
     im.quantize(96, dither=Image.Dither.NONE).save(os.path.join(PHOTOS, name + ".png"), optimize=True)
 
 
-# onde só tem água, os pontos nunca ficam abaixo dos do jogador no ginásio 4, que libera o SURF (pedido dele): 3 do começo e 4 insígnias
+# na água (surf, mergulho e pesca) os pontos nunca ficam abaixo dos do jogador no ginásio 4, que libera o SURF (pedido dele): 3 do começo e 4 insígnias
 SURF_POINTS = 7
 LEGENDS = {144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251, *range(377, 387), *range(480, 494)}
 
@@ -222,7 +222,7 @@ def main():
     for s in line: other[s] = "inicial"
     assert not [p["id"] for p in places if any(other.get(s) == "inicial" for v in p["now"].values() for s in v)]
     assert all(k in species for k in other), [k for k in other if k not in species]
-    out = {"rates": {"mato": rates["land_mons"], "surf": rates["water_mons"], "good": fish[2:5], "super": fish[5:10]}, "places": places, "other": other}
+    out = {"surfPoints": SURF_POINTS, "rates": {"mato": rates["land_mons"], "surf": rates["water_mons"], "good": fish[2:5], "super": fish[5:10]}, "places": places, "other": other}
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(len(places), "lugares,", len(other), "conseguidos de outro jeito")
 

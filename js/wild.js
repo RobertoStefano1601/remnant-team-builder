@@ -25,6 +25,7 @@ const filled = (id, k) => (plan[id]?.[k] || []).filter(Boolean).length;
 const pct = (k) => wins[k]?.rank?.[0]?.[1];
 const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); localStorage.setItem(STORE_PTS, JSON.stringify(pts)); localStorage.setItem(STORE_AUTO, JSON.stringify(auto)); sheetSave("wild"); };
 const autoKey = (id, k, i, s) => `${id}:${k}:${i}:${s}`;
+const waterPoints = (p) => pointsOf(p).map((n) => Math.max(n, W.surfPoints));      // (na água nunca menos que os do ginásio do SURF)
 const pointsOf = (p) => (pts[p.id]?.[0] >= p.least ? pts[p.id] : p.points);
 function setPoints(p, a, b) {
     a = Math.max(a, p.least); b = Math.max(b, a);                  // (só água: nunca abaixo dos pontos do ginásio do SURF)
@@ -282,7 +283,7 @@ function draw() {
         <div class="wild-points"><strong>Pontos de árvore</strong>
           <label>de <select id="w-from" aria-label="Mínimo de pontos">${numbers(pointsOf(p)[0], p.least)}</select></label>
           <label>a <select id="w-to" aria-label="Máximo de pontos">${numbers(pointsOf(p)[1], p.least)}</select></label>
-          <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? `<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>` : ""}</div>
+          <span class="muted small">${pts[p.id] ? `${p.guess ? "sugestão" : "no jogo hoje"}: ${p.points[0]} a ${p.points[1]}` : p.guess ? "sugestão, igual ao lugar anterior" : "como está no jogo"}${pointsOf(p)[1] >= 8 ? " · aqui o selvagem pode vir com MASTERY" : ""}</span>${pts[p.id] ? `<button class="ghost" id="w-pts-back">${p.guess ? "Voltar à sugestão" : "Voltar ao do jogo"}</button>` : ""}${!p.least && ks.length > 1 && pointsOf(p)[0] < W.surfPoints ? `<span class="muted small wild-water">Só no ${p.indoor ? "chão" : "mato"}. Na água: ${waterPoints(p)[0]}${waterPoints(p)[1] > waterPoints(p)[0] ? ` a ${waterPoints(p)[1]}` : ""}, os pontos de quem já tem o SURF.</span>` : ""}</div>
         ${sections}
       </div>
       <aside class="wild-pick">
