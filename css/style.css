@@ -554,6 +554,12 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-mon.it-item .it-in { color: var(--green); }
 .wild-filters select.wide { grid-column: 1 / -1; }
 .tr-card header { flex-wrap: wrap; }
+.tr-idea { margin: 2px 0 8px; font-size: 14px; }
+.tr-tag.hard { color: var(--red, #f08070); }
+.tr-card .tr-mon { height: auto; min-height: 46px; padding: 5px 2px 5px 8px; align-items: flex-start; }
+.tr-card .tr-mon small { white-space: normal; line-height: 1.35; }
+.tr-card .tr-special { color: var(--green); }
+.tr-card .tr-special:empty { display: none; }
 .tr-tag { font-size: 11px; color: var(--amber); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 button.wild-slot { color: var(--muted); justify-content: center; font-weight: 400; }
 .tr-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); cursor: default; }

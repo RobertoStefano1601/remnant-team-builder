@@ -128,6 +128,18 @@ def load_tms():
 
 
 # ---- os treinadores
+def load_teams():
+    """O que só o arquivo dos times sabe (tools/remnant/trainer_teams): a ideia, a ordem no caminho, os pontos, a árvore e a força medida."""
+    teams, force = json.loads(read("tools/remnant/trainer_teams/times.json")), json.loads(read("tools/remnant/trainer_teams/forca.json"))
+    out = {}
+    for i, t in enumerate(teams):
+        extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "win": force[t["id"]]["w"]}
+        if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
+        if t["kind"] == "multi": extra["multi"] = 1
+        out["TRAINER_" + t["id"]] = (i, extra, [[m["species"], m["state"]["nodes"], m["state"]["choices"], m["state"]["swaps"], m["state"]["role"]] for m in t["mons"]])
+    return out
+
+
 def load_trainers():
     norm = lambda s: re.sub("[^A-Z0-9]", "", s.upper().replace("♀", "F").replace("♂", "M"))
     species = {norm(v["name"]): k for k, v in E["species"].items()}
@@ -160,7 +172,7 @@ def load_trainers():
 
 
 def main():
-    items, (tms, tutors), trainers = load_items(), load_tms(), load_trainers()
+    items, (tms, tutors), trainers, teams = load_items(), load_tms(), load_trainers(), load_teams()
     groups = json.loads(read("data/maps/map_groups.json"))
     maps = sorted((n for g in groups["group_order"] for n in groups[g] if n.startswith("Remnant")), key=lambda n: place_of(n)[0])
     places, seen, odd = {}, set(), []
@@ -197,14 +209,19 @@ def main():
                 if twin: twin["ids"].append(t[8:]); continue
                 p["trainers"].append({"ids": [t[8:]], "name": "RIVAL" if r else d["name"], "cls": "" if r else d["cls"], "note": note, "level": d["level"], "mons": d["mons"],
                                       **({"double": 1} if d["double"] else {})})
+                if t in teams:          # (o número da ordem sai antes de gravar, como o level)
+                    n, extra, trees = teams[t]
+                    assert [x[0] for x in trees] == [x["sp"] for x in d["mons"]], (t, "times.json e trainers.party não batem: rode apply.py no jogo")
+                    p["trainers"][-1].update(extra, n=n, mons=[{**x, "tree": y[1:]} for x, y in zip(d["mons"], trees)])
     src = read("src/shop.c")
     for place, name, var in (("BARTER TOWN", "SWAP HALL (peças únicas e caras)", "sSwapHallStock"), ("HARBORAGE PORT", "Leilão, um lote por insígnia", "sAuctionStock")):
         rows = re.findall(r"\{(ITEM_\w+),\s*(\d+)", re.search(var + r"\[.*?\};", src, re.S)[0])
         places[place]["shops"].append({"id": var, "name": name, "items": [a for a, _ in rows], "prices": [int(b) for _, b in rows]})
     out = [p for p in places.values() if p["name"] and (p["spots"] or p["shops"] or p["trainers"])]
     for p in out:
-        p["trainers"].sort(key=lambda t: t["level"])            # (só para a ordem: não vai para o site)
-        for t in p["trainers"]: del t["level"]
+        # na ordem em que se encontra cada um; os outros (líder, rival, chefes), depois. Nem a ordem nem o level vão para o site
+        p["trainers"].sort(key=lambda t: (t.get("n", 999), t["level"]))
+        for t in p["trainers"]: del t["level"]; t.pop("n", 0)
         for n in {(t["name"], t["cls"]) for t in p["trainers"] if not t["note"]}:     # (o mesmo treinador com mais de um time)
             same = [t for t in p["trainers"] if (t["name"], t["cls"]) == n and not t["note"]]
             for i, t in enumerate(same): t["note"] = f"time {i + 1} de {len(same)}" if len(same) > 1 else ""

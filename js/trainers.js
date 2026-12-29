@@ -1,7 +1,7 @@
 // A aba Treinadores: o time de cada um, lugar por lugar. Só os times que mudaram vão no texto exportado.
 // Os times de hoje vêm de data/game.json (tools/game.py); as vitórias, de data/ranking.json
-import { NATURES } from "./engine.js?v=77";
-import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=77";
+import { NATURES, NODES, ROLES, has } from "./engine.js?v=78";
+import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=78";
 
 const STORE = "remnant-trainers-v1";
 const HEAD = "REMNANT TREINADORES v1";
@@ -96,6 +96,13 @@ export function trainersPanel(el, ctx) {
     }).catch((err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os treinadores: ${ui.esc(err.message)}</p>`; });
 }
 
+// o que o Pokémon tem de especial na árvore (só no time que está no jogo: quem você trocar ainda não tem árvore)
+function special(m) {
+    if (!m.tree) return "";
+    const [nodes, , , role] = m.tree, tree = ui.G.treeOf(m.sp), out = role ? [`Classe ${ROLES[role].key}`] : [];
+    for (let i = 0; i < NODES; i++) if (has(nodes, i) && tree.layout.nodes[i].kind === "MASTERY") out.push(`Maestria: ${ui.G.masteryText(tree.mastery[tree.layout.nodes[i].tier])}`);
+    return out.join(" · ");
+}
 const badge = (v) => `<b class="wr" style="--w:${winColor(v)}">${v ?? "?"}%</b>`;
 
 function detail(t, i) {
@@ -120,8 +127,8 @@ function draw() {
         const id = idOf(t), on = id === who, list = team(t), old = plan[id];
         if (on && slot >= list.length) slot = -1;
         return `<section class="wild-sec tr-card${on ? " on" : ""}" data-id="${id}">
-          <header><h3>${esc(label(t))}</h3>${t.cls === "Leader" ? '<span class="tr-tag">chefe</span>' : ""}${t.double ? '<span class="tr-tag">luta em dupla</span>' : ""}<span class="muted small">${esc(t.note)}</span><span class="small">média ${badge(mean(list))}</span>${old ? '<button class="ghost wild-clear">Voltar ao do jogo</button>' : ""}</header>
-          <div class="wild-slots">${list.map((m, i) => `<div class="wild-slot tr-mon${on && i === slot ? " on" : ""}" data-n="${i}" draggable="true" role="button" tabindex="0">${icon(sp(m.sp))}<span>${esc(sp(m.sp).name)} ${badge(pct(m.sp))}<small>${esc([m.item, (m.moves || []).some(Boolean) ? m.moves.filter(Boolean).map(moveName).join(", ") : ""].filter(Boolean).join(" · "))}</small></span>${list.length > 1 ? `<button class="wild-x" aria-label="Tirar ${esc(sp(m.sp).name)}">✕</button>` : ""}</div>`).join("")}${list.length < 6 ? '<button class="wild-slot empty tr-add">+ mais um</button>' : ""}</div>
+          <header><h3>${esc(label(t))}</h3>${t.cls === "Leader" ? '<span class="tr-tag">chefe</span>' : ""}${t.hard ? '<span class="tr-tag hard">desafiador</span>' : ""}${t.double ? '<span class="tr-tag">luta em dupla</span>' : ""}${t.multi ? '<span class="tr-tag">luta ao lado de outro</span>' : ""}<span class="muted small">${esc(t.note)}</span><span class="small">média ${badge(mean(list))}</span>${t.points && !old ? `<span class="muted small">${t.points} ponto${t.points > 1 ? "s" : ""} de árvore · vence ${t.win}% na simulação</span>` : ""}${old ? '<button class="ghost wild-clear">Voltar ao do jogo</button>' : ""}</header>${t.idea && !old ? `<p class="tr-idea">${esc(t.idea)}</p>` : ""}
+          <div class="wild-slots">${list.map((m, i) => `<div class="wild-slot tr-mon${on && i === slot ? " on" : ""}" data-n="${i}" draggable="true" role="button" tabindex="0">${icon(sp(m.sp))}<span>${esc(sp(m.sp).name)} ${badge(pct(m.sp))}<small>${esc([m.item, (m.moves || []).some(Boolean) ? m.moves.filter(Boolean).map(moveName).join(", ") : ""].filter(Boolean).join(" · "))}</small>${old ? "" : `<small class="tr-special">${esc(special(m))}</small>`}</span>${list.length > 1 ? `<button class="wild-x" aria-label="Tirar ${esc(sp(m.sp).name)}">✕</button>` : ""}</div>`).join("")}${list.length < 6 ? '<button class="wild-slot empty tr-add">+ mais um</button>' : ""}</div>
           ${on && slot >= 0 ? detail(t, slot) : ""}
           ${old ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${t.mons.map((m) => `<span title="${esc(sp(m.sp).name)}">${icon(sp(m.sp), 24)}</span>`).join("")}</div>` : ""}</section>`;
     }).join("");
@@ -131,7 +138,7 @@ function draw() {
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
         <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions">${sheetNote()}<button id="t-export">Exportar</button><button id="t-import" class="ghost">Importar</button></div></div>
-        <p class="muted small wild-help">Clique num Pokémon do time para trocar ou mexer nele, ou em "mais um" para pôr outro, e escolha na lista. O treinador que você não mexer continua igual. A porcentagem é a de vitórias do Pokémon no ranking do site.</p>
+        <p class="muted small wild-help">Clique num Pokémon do time para trocar ou mexer nele, ou em "mais um" para pôr outro, e escolha na lista. O treinador que você não mexer continua igual. A porcentagem ao lado do nome é a de vitórias do Pokémon no ranking do site. "Vence na simulação" é quantas lutas o treinador ganhou de times sorteados do mesmo tamanho, com os pontos daquela parte do jogo.</p>
         ${cards}
         <datalist id="tr-items">${Object.values(W.items).filter((i) => ["Segurar", "Mega", "Berries"].includes(i.cat)).map((i) => `<option value="${esc(i.name)}">`).join("")}</datalist>
         <datalist id="tr-moves">${learn.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
