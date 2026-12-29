@@ -1,0 +1,180 @@
+{
+ "JUAN_1": [
+  {
+   "species": "SPECIES_KABUTO",
+   "ability": "ABILITY_SWIFT_SWIM",
+   "moves": [
+    "MOVE_SAND_ATTACK",
+    "MOVE_AQUA_JET",
+    "MOVE_LEER",
+    "MOVE_MUD_SHOT"
+   ]
+  },
+  {
+   "species": "SPECIES_CORSOLA",
+   "ability": "ABILITY_HUSTLE",
+   "moves": [
+    "MOVE_AQUA_RING",
+    "MOVE_ENDURE",
+    "MOVE_ANCIENT_POWER",
+    "MOVE_BUBBLE_BEAM"
+   ]
+  },
+  {
+   "species": "SPECIES_SHELLOS_WEST",
+   "ability": "ABILITY_STICKY_HOLD",
+   "moves": [
+    "MOVE_WATER_PULSE",
+    "MOVE_ANCIENT_POWER",
+    "MOVE_BODY_SLAM",
+    "MOVE_MUDDY_WATER"
+   ]
+  },
+  {
+   "species": "SPECIES_RELICANTH",
+   "ability": "ABILITY_SWIFT_SWIM",
+   "moves": [
+    "MOVE_YAWN",
+    "MOVE_DIVE",
+    "MOVE_TAKE_DOWN",
+    "MOVE_AQUA_TAIL"
+   ]
+  }
+ ],
+ "WATTSON_1": [
+  {
+   "species": "SPECIES_SKARMORY",
+   "ability": "ABILITY_KEEN_EYE",
+   "moves": [
+    "MOVE_SLASH",
+    "MOVE_STEEL_WING",
+    "MOVE_PAYBACK",
+    "MOVE_DRILL_PECK"
+   ]
+  },
+  {
+   "species": "SPECIES_LUXIO",
+   "ability": "ABILITY_RIVALRY",
+   "moves": [
+    "MOVE_SPARK",
+    "MOVE_ROAR",
+    "MOVE_VOLT_SWITCH",
+    "MOVE_SCARY_FACE"
+   ]
+  },
+  {
+   "species": "SPECIES_MANECTRIC",
+   "ability": "ABILITY_STATIC",
+   "moves": [
+    "MOVE_BITE",
+    "MOVE_THUNDER_FANG",
+    "MOVE_ROAR",
+    "MOVE_DISCHARGE"
+   ]
+  },
+  {
+   "species": "SPECIES_MAGNETON",
+   "ability": "ABILITY_MAGNET_PULL",
+   "moves": [
+    "MOVE_SCREECH",
+    "MOVE_MAGNET_RISE",
+    "MOVE_FLASH_CANNON",
+    "MOVE_DISCHARGE"
+   ]
+  }
+ ],
+ "NORMAN_1": [
+  {
+   "species": "SPECIES_HYPNO",
+   "ability": "ABILITY_INSOMNIA",
+   "moves": [
+    "MOVE_PSYCHIC",
+    "MOVE_NASTY_PLOT",
+    "MOVE_PSYSHOCK",
+    "MOVE_FUTURE_SIGHT"
+   ]
+  },
+  {
+   "species": "SPECIES_DUSCLOPS",
+   "ability": "ABILITY_PRESSURE",
+   "moves": [
+    "MOVE_HEX",
+    "MOVE_CURSE",
+    "MOVE_SHADOW_BALL",
+    "MOVE_FUTURE_SIGHT"
+   ]
+  },
+  {
+   "species": "SPECIES_SNEASEL",
+   "ability": "ABILITY_INNER_FOCUS",
+   "moves": [
+    "MOVE_HONE_CLAWS",
+    "MOVE_BEAT_UP",
+    "MOVE_AGILITY",
+    "MOVE_SCREECH"
+   ]
+  },
+  {
+   "species": "SPECIES_GARDEVOIR",
+   "ability": "ABILITY_SYNCHRONIZE",
+   "moves": [
+    "MOVE_CALM_MIND",
+    "MOVE_PSYCHIC",
+    "MOVE_MOONBLAST",
+    "MOVE_DREAM_EATER"
+   ]
+  }
+ ],
+ "TATE_AND_LIZA_1": [
+  {
+   "species": "SPECIES_GOLEM",
+   "ability": "ABILITY_ROCK_HEAD",
+   "moves": [
+    "MOVE_EARTHQUAKE",
+    "MOVE_EXPLOSION",
+    "MOVE_DOUBLE_EDGE",
+    "MOVE_STONE_EDGE"
+   ]
+  },
+  {
+   "species": "SPECIES_MACHAMP",
+   "ability": "ABILITY_GUTS",
+   "moves": [
+    "MOVE_SEISMIC_TOSS",
+    "MOVE_DYNAMIC_PUNCH",
+    "MOVE_CROSS_CHOP",
+    "MOVE_DOUBLE_EDGE"
+   ]
+  },
+  {
+   "species": "SPECIES_GENGAR",
+   "ability": "ABILITY_CURSED_BODY",
+   "moves": [
+    "MOVE_DARK_PULSE",
+    "MOVE_SHADOW_BALL",
+    "MOVE_DESTINY_BOND",
+    "MOVE_DREAM_EATER"
+   ]
+  },
+  {
+   "species": "SPECIES_SCIZOR",
+   "ability": "ABILITY_SWARM",
+   "moves": [
+    "MOVE_IRON_DEFENSE",
+    "MOVE_IRON_HEAD",
+    "MOVE_X_SCISSOR",
+    "MOVE_SWORDS_DANCE"
+   ]
+  },
+  {
+   "species": "SPECIES_KINGDRA",
+   "ability": "ABILITY_SWIFT_SWIM",
+   "moves": [
+    "MOVE_HYDRO_PUMP",
+    "MOVE_DRAGON_DANCE",
+    "MOVE_RAIN_DANCE",
+    "MOVE_WAVE_CRASH"
+   ]
+  }
+ ]
+}

@@ -1,23 +1,26 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES } from "./engine.js?v=76";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=76";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=76";
+import { STATS, NATURES, ROLES } from "./engine.js?v=77";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=77";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=77";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];
 const STAGE = ["ATK", "DEF", "SPA", "SPD", "SPE", "precisão", "evasão"];
 let ui = null, root = null, pool = null, loading = null;
-let foe = null, look = 0;                  // (o adversário da aba Batalha; look: qual dos seis dele a ficha mostra)
+let foe = null, look = 0;                  // (o adversário da aba Batalha: { keys } sorteado, { paste } importado ou { gym } um líder do jogo; look: qual dos seis dele a ficha mostra)
+let leaders = [];                          // (data/leaders.json: os 8 líderes, como estão no jogo)
 let fight = null, worker = null, error = "";
 
 // ---------------------------------------------------------------- os dados
 
 function load() {
-    return loading ||= Promise.all([ready(ui), loadInfo()]).then(([x]) => {
+    const gyms = fetch("data/leaders.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("leaders.json " + r.status); return r.json(); });
+    return loading ||= Promise.all([ready(ui), gyms, loadInfo()]).then(([x, l]) => {
         pool = x;
+        leaders = l;
         try { foe = JSON.parse(localStorage.getItem(STORE)); } catch { foe = null; }
-        if (!foe?.keys?.every((k) => pool.data.mons[k]) && !foe?.paste) draft(ui.team.mons.length || 6);
+        if (!foe?.keys?.every((k) => pool.data.mons[k]) && !foe?.paste && !leaderOf(foe)) draft(ui.team.mons.length || 6);
     }).catch((err) => { loading = null; throw err; });
 }
 
@@ -46,7 +49,14 @@ function draft(n) {
 const keep = () => localStorage.setItem(STORE, JSON.stringify(foe));
 
 const mine = () => ui.team.mons.map((m) => ({ ...specOf(ui.G, m, ui.team.settings, itemKey(m.item)), lost: m.item && !itemKey(m.item) ? m.item : "" }));
+const leaderOf = (f) => leaders.find((l) => l.gym === f?.gym);
+// (um líder: os números da árvore vêm prontos do jogo. picked: em cada nó vale o ataque ou a defesa que o jogo escreveu)
+function leaderSpec(m) {
+    const sp = pool.X.E.species[m.species], state = { species: m.species, ...m.tree, picked: 0xffffffff };
+    return { species: m.species, icon: sp, name: nameOf(m.species), state, stats: pool.X.stats(state, m.nature), moves: m.moves, ability: m.ability, nature: m.nature, gender: 255, friend: 0, item: m.item };
+}
 function theirs() {
+    if (foe.gym) return leaderOf(foe).mons.map(leaderSpec);
     if (foe.paste) return foe.paste.mons.map((m) => specOf(ui.G, m, foe.paste.settings, itemKey(m.item)));
     const used = new Set();
     return foe.keys.map((key) => foeSpec(key, ui.team.settings, used));
@@ -105,7 +115,7 @@ function draw() {
     if (fight) drawFight(); else drawSetup();
 }
 
-const foeLabel = () => (foe.paste ? foe.paste.name || "time colado" : "adversário");
+const foeLabel = () => (foe.gym ? `${leaderOf(foe).name}, líder do ginásio ${foe.gym}` : foe.paste ? foe.paste.name || "time colado" : "adversário");
 
 // A mesma ficha dos dois lados (live: na luta, o HP e os golpes para clicar)
 function card(p, tag, extra, live = {}) {
@@ -128,9 +138,23 @@ function drawSetup() {
         `<p class="muted small">Para ver outro, escolha na lista do time. O primeiro da lista começa a luta.${filled.length ? ` Completei os golpes que faltavam de ${filled.map((q) => esc(q.name)).join(", ")}.` : ""}${lost.length ? ` Item que não existe no jogo, fica sem: ${lost.map((q) => esc(q.lost)).join(", ")}.` : ""}</p>`);
     const right = card(sheet(them[look]), `<span class="x1-tag down">${esc(foeLabel())}</span>`,
         `${strip(them, look)}<div class="x1-btns">${foe.keys ? '<button id="bt-swap" class="ghost">Trocar este</button>' : ""}<button id="bt-draft" class="ghost">Sortear outros</button>${foe.keys ? '<button id="bt-copy" class="ghost">Copiar montagem</button>' : ""}</div>`);
-    root.innerHTML = `<div class="x1-vs">${left}
+    // (os líderes, na ordem dos ginásios, e com quantas insígnias se chega no escolhido)
+    const boss = leaderOf(foe), s = ui.team.settings, came = boss && boss.gym - 1, has = (n) => (n ? `com ${n} insígnia${n === 1 ? "" : "s"}` : "sem insígnias");
+    const notes = [];
+    if (boss) {
+        if (!boss.done) notes.push(`O time de ${boss.name} ainda está sem pontos de árvore no jogo.`);
+        if (s.leader) notes.push("O seu time está montado como time de líder. Você muda isso no topo.");
+        else if (s.league || s.badges !== came) notes.push(`Quem desafia ${boss.name} chega ${has(came)}, e o seu time está ${s.league ? "com a Liga vencida" : has(s.badges)}. Você muda isso no topo.`);
+        else notes.push(`O seu time está ${has(came)}, como quem chega neste ginásio.`);
+        notes.push("No jogo, os líderes também usam poções. Aqui, não.");
+    }
+    const gyms = `<div class="panel bt-gyms"><p><b>Líderes de ginásio</b> <span class="muted small">Escolha um para lutar contra o time que está no jogo.</span></p>
+        <div class="bt-leaders">${leaders.map((l) => `<button class="ghost${l === boss ? " on" : ""}" data-gym="${l.gym}" aria-pressed="${l === boss}"><b>${l.gym}. ${esc(l.name)}</b><small>${esc(l.town)}</small></button>`).join("")}</div>
+        ${boss ? `<p class="muted small">${esc(notes.join(" "))}</p>` : ""}</div>`;
+    root.innerHTML = `${gyms}<div class="x1-vs">${left}
         <div class="panel x1-mid"><p class="muted">time contra time</p><div class="x1-big">${me.length} × ${them.length}</div><p class="muted">Quantos sortear contra você</p><div class="bt-count">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="ghost${foe.keys && n === them.length ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</div><button id="bt-paste" class="ghost">Importar time para a IA</button><button id="bt-go">Começar a batalha</button></div>${right}</div>
-        <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
+        <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${boss ? "O líder vem com os Pokémon, golpes, itens e pontos de árvore que tem no jogo." : foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
+    for (const b of root.querySelectorAll("[data-gym]")) b.onclick = () => { foe = { gym: +b.dataset.gym }; look = 0; keep(); draw(); };
     $("bt-draft").onclick = () => { draft(them.length); draw(); };
     for (const b of root.querySelectorAll("[data-n]")) b.onclick = () => { draft(+b.dataset.n); draw(); };
     $("bt-paste").onclick = () => ui.paste((t) => { foe = { paste: t }; look = 0; keep(); draw(); });
@@ -176,7 +200,7 @@ function drawFight() {
     const say = word ? `<p class="headline ${f.over === "win" ? "up" : "down"}">${word}</p>` : `<p class="bt-say">${!a || f.busy ? "…" : a.kind === 0 ? `Escolha o golpe de ${who}` : a.kind === 1 ? "Quem entra agora?" : "Quem volta à luta?"}</p>`;
     root.innerHTML = `<div class="bt-on"><div class="x1-vs">${card(active(0), '<span class="x1-tag up">do seu time</span>', bench, { hp: hp(0), moves, cls: "bt-me" })}
         <div class="panel x1-mid"><p class="muted">de pé</p><div class="x1-big">${up(0)} × ${up(1)}</div><p class="muted">${f.turnNo ? `turno ${f.turnNo}` : ""}</p>${say}
-            ${f.over ? `<button id="bt-again">Lutar de novo</button>${!foe.paste ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">Mudar os times</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${card(active(1), `<span class="x1-tag down">${esc(f.foe)}</span>`, s.party[1].length < 2 ? "" : strip(f.teams[1], s.on[1].idx, s.party[1]), { hp: hp(1), cls: "bt-foe" })}</div>
+            ${f.over ? `<button id="bt-again">Lutar de novo</button>${foe.keys ? '<button id="bt-next" class="ghost">Sortear outro time e lutar</button>' : ""}<button id="bt-out" class="ghost">Mudar os times</button>` : '<button id="bt-quit" class="ghost">Desistir</button>'}</div>${card(active(1), `<span class="x1-tag down">${esc(f.foe)}</span>`, s.party[1].length < 2 ? "" : strip(f.teams[1], s.on[1].idx, s.party[1]), { hp: hp(1), cls: "bt-foe" })}</div>
         <div class="panel" id="bt-fight"><div class="log" id="bt-log" aria-live="polite">${logHtml(f.log, esc)}</div></div></div>`;
     const log = $("bt-log");
     log.scrollTop = log.scrollHeight;

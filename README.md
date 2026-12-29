@@ -107,5 +107,11 @@ os itens, as lojas ou os treinadores mudarem no jogo (a planilha é a de `remnan
 python3 tools/game.py ../pokemon-remnant ../pokemon-remnant/docs/remnant/tms.xlsx
 ```
 
+Os líderes de ginásio da aba Batalha (`data/leaders.json`), sempre que o time ou a árvore de um líder mudar no jogo:
+
+```
+python3 tools/leaders.py ../pokemon-remnant
+```
+
 As três abas de montar o jogo só aparecem para quem entra com a senha do dono, que é outra. Quem já entrou com a senha comum troca
 abrindo o site com `?jogo` no fim do endereço. Como a outra, ela só esconde a tela: os dados ficam públicos no repositório.

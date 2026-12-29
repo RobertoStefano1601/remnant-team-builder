@@ -452,6 +452,12 @@ svg.lanes text { fill: #fff; font-size: 9px; font-weight: 800; text-anchor: midd
 .bt-count { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .bt-count button { min-width: 40px; min-height: 40px; padding: 4px; border: 1px solid var(--line); }
 .bt-count button.on { border-color: var(--amber); color: var(--amber); }
+.bt-gyms { margin-bottom: 14px; } .bt-gyms p { margin: 0; } .bt-gyms > p + p, .bt-leaders + p { margin-top: 10px; }
+.bt-leaders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+@media (max-width: 900px) { .bt-leaders { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bt-leaders button { display: grid; gap: 1px; text-align: left; min-width: 0; min-height: 44px; padding: 7px 10px; }
+.bt-leaders button.on { border-color: var(--amber); color: var(--amber); }
+.bt-leaders small { color: var(--muted); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bt-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .bt-strip button { padding: 3px 5px; border: 1px solid var(--line); line-height: 0; opacity: 1; }
 .bt-strip button.on { border-color: var(--amber); }
