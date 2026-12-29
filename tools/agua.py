@@ -3,7 +3,8 @@ outros seguem o esquema dele ("os meus tao melhor"): só Pokémon de água, de r
 comuns, evoluídos e fortes (rank do Smogon) nas raras, e lugares bem diferentes entre si. O mato fica com ele.
 
     python3 tools/agua.py [porta]      # põe na planilha pelo "Abrir Remnant" no ar; só preenche partes vazias
-    python3 tools/agua.py site         # escreve data/agua.json, com que o site público começa (js/wild.js)
+    python3 tools/agua.py site [porta] # escreve data/agua.json, com que o site público começa (js/wild.js): a planilha inteira, com o
+                                       # mato e os pontos dele (pedido dele, 2026-12-29), e o plano daqui onde ela está vazia
 """
 import json, os, sys, urllib.request
 SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,13 +62,23 @@ def plan():
     return out
 
 
-if __name__ == "__main__" and sys.argv[1:] == ["site"]:
+if __name__ == "__main__" and sys.argv[1:2] == ["site"]:
     import hashlib
-    p = plan(); v = hashlib.md5(json.dumps(p, sort_keys=True).encode()).hexdigest()[:8]
+    w = json.load(urllib.request.urlopen(f"http://localhost:{sys.argv[2] if len(sys.argv) > 2 else 8123}/planilha"))["dados"]["wild"]
+    p = plan(); W = json.load(open(f"{SITE}/data/wild.json"))
+    for q in W["places"]:
+        for k in q["now"]:
+            s = w["plan"].get(q["id"], {}).get(k) or []
+            if any(s): assert len(s) == len(W["rates"][k]) and not any(W["other"].get(x) == "inicial" for x in s), (q["id"], k); p.setdefault(q["id"], {})[k] = s
+    pts = w["pts"]; v = hashlib.md5(json.dumps([p, pts], sort_keys=True).encode()).hexdigest()[:8]
     import subprocess                                    # (a que está no ar vai junto: quem não mexeu nela recebe a nova)
     was = json.loads(subprocess.check_output(["git", "show", "origin/main:data/agua.json"], cwd=SITE))
     if was["version"] == v: sys.exit("igual")
-    json.dump({"version": v, "plan": p, "old": was["plan"]}, open(f"{SITE}/data/agua.json", "w"), separators=(",", ":")); print("data/agua.json", v)
+    olds = []                                            # (todas as que já estiveram no ar: quem não abria o site há dias também recebe)
+    for c in subprocess.check_output(["git", "log", "origin/main", "--format=%h", "--", "data/agua.json"], cwd=SITE, text=True).split():
+        o = json.loads(subprocess.check_output(["git", "show", c + ":data/agua.json"], cwd=SITE))["plan"]
+        if o not in olds: olds.append(o)
+    json.dump({"version": v, "plan": p, "pts": pts, "old": olds, "oldPts": was.get("pts", {})}, open(f"{SITE}/data/agua.json", "w"), separators=(",", ":")); print("data/agua.json", v)
 elif __name__ == "__main__":
     at = f"http://localhost:{sys.argv[1] if len(sys.argv) > 1 else 8123}/planilha"
     d = json.load(urllib.request.urlopen(at)); w = (d["dados"] or {}).get("wild") or {"plan": {}, "pts": {}, "auto": {}}; n = 0
