@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=70";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=71";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", STORE_WATER = "remnant-wild-water-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -32,11 +32,12 @@ function setPoints(p, a, b) {
 }
 
 // ---- as famílias
+const barred = (k) => W.other[k] === "lendário" || W.other[k] === "inicial";      // nunca aparecem em rota
 const isBaby = (k) => W.other[k] === "ovo";
 function family(k) { const out = [k]; for (const f of out) out.push(...(kids[f] || []).filter((x) => !out.includes(x))); return out; }
 const rootOf = (k) => { while (parent[k]) k = parent[k]; return k; };
 // a primeira camada: quem não vem de ninguém, ou só vem de um bebê que veio depois (PIKACHU, CLEFAIRY…; TOGETIC e LUCARIO não)
-const isFirst = (k) => W.other[k] !== "lendário" && (!parent[k] || (isBaby(parent[k]) && sp(k).dex !== sp(parent[k]).dex + 1));
+const isFirst = (k) => !barred(k) && (!parent[k] || (isBaby(parent[k]) && sp(k).dex !== sp(parent[k]).dex + 1));
 const stage = (k) => { let n = 0; while (!isFirst(k) && parent[k]) { k = parent[k]; n++; } return n; };
 const ends = (k) => family(k).filter((f) => !(kids[f] || []).length);
 const best = (k) => ends(k).filter((f) => f !== k).sort((a, b) => (pct(b) ?? 0) - (pct(a) ?? 0))[0];
@@ -50,6 +51,17 @@ function whereIs() {
 function missingOnes(where) {
     const got = new Set([...Object.keys(where), ...Object.keys(W.other)].map(rootOf));
     return Object.keys(ui.G.E.species).filter((k) => isFirst(k) && !got.has(rootOf(k)));
+}
+
+// os iniciais que ficaram de antes saem das vagas
+function noStarters() {
+    let n = 0;
+    for (const p of W.places) for (const k of kindsOf(p)) {
+        const list = slotsOf(p.id, k);
+        if (!list.some((s) => W.other[s] === "inicial")) continue;
+        setSlots(p.id, k, list.map((s) => (W.other[s] === "inicial" ? (n++, "") : s)));
+    }
+    return n;
 }
 
 // ---- mexer
@@ -78,7 +90,7 @@ function suggest(p) {
         setSlots(p.id, k, list);
     }
     const strong = (k) => pct(best(k) || k) ?? 50;
-    const pool = Object.keys(ui.G.E.species).filter((k) => isFirst(k) && !["lendário", "fóssil", "presente"].includes(W.other[k]));
+    const pool = Object.keys(ui.G.E.species).filter((k) => isFirst(k) && !["lendário", "inicial", "fóssil", "presente"].includes(W.other[k]));
     const order = [...pool].sort((a, b) => strong(a) - strong(b)), rank = Object.fromEntries(order.map((k, i) => [k, i / (order.length - 1)]));
     const typesOf = Object.fromEntries(pool.map((k) => [k, new Set(family(k).flatMap((f) => sp(f).types))]));
     const story = W.places.filter((p) => p.area !== APART);
@@ -172,6 +184,7 @@ function fromText(text) {
         (next[p.id] ||= {})[k] = W.rates[k].map((_, i) => {
             const n = names[i];
             if (!n || n === "-") return "";
+            if (W.other["SPECIES_" + n] === "inicial") { bad.push(`${n} (inicial não aparece em rota)`); return ""; }
             if (sp("SPECIES_" + n)) return "SPECIES_" + n;
             bad.push(n);
             return "";
@@ -207,7 +220,8 @@ function load() {
         try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
         try { auto = JSON.parse(localStorage.getItem(STORE_AUTO)) || {}; } catch { auto = {}; }
         addWater(water);
-        return sheetOpen("wild", ui, () => ({ plan, pts, auto }), (d) => { ({ plan, pts, auto } = d); save(); }, { on: () => ui.active() && !!ui.el.querySelector(".wild-points"), draw });
+        if (noStarters()) localStorage.setItem(STORE, JSON.stringify(plan));
+        return sheetOpen("wild", ui, () => ({ plan, pts, auto }), (d) => { ({ plan, pts, auto } = d); noStarters(); save(); }, { on: () => ui.active() && !!ui.el.querySelector(".wild-points"), draw });
     }).catch((err) => { loading = null; throw err; });
 }
 
@@ -228,7 +242,7 @@ function photo(p) {
     const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
     const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
-        <img src="data/mapas/${p.id}.png?v=70" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <img src="data/mapas/${p.id}.png?v=71" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
         <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
       <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
 }
@@ -293,7 +307,7 @@ function drawList(where, miss) {
     const named = (f) => !q || sp(f).name.toUpperCase().includes(q) || String(sp(f).dex) === q, typed = (f) => !F.type || sp(f).types.includes(F.type);
     const kin = (k) => family(rootOf(k));
     const lostRoots = new Set([...lost].map(rootOf));
-    const list = Object.keys(G.E.species).filter((k) => W.other[k] !== "lendário" && (!F.form || isFirst(k) === (F.form === "first")) && (!F.missing || lostRoots.has(rootOf(k)))
+    const list = Object.keys(G.E.species).filter((k) => !barred(k) && (!F.form || isFirst(k) === (F.form === "first")) && (!F.missing || lostRoots.has(rootOf(k)))
         && (!F.gen || genOf(sp(k).dex) === +F.gen) && kin(k).some(named) && (F.form === "first" ? family(k).some(typed) : typed(k)));
     // (empatados ficam por família, da primeira forma à última)
     const tie = (a, b) => sp(rootOf(a)).dex - sp(rootOf(b)).dex || stage(a) - stage(b) || sp(a).dex - sp(b).dex;
