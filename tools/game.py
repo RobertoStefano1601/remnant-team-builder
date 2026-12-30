@@ -133,7 +133,7 @@ def load_teams():
     teams, force = json.loads(read("tools/remnant/trainer_teams/times.json")), json.loads(read("tools/remnant/trainer_teams/forca.json"))
     out = {}
     for i, t in enumerate(teams):
-        extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "win": force[t["id"]]["w"]}
+        extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
         if t["kind"] == "multi": extra["multi"] = 1
         out["TRAINER_" + t["id"]] = (i, extra, [[m["species"], m["state"]["nodes"], m["state"]["choices"], m["state"]["swaps"], m["state"]["role"]] for m in t["mons"]])

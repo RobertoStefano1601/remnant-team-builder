@@ -569,3 +569,4 @@ button.wild-slot { color: var(--muted); justify-content: center; font-weight: 40
 .sheet-state.ok { color: #8fc985; }
 .sheet-state.excel, .sheet-state.off { color: #f0b070; }
 .it-hm { display: block; width: 100%; margin-top: 6px; font-size: 12px; }
+.tr-card .tr-fight { margin-left: auto; padding: 4px 10px; font-size: 13px; }

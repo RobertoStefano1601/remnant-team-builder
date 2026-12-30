@@ -1,14 +1,15 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES } from "./engine.js?v=79";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=79";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=79";
+import { STATS, NATURES, ROLES, NODES, has as open } from "./engine.js?v=80";
+import { pickMoves } from "./battle.js?v=80";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=80";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=80";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];
 const STAGE = ["ATK", "DEF", "SPA", "SPD", "SPE", "precisão", "evasão"];
 let ui = null, root = null, pool = null, loading = null;
-let foe = null, look = 0;                  // (o adversário da aba Batalha: { keys } sorteado, { paste } importado ou { gym } um líder do jogo; look: qual dos seis dele a ficha mostra)
+let foe = null, look = 0;                  // (o adversário da aba Batalha: { keys } sorteado, { paste } importado, { gym } um líder do jogo ou { trainer } vindo da aba Treinadores; look: qual dos seis dele a ficha mostra)
 let leaders = [];                          // (data/leaders.json: os 8 líderes, como estão no jogo)
 let fight = null, worker = null, error = "";
 
@@ -20,7 +21,8 @@ function load() {
         pool = x;
         leaders = l;
         try { foe = JSON.parse(localStorage.getItem(STORE)); } catch { foe = null; }
-        if (!foe?.keys?.every((k) => pool.data.mons[k]) && !foe?.paste && !leaderOf(foe)) draft(ui.team.mons.length || 6);
+        knowLeader();
+        if (!foe?.keys?.every((k) => pool.data.mons[k]) && !foe?.paste && !foe?.trainer && !leaderOf(foe)) draft(ui.team.mons.length || 6);
     }).catch((err) => { loading = null; throw err; });
 }
 
@@ -55,7 +57,38 @@ function leaderSpec(m) {
     const sp = pool.X.E.species[m.species], state = { species: m.species, ...m.tree, picked: 0xffffffff };
     return { species: m.species, icon: sp, name: nameOf(m.species), state, stats: pool.X.stats(state, m.nature), moves: m.moves, ability: m.ability, nature: m.nature, gender: 255, friend: 0, item: m.item };
 }
+// (um treinador: a árvore vem do jogo só com os nós; a IA cresce o ataque e a defesa mais altos, como TreeKeepsBetter no jogo)
+function trainerSpec(m) {
+    const G = ui.G, sp = G.E.species[m.sp], [nodes, choices, swaps, role] = m.tree || [1, 0, 0, 0], s = [...sp.stats];
+    for (const p of [swaps & 15, swaps >> 4]) if (p) { const [a, b] = G.swapPair(p); [s[a], s[b]] = [s[b], s[a]]; }
+    const spd = s[5] > s[2], spa = s[4] > s[1];
+    let special = 0, lean = 0;
+    G.treeOf(m.sp).layout.nodes.forEach((n, i) => {
+        if (!open(nodes, i)) return;
+        if ((n.kind === "HP" && spd) || (n.kind === "ATK" && spa)) special |= 1 << i;
+        if ((n.kind === "ATK" && !open(choices, i)) || n.kind === "TANK" || n.kind === "ASSASSIN") lean = spa ? 2 : 1;
+    });
+    const state = { species: m.sp, nodes: (nodes | 1) >>> 0, choices, swaps, role, lean, special: special >>> 0, guard: spd ? 2 : 1, power: spa ? 2 : 1, picked: 0xffffffff };
+    const nature = Math.max(0, NATURES.indexOf(m.nature)), stats = G.stats(state, nature), moves = (m.moves || []).filter(Boolean);
+    return { species: m.sp, icon: sp, name: sp.name, state, stats, moves: moves.length ? moves : pickMoves(G, state, stats, []), ability: sp.abilities.find((k) => G.E.abilities[k]?.name === m.ability) || sp.abilities[0] || "", nature, gender: 255, friend: 0, item: itemKey(m.item) };
+}
+// (um líder que não foi mudado na aba Treinadores é o mesmo dos botões de cima)
+function knowLeader() {
+    const l = foe?.trainer?.leader && leaders.find((x) => x.name === foe.trainer.leader);
+    if (l) foe = { gym: l.gym };
+}
+// O botão "Batalhar contra" da aba Treinadores. Devolve false se a pessoa não quis largar a luta de agora
+export function challenge(trainer) {
+    if (fight && !fight.over && !confirm("Você está no meio de uma luta. Desistir dela?")) return false;
+    fight = null;
+    foe = { trainer };
+    look = 0;
+    if (pool) knowLeader();
+    keep();
+    return true;
+}
 function theirs() {
+    if (foe.trainer) return foe.trainer.mons.map(trainerSpec);
     if (foe.gym) return leaderOf(foe).mons.map(leaderSpec);
     if (foe.paste) return foe.paste.mons.map((m) => specOf(ui.G, m, foe.paste.settings, itemKey(m.item)));
     const used = new Set();
@@ -115,7 +148,7 @@ function draw() {
     if (fight) drawFight(); else drawSetup();
 }
 
-const foeLabel = () => (foe.gym ? `${leaderOf(foe).name}, líder do ginásio ${foe.gym}` : foe.paste ? foe.paste.name || "time colado" : "adversário");
+const foeLabel = () => (foe.trainer ? foe.trainer.label : foe.gym ? `${leaderOf(foe).name}, líder do ginásio ${foe.gym}` : foe.paste ? foe.paste.name || "time colado" : "adversário");
 
 // A mesma ficha dos dois lados (live: na luta, o HP e os golpes para clicar)
 function card(p, tag, extra, live = {}) {
@@ -148,13 +181,22 @@ function drawSetup() {
         else notes.push(`O seu time está ${has(came)}, como quem chega neste ginásio.`);
         notes.push("No jogo, os líderes também usam poções. Aqui, não.");
     }
-    const gyms = `<div class="panel bt-gyms"><p><b>Líderes de ginásio</b> <span class="muted small">Escolha um para lutar contra o time que está no jogo.</span></p>
+    const tr = foe.trainer, said = [];
+    if (tr) {
+        if (tr.edited) said.push("É o time com as suas mudanças da aba Treinadores, não o que está no jogo.");
+        if (tr.mons.some((m) => !m.tree)) said.push("Quem ainda não tem pontos de árvore no jogo luta sem eles, e quem não tem golpes escritos usa os melhores ataques que já tem.");
+        if (tr.badges !== undefined) said.push(s.leader ? "O seu time está montado como time de líder. Você muda isso no topo." : s.league || s.badges !== tr.badges ? `Quem chega nele está ${has(tr.badges)}, e o seu time está ${s.league ? "com a Liga vencida" : has(s.badges)}. Você muda isso no topo.` : `O seu time está ${has(tr.badges)}, como quem chega nele.`);
+        if (tr.double) said.push("No jogo são dois Pokémon de cada lado. Aqui é um contra um.");
+    }
+    const about = tr ? `<div class="panel bt-gyms"><p><b>Contra ${esc(tr.label)}</b> ${ui.trainers ? '<button id="bt-trainers" class="ghost">Escolher outro treinador</button>' : ""}</p><p class="muted small">${esc(said.join(" "))}</p></div>` : "";
+    const gyms = `${about}<div class="panel bt-gyms"><p><b>Líderes de ginásio</b> <span class="muted small">Escolha um para lutar contra o time que está no jogo.</span></p>
         <div class="bt-leaders">${leaders.map((l) => `<button class="ghost${l === boss ? " on" : ""}" data-gym="${l.gym}" aria-pressed="${l === boss}"><b>${l.gym}. ${esc(l.name)}</b><small>${esc(l.town)}</small></button>`).join("")}</div>
         ${boss ? `<p class="muted small">${esc(notes.join(" "))}</p>` : ""}</div>`;
     root.innerHTML = `${gyms}<div class="x1-vs">${left}
         <div class="panel x1-mid"><p class="muted">time contra time</p><div class="x1-big">${me.length} × ${them.length}</div><p class="muted">Quantos sortear contra você</p><div class="bt-count">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="ghost${foe.keys && n === them.length ? " on" : ""}" data-n="${n}">${n}</button>`).join("")}</div><button id="bt-paste" class="ghost">Importar time para a IA</button><button id="bt-go">Começar a batalha</button></div>${right}</div>
-        <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${boss ? "O líder vem com os Pokémon, golpes, itens e pontos de árvore que tem no jogo." : foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
+        <p class="muted small">As contas são feitas pelo motor do próprio jogo: golpes, habilidades, itens, MASTERY e MEGA. ${tr ? "O treinador vem com os Pokémon, golpes, itens e pontos de árvore da aba Treinadores." : boss ? "O líder vem com os Pokémon, golpes, itens e pontos de árvore que tem no jogo." : foe.paste ? "O time colado usa os pontos e as insígnias que vieram no código." : "O adversário vem com montagens prontas e os mesmos pontos e insígnias que você escolheu no topo."} Quando um Pokémon cai, o outro lado não troca de graça.</p>`;
     for (const b of root.querySelectorAll("[data-gym]")) b.onclick = () => { foe = { gym: +b.dataset.gym }; look = 0; keep(); draw(); };
+    if ($("bt-trainers")) $("bt-trainers").onclick = ui.trainers;
     $("bt-draft").onclick = () => { draft(them.length); draw(); };
     for (const b of root.querySelectorAll("[data-n]")) b.onclick = () => { draft(+b.dataset.n); draw(); };
     $("bt-paste").onclick = () => ui.paste((t) => { foe = { paste: t }; look = 0; keep(); draw(); });

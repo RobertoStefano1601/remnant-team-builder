@@ -1,11 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=79";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=79";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=79";
-import { battlePanel } from "./fight.js?v=79";
-import { wildPanel } from "./wild.js?v=79";
-import { itemsPanel } from "./items.js?v=79";
-import { trainersPanel } from "./trainers.js?v=79";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=80";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=80";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=80";
+import { battlePanel, challenge } from "./fight.js?v=80";
+import { wildPanel } from "./wild.js?v=80";
+import { itemsPanel } from "./items.js?v=80";
+import { trainersPanel } from "./trainers.js?v=80";
 
 // As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
@@ -427,7 +427,8 @@ function render() {
     const ed = $("editor");
     if (MAKER[view]) {
         const mine = view;
-        MAKER[view](ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === mine });
+        MAKER[view](ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === mine,
+            against: (t) => (team.mons.length ? challenge(t) && setView("battle") : toast("Monte o seu time primeiro, na aba do time.")) });
         return;
     }
     const mon = team.mons[selected];
@@ -460,7 +461,7 @@ function render() {
         </details>
       </div>`;
     if (view === "battle") {
-        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam, copy: copyBuild });
+        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam, copy: copyBuild, trainers: maker ? () => { setView("trainers"); document.querySelector(".tr-card.on")?.scrollIntoView({ block: "center" }); } : null });
         if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
         return;
     }

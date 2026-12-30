@@ -1,7 +1,7 @@
 // A aba Treinadores: o time de cada um, lugar por lugar. Só os times que mudaram vão no texto exportado.
 // Os times de hoje vêm de data/game.json (tools/game.py); as vitórias, de data/ranking.json
-import { NATURES, NODES, ROLES, has } from "./engine.js?v=79";
-import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=79";
+import { NATURES, NODES, ROLES, has } from "./engine.js?v=80";
+import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=80";
 
 const STORE = "remnant-trainers-v1";
 const HEAD = "REMNANT TREINADORES v1";
@@ -77,6 +77,9 @@ function fromText(text) {
     return { next, bad };
 }
 
+// ---- a luta contra ele, na aba Batalha: o time que está na tela, com as suas mudanças
+const rival = (t) => ({ id: idOf(t), label: label(t), leader: t.cls === "Leader" && !plan[idOf(t)] ? t.name : "", badges: t.badges, double: !!(t.double || t.multi), edited: !!plan[idOf(t)], mons: team(t) });
+
 // ---- a tela
 export function trainersPanel(el, ctx) {
     ui = ctx;
@@ -127,7 +130,7 @@ function draw() {
         const id = idOf(t), on = id === who, list = team(t), old = plan[id];
         if (on && slot >= list.length) slot = -1;
         return `<section class="wild-sec tr-card${on ? " on" : ""}" data-id="${id}">
-          <header><h3>${esc(label(t))}</h3>${t.cls === "Leader" ? '<span class="tr-tag">chefe</span>' : ""}${t.hard ? '<span class="tr-tag hard">desafiador</span>' : ""}${t.double ? '<span class="tr-tag">luta em dupla</span>' : ""}${t.multi ? '<span class="tr-tag">luta ao lado de outro</span>' : ""}<span class="muted small">${esc(t.note)}</span><span class="small">média ${badge(mean(list))}</span>${t.points && !old ? `<span class="muted small">${t.points} ponto${t.points > 1 ? "s" : ""} de árvore · vence ${t.win}% na simulação</span>` : ""}${old ? '<button class="ghost wild-clear">Voltar ao do jogo</button>' : ""}</header>${t.idea && !old ? `<p class="tr-idea">${esc(t.idea)}</p>` : ""}
+          <header><h3>${esc(label(t))}</h3>${t.cls === "Leader" ? '<span class="tr-tag">chefe</span>' : ""}${t.hard ? '<span class="tr-tag hard">desafiador</span>' : ""}${t.double ? '<span class="tr-tag">luta em dupla</span>' : ""}${t.multi ? '<span class="tr-tag">luta ao lado de outro</span>' : ""}<span class="muted small">${esc(t.note)}</span><span class="small">média ${badge(mean(list))}</span>${t.points && !old ? `<span class="muted small">${t.points} ponto${t.points > 1 ? "s" : ""} de árvore · vence ${t.win}% na simulação</span>` : ""}${old ? '<button class="ghost wild-clear">Voltar ao do jogo</button>' : ""}${`<button class="ghost tr-fight" title="Leva este time para a aba Batalha, contra o seu">Batalhar contra</button>`}</header>${t.idea && !old ? `<p class="tr-idea">${esc(t.idea)}</p>` : ""}
           <div class="wild-slots">${list.map((m, i) => `<div class="wild-slot tr-mon${on && i === slot ? " on" : ""}" data-n="${i}" draggable="true" role="button" tabindex="0">${icon(sp(m.sp))}<span>${esc(sp(m.sp).name)} ${badge(pct(m.sp))}<small>${esc([m.item, (m.moves || []).some(Boolean) ? m.moves.filter(Boolean).map(moveName).join(", ") : ""].filter(Boolean).join(" · "))}</small>${old ? "" : `<small class="tr-special">${esc(special(m))}</small>`}</span>${list.length > 1 ? `<button class="wild-x" aria-label="Tirar ${esc(sp(m.sp).name)}">✕</button>` : ""}</div>`).join("")}${list.length < 6 ? '<button class="wild-slot empty tr-add">+ mais um</button>' : ""}</div>
           ${on && slot >= 0 ? detail(t, slot) : ""}
           ${old ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${t.mons.map((m) => `<span title="${esc(sp(m.sp).name)}">${icon(sp(m.sp), 24)}</span>`).join("")}</div>` : ""}</section>`;
@@ -184,6 +187,7 @@ function wire() {
         card.onclick = (e) => { if (who !== id && !e.target.closest(".tr-detail")) { who = id; slot = -1; draw(); } };
         card.ondragover = (e) => e.preventDefault();
         card.ondrop = (e) => { e.preventDefault(); const k = e.dataTransfer.getData("text/plain"); if (sp(k)) put(k, t, -1); };
+        card.querySelector(".tr-fight").onclick = (e) => { e.stopPropagation(); who = id; slot = -1; ui.against(rival(t)); };
         if (back) back.onclick = (e) => { e.stopPropagation(); slot = -1; toast("Voltou ao time do jogo.", "Desfazer", edit(() => { delete plan[id]; })); };
         if (add) add.onclick = (e) => { e.stopPropagation(); who = id; slot = -1; draw(); toast(`Escolha na lista quem entra no time de ${t.name}.`); };
         for (const s of card.querySelectorAll(".tr-mon")) {
