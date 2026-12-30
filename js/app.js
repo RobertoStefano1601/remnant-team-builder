@@ -1,16 +1,17 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=80";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=80";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=80";
-import { battlePanel, challenge } from "./fight.js?v=80";
-import { wildPanel } from "./wild.js?v=80";
-import { itemsPanel } from "./items.js?v=80";
-import { trainersPanel } from "./trainers.js?v=80";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=81";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=81";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=81";
+import { battlePanel, challenge } from "./fight.js?v=81";
+import { wildPanel } from "./wild.js?v=81";
+import { itemsPanel } from "./items.js?v=81";
+import { trainersPanel } from "./trainers.js?v=81";
 
 // As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
 localStorage.removeItem("remnant-maker");                          // (o jeito antigo, sem senha)
 let maker = false;
+const canOpen = (v) => maker || v === "trainers";                    // (os Treinadores todo mundo vê, para batalhar; só o dono muda)
 
 // As senhas só escondem a tela: o site é público, e o código e os dados também (GitHub Pages)
 let ITEMS = {};
@@ -47,7 +48,7 @@ function shortHash(s) {
 
 function enter(as) {
     maker = as === "dono";
-    if (MAKER[view] && !maker) view = "build";
+    if (MAKER[view] && !canOpen(view)) view = "build";
     boot();
 }
 
@@ -179,7 +180,7 @@ function setupHeader() {
     $("tab-build").onclick = () => setView("build");
     $("tab-analyze").onclick = () => setView("analyze");
     $("tab-battle").onclick = () => setView("battle");
-    for (const v in MAKER) { $("tab-" + v).hidden = !maker; $("tab-" + v).onclick = () => setView(v); }
+    for (const v in MAKER) { $("tab-" + v).hidden = !canOpen(v); $("tab-" + v).onclick = () => setView(v); }
     $("team-name").oninput = (e) => { team.name = e.target.value; save(); };
     $("btn-export").onclick = () => exportDialog(team, "time");
     $("btn-import").onclick = importDialog;
@@ -427,8 +428,8 @@ function render() {
     const ed = $("editor");
     if (MAKER[view]) {
         const mine = view;
-        MAKER[view](ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === mine,
-            against: (t) => (team.mons.length ? challenge(t) && setView("battle") : toast("Monte o seu time primeiro, na aba do time.")) });
+        MAKER[view](ed, { G, $, esc, icon, typeChip, toast, copyText: copy, types: Object.keys(TYPE_COLORS).filter((t) => t !== "MYSTERY"), active: () => view === mine, locked: !maker,
+            against: (t) => (team.mons.length ? challenge(t) && setView("battle") : toast("Monte o seu time primeiro, na aba Montar.")) });
         return;
     }
     const mon = team.mons[selected];
@@ -461,7 +462,7 @@ function render() {
         </details>
       </div>`;
     if (view === "battle") {
-        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam, copy: copyBuild, trainers: maker ? () => { setView("trainers"); document.querySelector(".tr-card.on")?.scrollIntoView({ block: "center" }); } : null });
+        battlePanel(ed, { G, team, mon, $, esc, icon, typeChip, paste: pasteTeam, copy: copyBuild, trainers: () => { setView("trainers"); document.querySelector(".tr-card.on")?.scrollIntoView({ block: "center" }); } });
         if (Math.abs(scrollY - keepPage) > 1) scrollTo(0, keepPage);
         return;
     }

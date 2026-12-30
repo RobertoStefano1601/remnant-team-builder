@@ -1,7 +1,7 @@
 // A aba Treinadores: o time de cada um, lugar por lugar. Só os times que mudaram vão no texto exportado.
 // Os times de hoje vêm de data/game.json (tools/game.py); as vitórias, de data/ranking.json
-import { NATURES, NODES, ROLES, has } from "./engine.js?v=80";
-import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=80";
+import { NATURES, NODES, ROLES, has } from "./engine.js?v=81";
+import { getJson, winColor, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=81";
 
 const STORE = "remnant-trainers-v1";
 const HEAD = "REMNANT TREINADORES v1";
@@ -23,7 +23,9 @@ const save = () => { localStorage.setItem(STORE, JSON.stringify(plan)); sheetSav
 const label = (t) => `${t.cls} ${t.name}`.trim();
 const mean = (list) => { const v = list.map((m) => pct(m.sp)).filter((x) => x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : undefined; };
 
-function edit(fn) { const before = JSON.stringify(plan); fn(); save(); draw(); return () => { plan = JSON.parse(before); save(); draw(); }; }
+function edit(fn) {
+    if (ui.locked) return () => {};
+    const before = JSON.stringify(plan); fn(); save(); draw(); return () => { plan = JSON.parse(before); save(); draw(); }; }
 const plain = (m) => JSON.stringify([m.sp, m.item || "", (m.moves || []).filter(Boolean), m.nature || "", m.ability || ""]);
 function setTeam(t, list) { if (list.map(plain).join() === t.mons.map(plain).join()) delete plan[idOf(t)]; else plan[idOf(t)] = list; }
 function put(k, t = find(who), i = slot) {
@@ -92,8 +94,8 @@ export function trainersPanel(el, ctx) {
         moveBy = Object.fromEntries(Object.entries(ui.G.E.moves).map(([k, m]) => [m.name.toLowerCase(), k]));
         itemBy = Object.fromEntries(Object.values(W.items).map((i) => [i.name.toLowerCase(), i.name]));
         for (const t of W.places.flatMap((p) => p.trainers)) for (const m of t.mons) if (m.item) m.item = itemBy[m.item.toLowerCase()] || m.item;
-        try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
-        await sheetOpen("trainers", ui, () => plan, (x) => { plan = x; save(); }, { on: () => ui.active() && !!ui.el.querySelector("#t-export"), draw });
+        if (!ui.locked) try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
+        if (!ui.locked) await sheetOpen("trainers", ui, () => plan, (x) => { plan = x; save(); }, { on: () => ui.active() && !!ui.el.querySelector("#t-export"), draw });
         ready = true;
         if (ui.active()) draw();
     }).catch((err) => { el.innerHTML = `<p class="error pad">Não deu para carregar os treinadores: ${ui.esc(err.message)}</p>`; });
@@ -119,34 +121,34 @@ function detail(t, i) {
 }
 
 function draw() {
-    const { el, esc, icon } = ui, p = place();
+    const { el, esc, icon, locked } = ui, p = place();
     if (!p.trainers.some((t) => idOf(t) === who)) { who = idOf(p.trainers[0]); slot = -1; }
     const keep = [".wild-places", ".wild-list"].map((s) => el.querySelector(s)?.scrollTop || 0);
     const places = W.places.map((x, i) => {
         const n = x.trainers.filter((t) => plan[idOf(t)]).length;
-        return `<button class="wild-place${i === at ? " on" : ""}" data-i="${i}"><span>${esc(x.name)}</span><em class="${n === x.trainers.length ? "full" : n ? "some" : ""}">${n}/${x.trainers.length}</em></button>`;
+        return `<button class="wild-place${i === at ? " on" : ""}" data-i="${i}"><span>${esc(x.name)}</span><em class="${n === x.trainers.length ? "full" : n ? "some" : ""}">${locked ? "" : n + "/"}${x.trainers.length}</em></button>`;
     }).join("");
     const cards = p.trainers.map((t) => {
         const id = idOf(t), on = id === who, list = team(t), old = plan[id];
         if (on && slot >= list.length) slot = -1;
         return `<section class="wild-sec tr-card${on ? " on" : ""}" data-id="${id}">
           <header><h3>${esc(label(t))}</h3>${t.cls === "Leader" ? '<span class="tr-tag">chefe</span>' : ""}${t.hard ? '<span class="tr-tag hard">desafiador</span>' : ""}${t.double ? '<span class="tr-tag">luta em dupla</span>' : ""}${t.multi ? '<span class="tr-tag">luta ao lado de outro</span>' : ""}<span class="muted small">${esc(t.note)}</span><span class="small">média ${badge(mean(list))}</span>${t.points && !old ? `<span class="muted small">${t.points} ponto${t.points > 1 ? "s" : ""} de árvore · vence ${t.win}% na simulação</span>` : ""}${old ? '<button class="ghost wild-clear">Voltar ao do jogo</button>' : ""}${`<button class="ghost tr-fight" title="Leva este time para a aba Batalha, contra o seu">Batalhar contra</button>`}</header>${t.idea && !old ? `<p class="tr-idea">${esc(t.idea)}</p>` : ""}
-          <div class="wild-slots">${list.map((m, i) => `<div class="wild-slot tr-mon${on && i === slot ? " on" : ""}" data-n="${i}" draggable="true" role="button" tabindex="0">${icon(sp(m.sp))}<span>${esc(sp(m.sp).name)} ${badge(pct(m.sp))}<small>${esc([m.item, (m.moves || []).some(Boolean) ? m.moves.filter(Boolean).map(moveName).join(", ") : ""].filter(Boolean).join(" · "))}</small>${old ? "" : `<small class="tr-special">${esc(special(m))}</small>`}</span>${list.length > 1 ? `<button class="wild-x" aria-label="Tirar ${esc(sp(m.sp).name)}">✕</button>` : ""}</div>`).join("")}${list.length < 6 ? '<button class="wild-slot empty tr-add">+ mais um</button>' : ""}</div>
+          <div class="wild-slots">${list.map((m, i) => `<div class="wild-slot tr-mon${on && i === slot ? " on" : ""}" data-n="${i}" ${locked ? "" : 'draggable="true" role="button" tabindex="0"'}>${icon(sp(m.sp))}<span>${esc(sp(m.sp).name)} ${badge(pct(m.sp))}<small>${esc([m.item, (m.moves || []).some(Boolean) ? m.moves.filter(Boolean).map(moveName).join(", ") : ""].filter(Boolean).join(" · "))}</small>${old ? "" : `<small class="tr-special">${esc(special(m))}</small>`}</span>${list.length > 1 && !locked ? `<button class="wild-x" aria-label="Tirar ${esc(sp(m.sp).name)}">✕</button>` : ""}</div>`).join("")}${list.length < 6 && !locked ? '<button class="wild-slot empty tr-add">+ mais um</button>' : ""}</div>
           ${on && slot >= 0 ? detail(t, slot) : ""}
           ${old ? `<div class="wild-now"><span class="muted small">Hoje no jogo</span>${t.mons.map((m) => `<span title="${esc(sp(m.sp).name)}">${icon(sp(m.sp), 24)}</span>`).join("")}</div>` : ""}</section>`;
     }).join("");
     const mon = team(find(who))[slot];
     const learn = mon ? (W.learns[mon.sp] || []).map((n) => moveName(W.moves[n])).sort() : [];
-    el.innerHTML = `<div class="wild">
+    el.innerHTML = `<div class="wild${locked ? " locked" : ""}">
       <aside class="wild-places">${places}</aside>
       <div class="wild-main">
-        <div class="wild-head"><h2>${esc(p.name)}</h2><div class="actions">${sheetNote()}<button id="t-export">Exportar</button><button id="t-import" class="ghost">Importar</button></div></div>
-        <p class="muted small wild-help">Clique num Pokémon do time para trocar ou mexer nele, ou em "mais um" para pôr outro, e escolha na lista. O treinador que você não mexer continua igual. A porcentagem ao lado do nome é a de vitórias do Pokémon no ranking do site. "Vence na simulação" é quantas lutas o treinador ganhou de times sorteados do mesmo tamanho, com os pontos daquela parte do jogo.</p>
+        <div class="wild-head"><h2>${esc(p.name)}</h2>${locked ? "" : `<div class="actions">${sheetNote()}<button id="t-export">Exportar</button><button id="t-import" class="ghost">Importar</button></div>`}</div>
+        <p class="muted small wild-help">${locked ? 'Os treinadores do jogo, lugar por lugar. Escolha um e clique em "Batalhar contra" para lutar com o seu time contra o dele.' : 'Clique num Pokémon do time para trocar ou mexer nele, ou em "mais um" para pôr outro, e escolha na lista. O treinador que você não mexer continua igual.'} A porcentagem ao lado do nome é a de vitórias do Pokémon no ranking do site. "Vence na simulação" é quantas lutas o treinador ganhou de times sorteados do mesmo tamanho, com os pontos daquela parte do jogo.</p>
         ${cards}
         <datalist id="tr-items">${Object.values(W.items).filter((i) => ["Segurar", "Mega", "Berries"].includes(i.cat)).map((i) => `<option value="${esc(i.name)}">`).join("")}</datalist>
         <datalist id="tr-moves">${learn.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
       </div>
-      <aside class="wild-pick">
+      ${locked ? "" : `<aside class="wild-pick">
         <div class="wild-filters">
           <input id="t-q" placeholder="Procurar pelo nome ou número" value="${esc(F.q)}">
           <select id="t-type" aria-label="Tipo"><option value="">Todos os tipos</option>${ui.types.map((x) => `<option ${x === F.type ? "selected" : ""}>${x}</option>`).join("")}</select>
@@ -154,10 +156,10 @@ function draw() {
           <select id="t-sort" class="wide" aria-label="Ordem">${[["win", "Mais vitórias primeiro"], ["weak", "Mais fracos primeiro"], ["dex", "Número"]].map(([v, x]) => `<option value="${v}" ${v === F.sort ? "selected" : ""}>${x}</option>`).join("")}</select>
         </div>
         <div class="wild-list"></div>
-      </aside></div>`;
-    drawList();
+      </aside>`}</div>`;
+    if (!locked) drawList();
     wire();
-    [".wild-places", ".wild-list"].forEach((s, i) => { el.querySelector(s).scrollTop = keep[i]; });
+    [".wild-places", ".wild-list"].forEach((s, i) => { const x = el.querySelector(s); if (x) x.scrollTop = keep[i]; });
 }
 
 function drawList() {
@@ -176,8 +178,12 @@ function drawList() {
 }
 
 function wire() {
-    const { el, $, toast } = ui;
+    const { el, $, toast, locked } = ui;
     for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; who = ""; slot = -1; draw(); };
+    if (locked) {                                                     // (só ver e batalhar)
+        for (const b of el.querySelectorAll(".tr-fight")) b.onclick = () => { const t = find(b.closest(".tr-card").dataset.id); who = idOf(t); ui.against(rival(t)); };
+        return;
+    }
     $("t-export").onclick = () => (Object.keys(plan).length ? exportDialog(ui, "treinadores", toText()) : toast("Mude pelo menos um treinador antes de exportar."));
     $("t-import").onclick = () => importDialog(ui, "treinadores", fromText, (next) => edit(() => { plan = next; }));
     for (const [i, ev, f] of [["t-q", "oninput", "q"], ["t-type", "onchange", "type"], ["t-gen", "onchange", "gen"], ["t-sort", "onchange", "sort"]])

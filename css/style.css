@@ -570,3 +570,6 @@ button.wild-slot { color: var(--muted); justify-content: center; font-weight: 40
 .sheet-state.excel, .sheet-state.off { color: #f0b070; }
 .it-hm { display: block; width: 100%; margin-top: 6px; font-size: 12px; }
 .tr-card .tr-fight { margin-left: auto; padding: 4px 10px; font-size: 13px; }
+.wild.locked { grid-template-columns: 220px minmax(0, 1fr); }
+.wild.locked .wild-sec { cursor: default; }
+@media (max-width: 900px) { .wild.locked { grid-template-columns: minmax(0, 1fr); } }
