@@ -135,6 +135,9 @@ def load_teams():
     rival = [t for t in json.loads(read("tools/remnant/trainer_teams/rival/times.json")) if t["id"].startswith("BRENDAN_")]     # (o rival: o mesmo time para os dois)
     force |= {k.replace("BRENDAN", w): v for k, v in json.loads(read("tools/remnant/trainer_teams/rival/forca.json")).items() for w in ("BRENDAN", "MAY")}
     teams += [{**t, "id": t["id"].replace("BRENDAN", w), "last": 1} for t in rival for w in ("BRENDAN", "MAY")]
+    names = {"BRASA_MINA": "REMNANT_CROW_BOSS", "BRASA_GYM": "REMNANT_BRASA_GYM"}     # (o BRASA; as duas ao lado do jogador não são lutas contra ele)
+    force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/brasa/forca.json")).items()}
+    teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/brasa/times.json")) if t["id"] in names]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
