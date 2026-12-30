@@ -77,7 +77,8 @@ def corner(m, x, y):
 CATS = {"HELD_ITEM": "Segurar", "SPECIAL_HELD_ITEM": "Segurar", "TYPE_BOOST_HELD_ITEM": "Segurar", "INCENSE": "Segurar", "GEM": "Segurar", "MEGA_STONE": "Mega",
         "EVOLUTION_ITEM": "Evolução", "EVOLUTION_STONE": "Evolução", "HEALTH_RECOVERY": "Cura", "STATUS_RECOVERY": "Cura", "PP_RECOVERY": "Cura",
         "FIELD_USE": "Outros", "SELLABLE": "Outros", "AUX_ITEM": "Outros"}
-KEEP = {"ITEM_PP_UP": "Cura", "ITEM_PP_MAX": "Cura", "ITEM_ESCAPE_ROPE": "Outros"}
+KEEP = {"ITEM_PP_UP": "Cura", "ITEM_PP_MAX": "Cura", "ITEM_ESCAPE_ROPE": "Outros",
+        "ITEM_RED_SHARD": "Outros", "ITEM_BLUE_SHARD": "Outros", "ITEM_YELLOW_SHARD": "Outros", "ITEM_GREEN_SHARD": "Outros"}
 # de Pokémon e modos que o Remnant não tem, ou sem nenhum efeito nele
 DEAD = {"ITEM_" + k for k in """LUCKY_EGG EXP_SHARE MACHO_BRACE POKE_DOLL FLUFFY_TAIL POKE_TOY NONE STRANGE_BALL SAFARI_BALL SPORT_BALL PARK_BALL CHERISH_BALL
 SHOAL_SALT SHOAL_SHELL WISHING_PIECE RUSTED_SWORD RUSTED_SHIELD RED_ORB BLUE_ORB BOTTLE_CAP GOLD_BOTTLE_CAP CORNERSTONE_MASK WELLSPRING_MASK HEARTHFLAME_MASK
@@ -185,6 +186,13 @@ def main():
     groups = json.loads(read("data/maps/map_groups.json"))
     maps = sorted((n for g in groups["group_order"] for n in groups[g] if n.startswith("Remnant")), key=lambda n: place_of(n)[0])
     places, seen, odd = {}, set(), []
+    # (desde 30/12 as bolas, mercadores e tutores novos ficam em data/scripts/remnant_items.inc, com o nome do mapa no rótulo,
+    #  e tools/remnant/items_place/lugares.json diz o HM de cada "difícil" e quem cobra o quê nos tutores)
+    extra_src = read("data/scripts/remnant_items.inc") if os.path.exists(os.path.join(GAME, "data/scripts/remnant_items.inc")) else ""
+    xbody = {a: b for a, b in re.findall(r"^(\w+)::?\n(.*?)(?=^\w+::?$|\Z)", extra_src, re.S | re.M)}
+    lug = json.loads(read("tools/remnant/items_place/lugares.json")) if os.path.exists(os.path.join(GAME, "tools/remnant/items_place/lugares.json")) else []
+    how = {(l["map"], l.get("x"), l.get("y")): l.get("how", "") for l in lug}
+    SHARD = {"RED_SHARD": "RED SHARD", "BLUE_SHARD": "BLUE SHARD", "YELLOW_SHARD": "YELLOW SHARD", "GREEN_SHARD": "GREEN SHARD", "GAME_CLEAR": "depois da Liga"}
     for n in maps:
         order, short = place_of(n)
         m = json.loads(read(f"data/maps/{n}/map.json"))
@@ -196,16 +204,26 @@ def main():
         part = "fundo do rio" if short == "RiverUnderwater" else FLOORS.get(short.split("_")[-1], "") if "_" in short else ""
         where = lambda x, y: ", ".join(filter(None, [part, corner(m, x, y)]))
         body = {a: b for a, b in re.findall(r"^(\w+)::?\n(.*?)(?=^\w+::?$|\Z)", s, re.S | re.M)}
+        mine = {o["script"] for o in m["object_events"] if o["script"].startswith("RemnantItems_")}
+        body.update({k: v for k, v in xbody.items() if k in mine or any(k.startswith(x + "_") for x in mine)})
         for o in m["object_events"]:
             f = re.search(r"finditem (\w+)(?:, (\d+))?", body.get(o["script"], ""))
-            if f: p["spots"].append({"id": o["flag"], "kind": "chão", "item": item(f[1]), "where": where(o["x"], o["y"]), **({"n": int(f[2])} if f[2] else {})})
+            hm = how.get((n, o["x"], o["y"]), "")
+            if f: p["spots"].append({"id": o["flag"], "kind": "difícil" if hm else "chão", "item": item(f[1]), "where": where(o["x"], o["y"]) + (f", atrás de {hm}" if hm else ""), **({"n": int(f[2])} if f[2] else {})})
         for b in m["bg_events"]:
-            if b["type"] == "hidden_item": p["spots"].append({"id": b["flag"], "kind": "escondido", "item": item(b["item"]), "where": where(b["x"], b["y"])})
+            if b["type"] == "hidden_item":
+                hm = how.get((n, b["x"], b["y"]), "")
+                p["spots"].append({"id": b["flag"], "kind": "escondido", "item": item(b["item"]), "where": where(b["x"], b["y"]) + (f", atrás de {hm}" if hm else "")})
+        for l in lug:                                   # (os tutores: um "presente" por golpe)
+            if l["map"] == n and l["kind"] == "tutor":
+                for mv in l["moves"]:
+                    p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": "ITEM_TUTOR_" + mv[5:],
+                                       "where": (f"Tutor ({corner(m, l['x'], l['y'])}), grátis depois da Liga" if l['pay'] == "GAME_CLEAR" else f"Tutor ({corner(m, l['x'], l['y'])}), paga com {SHARD.get(l['pay'], l['pay'])} uma vez")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
             stock = re.findall(r"\.2byte (ITEM_\w+)", text)
-            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
+            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, "Mercador de TMs" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
         for line in s.split("\n"):
             if not re.search(r"trainerbattle|multi_", line): continue
             for t in re.findall(r"TRAINER_[A-Z0-9_]+", line):
@@ -235,7 +253,7 @@ def main():
             same = [t for t in p["trainers"] if (t["name"], t["cls"]) == n and not t["note"]]
             for i, t in enumerate(same): t["note"] = f"time {i + 1} de {len(same)}" if len(same) > 1 else ""
         for i in [s["item"] for s in p["spots"]] + [i for s in p["shops"] for i in s["items"]]:
-            if i not in items and i not in tms: odd.append(i)
+            if i not in items and i not in tms and i not in tutors: odd.append(i)
     # os golpes que cada um aprende na série (só para a lista de golpes dos treinadores), por número
     learn = json.loads(read("src/data/pokemon/all_learnables.json"))
     names = sorted(E["moves"])
