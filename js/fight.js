@@ -1,9 +1,9 @@
 // A aba Batalha: o seu time contra outro, jogado pela IA dos treinadores do jogo.
 // As regras não estão aqui: quem luta é o motor do próprio jogo (data/battle.bin), dentro do fight-worker.js
-import { STATS, NATURES, ROLES, NODES, has as open } from "./engine.js?v=83";
-import { pickMoves } from "./battle.js?v=83";
-import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=83";
-import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=83";
+import { STATS, NATURES, ROLES, NODES, has as open } from "./engine.js?v=84";
+import { pickMoves } from "./battle.js?v=84";
+import { ready, nameOf, pickOne, foeSpec } from "./x1.js?v=84";
+import { info, byId, back, loadInfo, openWorker, itemKey, specOf, pack, sentences, logHtml } from "./arena.js?v=84";
 
 const STORE = "remnant-battle-foe";
 const TYPES = ["", "NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL", "MYSTERY", "FIRE", "WATER", "GRASS", "ELECTRIC", "PSYCHIC", "ICE", "DRAGON", "DARK", "FAIRY"];

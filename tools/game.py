@@ -132,11 +132,14 @@ def load_teams():
     """O que só o arquivo dos times sabe (tools/remnant/trainer_teams): a ideia, a ordem no caminho, os pontos, a árvore e a força medida."""
     teams, force = json.loads(read("tools/remnant/trainer_teams/times.json")), json.loads(read("tools/remnant/trainer_teams/forca.json"))
     out = {}
+    rival = [t for t in json.loads(read("tools/remnant/trainer_teams/rival/times.json")) if t["id"].startswith("BRENDAN_")]     # (o rival: o mesmo time para os dois)
+    force |= {k.replace("BRENDAN", w): v for k, v in json.loads(read("tools/remnant/trainer_teams/rival/forca.json")).items() for w in ("BRENDAN", "MAY")}
+    teams += [{**t, "id": t["id"].replace("BRENDAN", w), "last": 1} for t in rival for w in ("BRENDAN", "MAY")]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
         if t["kind"] == "multi": extra["multi"] = 1
-        out["TRAINER_" + t["id"]] = (i, extra, [[m["species"], m["state"]["nodes"], m["state"]["choices"], m["state"]["swaps"], m["state"]["role"]] for m in t["mons"]])
+        out["TRAINER_" + t["id"]] = (999 if "last" in t else i, extra, [[m["species"], m["state"]["nodes"], m["state"]["choices"], m["state"]["swaps"], m["state"]["role"]] for m in t["mons"]])
     return out
 
 
@@ -205,7 +208,7 @@ def main():
                 d = trainers[t]
                 r = re.match(r"TRAINER_(MAY|BRENDAN)_(\w+)_(TREECKO|MUDKIP|TORCHIC)$", t)
                 note = f"se você escolheu {PICK[r[3]]}" if r else ""
-                twin = r and next((x for x in p["trainers"] if x["note"] == note and x["mons"] == d["mons"]), None)
+                twin = r and next((x for x in p["trainers"] if x["note"] == note and [{k: v for k, v in m.items() if k != "tree"} for m in x["mons"]] == d["mons"]), None)
                 if twin: twin["ids"].append(t[8:]); continue
                 p["trainers"].append({"ids": [t[8:]], "name": "RIVAL" if r else d["name"], "cls": "" if r else d["cls"], "note": note, "level": d["level"], "mons": d["mons"],
                                       **({"double": 1} if d["double"] else {})})
