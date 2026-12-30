@@ -138,6 +138,9 @@ def load_teams():
     names = {"BRASA_MINA": "REMNANT_CROW_BOSS", "BRASA_GYM": "REMNANT_BRASA_GYM"}     # (o BRASA; as duas ao lado do jogador não são lutas contra ele)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/brasa/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/brasa/times.json")) if t["id"] in names]
+    names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
+    force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
+    teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
