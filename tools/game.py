@@ -77,8 +77,7 @@ def corner(m, x, y):
 CATS = {"HELD_ITEM": "Segurar", "SPECIAL_HELD_ITEM": "Segurar", "TYPE_BOOST_HELD_ITEM": "Segurar", "INCENSE": "Segurar", "GEM": "Segurar", "MEGA_STONE": "Mega",
         "EVOLUTION_ITEM": "Evolução", "EVOLUTION_STONE": "Evolução", "HEALTH_RECOVERY": "Cura", "STATUS_RECOVERY": "Cura", "PP_RECOVERY": "Cura",
         "FIELD_USE": "Outros", "SELLABLE": "Outros", "AUX_ITEM": "Outros"}
-KEEP = {"ITEM_PP_UP": "Cura", "ITEM_PP_MAX": "Cura", "ITEM_ESCAPE_ROPE": "Outros",
-        "ITEM_RED_SHARD": "Outros", "ITEM_BLUE_SHARD": "Outros", "ITEM_YELLOW_SHARD": "Outros", "ITEM_GREEN_SHARD": "Outros"}
+KEEP = {"ITEM_PP_UP": "Cura", "ITEM_PP_MAX": "Cura", "ITEM_ESCAPE_ROPE": "Outros"}
 # de Pokémon e modos que o Remnant não tem, ou sem nenhum efeito nele
 DEAD = {"ITEM_" + k for k in """LUCKY_EGG EXP_SHARE MACHO_BRACE POKE_DOLL FLUFFY_TAIL POKE_TOY NONE STRANGE_BALL SAFARI_BALL SPORT_BALL PARK_BALL CHERISH_BALL
 SHOAL_SALT SHOAL_SHELL WISHING_PIECE RUSTED_SWORD RUSTED_SHIELD RED_ORB BLUE_ORB BOTTLE_CAP GOLD_BOTTLE_CAP CORNERSTONE_MASK WELLSPRING_MASK HEARTHFLAME_MASK
@@ -192,7 +191,6 @@ def main():
     xbody = {a: b for a, b in re.findall(r"^(\w+)::?\n(.*?)(?=^\w+::?$|\Z)", extra_src, re.S | re.M)}
     lug = json.loads(read("tools/remnant/items_place/lugares.json")) if os.path.exists(os.path.join(GAME, "tools/remnant/items_place/lugares.json")) else []
     how = {(l["map"], l.get("x"), l.get("y")): l.get("how", "") for l in lug}
-    SHARD = {"RED_SHARD": "RED SHARD", "BLUE_SHARD": "BLUE SHARD", "YELLOW_SHARD": "YELLOW SHARD", "GREEN_SHARD": "GREEN SHARD", "GAME_CLEAR": "depois da Liga"}
     for n in maps:
         order, short = place_of(n)
         m = json.loads(read(f"data/maps/{n}/map.json"))
@@ -218,7 +216,7 @@ def main():
             if l["map"] == n and l["kind"] == "tutor":
                 for mv in l["moves"]:
                     p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": "ITEM_TUTOR_" + mv[5:],
-                                       "where": (f"Tutor ({corner(m, l['x'], l['y'])}), grátis depois da Liga" if l['pay'] == "GAME_CLEAR" else f"Tutor ({corner(m, l['x'], l['y'])}), paga com {SHARD.get(l['pay'], l['pay'])} uma vez")})
+                                       "where": f"Tutor ({corner(m, l['x'], l['y'])}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
