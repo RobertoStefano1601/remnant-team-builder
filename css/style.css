@@ -503,7 +503,8 @@ div.log p { margin: 2px 0; line-height: 1.4; }
 .wild-photo.big button { width: 100%; cursor: zoom-out; }
 .wild-photo button:hover { filter: none; }
 .wild-photo img, .wild-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.wild-photo path { fill: rgb(8 10 16 / .5); }
+.wild-photo path { fill: rgb(8 10 16 / .62); }
+.wild-photo path.edge { fill: none; stroke: #ffe14d; stroke-width: 1.5px; stroke-linecap: square; vector-effect: non-scaling-stroke; }
 .wild-photo figcaption { margin-top: 6px; }
 .wild-help { margin: 8px 0 12px; line-height: 1.45; max-width: 75ch; }
 .wild-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; cursor: pointer; }
@@ -573,3 +574,5 @@ button.wild-slot { color: var(--muted); justify-content: center; font-weight: 40
 .wild.locked { grid-template-columns: 220px minmax(0, 1fr); }
 .wild.locked .wild-sec { cursor: default; }
 @media (max-width: 900px) { .wild.locked { grid-template-columns: minmax(0, 1fr); } }
+.wild-show { background: none; color: inherit; font: inherit; padding: 0; }
+.wild.locked [data-kind]:not(.on) { cursor: pointer; }

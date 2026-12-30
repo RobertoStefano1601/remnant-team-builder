@@ -1,7 +1,7 @@
 // A aba Selvagens: em cada lugar do jogo, quem aparece no mato, no surf e na pesca. O texto exportado vai para o jogo.
 // Os lugares vêm de data/wild.json (tools/wild.py); as vitórias, de data/ranking.json
 
-import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=81";
+import { getJson, winColor as color, exportDialog, importDialog, sheetOpen, sheetSave, sheetNote } from "./share.js?v=82";
 
 const STORE = "remnant-wild-v1", STORE_PTS = "remnant-wild-points-v1", STORE_AUTO = "remnant-wild-auto-v1", STORE_WATER = "remnant-wild-water-v1", MAX_PTS = 9;
 const HEAD = "REMNANT SELVAGENS v1";
@@ -221,6 +221,10 @@ function load() {
             parent[e.to] = e.from;
             if (!(kids[e.from] ||= []).includes(e.to)) kids[e.from].push(e.to);
         }
+        if (ui.locked) {                                              // (quem só olha vê o que está no jogo)
+            plan = Object.fromEntries(W.places.map((p) => [p.id, p.now]));
+            return;
+        }
         try { plan = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { plan = {}; }
         try { pts = JSON.parse(localStorage.getItem(STORE_PTS)) || {}; } catch { pts = {}; }
         try { auto = JSON.parse(localStorage.getItem(STORE_AUTO)) || {}; } catch { auto = {}; }
@@ -243,16 +247,57 @@ const badge = (k) => `<b class="wr" style="--w:${color(pct(k))}">${pct(k) ?? "?"
 
 // a foto do mapa: acesa só onde fica a parte marcada
 let big = false;
+// (o contorno: só os lados que dão para fora da área, para ela aparecer até na água marrom e nas cavernas escuras)
+function outline(cells) {
+    const on = new Set(cells.flatMap(([x, y, n]) => Array.from({ length: n }, (_, i) => `${x + i},${y}`)));
+    let d = "";
+    for (const c of on) {
+        const [x, y] = c.split(",").map(Number);
+        if (!on.has(`${x},${y - 1}`)) d += `M${x} ${y}h1`;
+        if (!on.has(`${x},${y + 1}`)) d += `M${x} ${y + 1}h1`;
+        if (!on.has(`${x - 1},${y}`)) d += `M${x} ${y}v1`;
+        if (!on.has(`${x + 1},${y}`)) d += `M${x + 1} ${y}v1`;
+    }
+    return d;
+}
 function photo(p) {
     const [w, h] = p.size, cells = p.where[kind], word = kindName(p, kind).split(" ")[0].toLowerCase();
     const holes = cells.map(([x, y, n]) => `M${x} ${y}h${n}v1h${-n}z`).join("");
     return `<figure class="wild-photo${big ? " big" : ""}"><button id="w-photo" aria-label="${big ? "Diminuir" : "Aumentar"} a foto do mapa" title="${big ? "Diminuir" : "Aumentar"}" style="--r:${w / h}">
-        <img src="data/mapas/${p.id}.png?v=81" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
-        <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/></svg></button>
-      <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.</figcaption></figure>`;
+        <img src="data/mapas/${p.id}.png?v=82" alt="Mapa de ${ui.esc(p.name)}" width="${w * 16}" height="${h * 16}">
+        <svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/><path class="edge" d="${outline(cells)}"/></svg></button>
+      <figcaption class="muted small">Aceso: onde fica ${word === "chão" ? "o chão com selvagens" : word === "mato" ? "o mato" : p.dive ? "o fundo com selvagens" : "a água"}. Clique para ${big ? "diminuir" : "aumentar"}.${p.shallow ? " A água rasa fica apagada: dá para andar nela e não tem Pokémon." : ""}</figcaption></figure>`;
+}
+
+// quem não é o dono: só olhar. Cada Pokémon aparece uma vez, com a chance somada
+function drawLocked() {
+    const { el, esc, icon, $ } = ui, p = place(), ks = kindsOf(p);
+    if (!ks.includes(kind)) kind = ks[0];
+    const top = el.querySelector(".wild-places")?.scrollTop || 0;
+    let area = "";
+    const places = W.places.map((x, i) => `${x.area !== area ? `<h4>${esc(area = x.area)}</h4>` : ""}<button class="wild-place${i === at ? " on" : ""}" data-i="${i}"><span>${esc(x.name)}${x.note ? `<small>${esc(x.note)}</small>` : ""}</span></button>`).join("");
+    const span = ([a, b]) => (a === b ? `${a}` : `${a} a ${b}`), dry = ks.includes("mato"), wet = ks.some((k) => k !== "mato");
+    const points = [dry && `${span(p.points)}${wet ? ` no ${p.indoor ? "chão" : "mato"}` : ""}`, wet && `${span(waterPoints(p))}${dry ? " na água" : ""}`].filter(Boolean).join(" · ");
+    const sections = ks.map((k) => {
+        const sum = {};
+        p.now[k].forEach((s, i) => s && (sum[s] = (sum[s] || 0) + W.rates[k][i]));
+        const list = Object.entries(sum).sort((a, b) => b[1] - a[1]);
+        return `<section class="wild-sec${k === kind ? " on" : ""}" data-kind="${k}"><header><h3><button class="wild-show" aria-pressed="${k === kind}">${kindName(p, k)}</button></h3>${k === kind ? '<span class="muted small">aceso no mapa</span>' : '<span class="muted small">clique para ver no mapa</span>'}</header>
+          <div class="wild-slots">${list.map(([s, n]) => `<div class="wild-slot"><i>${n}%</i>${sp(s) ? icon(sp(s)) : ""}<span>${esc(sp(s)?.name || key(s))}</span></div>`).join("") || '<span class="muted small">Não aparece ninguém.</span>'}</div></section>`;
+    }).join("");
+    el.innerHTML = `<div class="wild locked"><aside class="wild-places">${places}</aside><div class="wild-main">
+        <div class="wild-head"><div><h2>${esc(p.name)}</h2><span class="muted">${esc(p.note)}</span></div></div>
+        ${photo(p)}
+        <p class="muted small wild-help">Quem aparece em cada lugar do jogo, e a chance de cada um. Pontos de árvore com que eles vêm: ${points}.</p>
+        ${sections}</div></div>`;
+    el.querySelector(".wild-places").scrollTop = top;
+    for (const b of el.querySelectorAll(".wild-place")) b.onclick = () => { at = +b.dataset.i; kind = ""; drawLocked(); };
+    for (const s of el.querySelectorAll(".wild-sec")) s.onclick = () => { if (kind !== s.dataset.kind) { kind = s.dataset.kind; drawLocked(); } };
+    $("w-photo").onclick = () => { big = !big; drawLocked(); };
 }
 
 function draw() {
+    if (ui.locked) return drawLocked();
     const { el, esc, icon } = ui, p = place(), ks = kindsOf(p);
     if (!ks.includes(kind)) { kind = ks[0]; slot = -1; }
     const keep = [".wild-places", ".wild-list"].map((s) => el.querySelector(s)?.scrollTop || 0);

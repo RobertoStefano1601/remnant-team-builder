@@ -1,17 +1,17 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=81";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=81";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=81";
-import { battlePanel, challenge } from "./fight.js?v=81";
-import { wildPanel } from "./wild.js?v=81";
-import { itemsPanel } from "./items.js?v=81";
-import { trainersPanel } from "./trainers.js?v=81";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=82";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=82";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=82";
+import { battlePanel, challenge } from "./fight.js?v=82";
+import { wildPanel } from "./wild.js?v=82";
+import { itemsPanel } from "./items.js?v=82";
+import { trainersPanel } from "./trainers.js?v=82";
 
 // As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
 localStorage.removeItem("remnant-maker");                          // (o jeito antigo, sem senha)
 let maker = false;
-const canOpen = (v) => maker || v === "trainers";                    // (os Treinadores todo mundo vê, para batalhar; só o dono muda)
+const canOpen = (v) => maker || v === "trainers" || v === "wild";    // (Treinadores e Selvagens todo mundo vê; só o dono muda)
 
 // As senhas só escondem a tela: o site é público, e o código e os dados também (GitHub Pages)
 let ITEMS = {};

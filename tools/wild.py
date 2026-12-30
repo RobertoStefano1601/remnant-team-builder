@@ -194,14 +194,14 @@ def main():
         e_, g, b = blocks(name, layouts, attrs, m)
         w = e_["width"]
         land = runs([x in tall and x not in surf and not v >> 10 & 3 for x, v in zip(b, g)], w)
-        water = runs([x in surf and x != "MB_WATERFALL" and not v >> 10 & 3 for x, v in zip(b, g)], w)
+        water = runs([x in surf and x in tall and x != "MB_WATERFALL" and not v >> 10 & 3 for x, v in zip(b, g)], w)
         where = {k: land if k == "mato" else water for k in have}
         assert all(where.values()), (name, "não tem", [k for k in where if not where[k]])
         photo("Remnant" + name, e_, g)
         level = points.get(m["id"], level)
         least = 0 if "mato" in have else SURF_POINTS
         assert level[0] >= least, (name, level)
-        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "least": least, "guess": m["id"] not in points, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "theme": theme(name, have, species),
+        places.append({"id": "Remnant" + name, "area": area, "name": title, "note": note, "now": have, "points": level, "least": least, "guess": m["id"] not in points, "dive": m["map_type"] == "MAP_TYPE_UNDERWATER", "size": [w, e_["height"]], "where": where, "shallow": "MB_PUDDLE" in b, "theme": theme(name, have, species),
                        "indoor": m["map_type"] in ("MAP_TYPE_UNDERGROUND", "MAP_TYPE_INDOOR")})
     ours = {name for _, name, _, _ in PLACES} | SKIP
     for d in sorted(os.listdir(os.path.join(GAME, "data/maps"))):
