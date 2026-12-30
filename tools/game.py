@@ -215,7 +215,7 @@ def main():
         for l in lug:                                   # (os tutores: um "presente" por golpe)
             if l["map"] == n and l["kind"] == "tutor":
                 for mv in l["moves"]:
-                    p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": "ITEM_TUTOR_" + mv[5:],
+                    p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": ("ITEM_TM_" + mv[5:]) if ("ITEM_TM_" + mv[5:]) in tms else "ITEM_TUTOR_" + mv[5:],
                                        "where": f"Tutor ({corner(m, l['x'], l['y'])}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
