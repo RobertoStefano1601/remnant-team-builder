@@ -1,11 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=86";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=86";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=86";
-import { battlePanel, challenge } from "./fight.js?v=86";
-import { wildPanel } from "./wild.js?v=86";
-import { itemsPanel } from "./items.js?v=86";
-import { trainersPanel } from "./trainers.js?v=86";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=87";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=87";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=87";
+import { battlePanel, challenge } from "./fight.js?v=87";
+import { wildPanel } from "./wild.js?v=87";
+import { itemsPanel } from "./items.js?v=87";
+import { trainersPanel } from "./trainers.js?v=87";
 
 // As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
@@ -804,7 +804,7 @@ function statsPanel(mon, state) {
     const base = G.E.species[state.species].stats;
     const max = 300;
     return `<h3>Status</h3><table class="stats">` + STATS.map((s, i) => `
-      <tr><td>${s}</td><td class="muted">${base[i]}</td><td><div class="bar"><i style="width:${Math.min(100, (bare[i] / max) * 100)}%"></i><b style="width:${Math.min(100, (Math.max(0, now[i] - bare[i]) / max) * 100)}%"></b></div></td>
+      <tr><td>${s}</td><td class="muted">${base[i]}</td><td><div class="bar"><i style="width:${Math.min(100, (Math.min(now[i], bare[i]) / max) * 100)}%"></i><b style="width:${Math.min(100, (Math.max(0, now[i] - bare[i]) / max) * 100)}%"></b><s style="width:${Math.min(100, (Math.max(0, bare[i] - now[i]) / max) * 100)}%"></s></div></td>
       <td><b>${now[i]}</b>${now[i] !== bare[i] ? ` <small class="${now[i] > bare[i] ? "up" : "down"}">${now[i] > bare[i] ? "+" : ""}${now[i] - bare[i]}</small>` : ""}</td></tr>`).join("") +
       `<tr class="sum"><td>Total</td><td class="muted">${base.reduce((a, b) => a + b, 0)}</td><td></td><td><b>${now.reduce((a, b) => a + b, 0)}</b></td></tr></table>`;
 }

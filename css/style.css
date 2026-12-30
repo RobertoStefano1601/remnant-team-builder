@@ -31,7 +31,7 @@ select, input, textarea { background: var(--panel2); border: 1px solid var(--lin
 .error { color: var(--red); }
 .pad { padding: 24px; }
 .up { color: var(--green); }
-.down { color: var(--amber); }
+.down { color: var(--red); }
 
 /* entrar */
 .login { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #2a2416, var(--bg) 70%); }
@@ -182,6 +182,7 @@ table.stats .sum td { border-top: 1px solid var(--line); padding-top: 6px; }
 .bar { height: 10px; background: #2a2c33; border-radius: 5px; display: flex; overflow: hidden; }
 .bar i { background: #7a7d88; }
 .bar b { background: var(--green); }
+.bar s { background: var(--red); text-decoration: none; }
 .move-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .move-pick select { width: 100%; }
 
