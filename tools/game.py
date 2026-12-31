@@ -141,6 +141,9 @@ def load_teams():
     names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
+    # (os provisórios dos amigos, até cada um mandar o dele; as revanches e o TARIK da segunda Liga ainda não têm luta e não aparecem)
+    force |= json.loads(read("tools/remnant/trainer_teams/amigos/forca.json"))
+    teams += [{**t, "idea": "Time provisório, até o amigo mandar o dele. " + t["idea"], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/amigos/times.json"))]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
