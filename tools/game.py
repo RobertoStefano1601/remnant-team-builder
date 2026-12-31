@@ -228,8 +228,10 @@ def main():
                                        "where": f"Tutor {TUTOR_OF.get(l['type'], 'de ' + l['type'])} ({HOUSES[n]}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
             if l["map"] == n and l["kind"] == "confere":
                 p["spots"] += [{"id": f"confere:{i[5:]}", "kind": "presente", "item": i, "where": f"Alguém dá a quem tem no time {l['asks']}" + (f" ({part})" if part else "")} for i in l["items"]]
+            if l["map"] == n and l["kind"] == "líder":
+                p["spots"].append({"id": f"lider:{l['name']}", "kind": "presente", "item": l["thing"], "where": f"{l['name']} dá a quem já venceu a Liga" + (f" ({part})" if part else "")})
             if l["map"] == n and l["kind"] == "treinador":
-                p["spots"].append({"id": f"mega:{l['trainer'][8:]}", "kind": "presente", "item": l["thing"], "where": f"Quem vence {l['name'].replace(' & ', ' e ')}, {'que usam' if ' & ' in l['name'] else 'que usa'} a Mega" + (f" ({part})" if part else "")})
+                p["spots"].append({"id": f"mega:{l['trainer'][8:]}", "kind": "presente", "item": l["thing"], "where": (f"Quem vence {l['name'].replace(' & ', ' e ')}, {'que usam' if ' & ' in l['name'] else 'que usa'} a Mega" + (", depois da Liga" if l["name"] == "BRASA" else "")) + (f" ({part})" if part else "")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
