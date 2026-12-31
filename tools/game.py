@@ -181,7 +181,7 @@ def load_trainers():
 
 
 # as casas onde ficam os vendedores e os tutores novos (31/12)
-HOUSES = {"RemnantFavela_Shack2": "barraco com o vendedor", "RemnantFavela_Shack5": "barraco dos CROWS", "RemnantMiningTown_Cabin4": "alojamento dos mineiros", "RemnantRoute7_PumpHouse": "casa de bombas",
+HOUSES = {"RemnantRoute3_Shack6": "barraco de quem conserta", "RemnantFarmCity_FarmB": "casa do capataz", "RemnantMiningTown_Cabin1": "alojamento da companhia", "RemnantTechCity_ServerHall4": "sala do analista", "RemnantFavela_Shack2": "barraco com o vendedor", "RemnantFavela_Shack5": "barraco dos CROWS", "RemnantMiningTown_Cabin4": "alojamento dos mineiros", "RemnantRoute7_PumpHouse": "casa de bombas",
           "RemnantTechCity_ServerHall3": "sala de servidores", "RemnantTechCity_MoveRelearner": "casa do MOVE TUTOR", "RemnantRoute8_LinemensCabin": "cabana dos eletricistas", "RemnantWildForest": "canto da floresta",
           "RemnantCapital_MartRooftop": "terraço da loja de departamentos", "RemnantRoute11_Incinerator": "incinerador", "RemnantPortCity_WidowHouse": "casa da viúva", "RemnantPortCity_ClerkHouse": "casa do escriturário",
           "RemnantMoralCity_TravellerHut": "casa do viajante do DRAGONITE", "RemnantMoralCity_Temple": "templo", "RemnantMoralCity_GiverHut": "casa do poleiro", "RemnantVillage_Lab": "laboratório"}
@@ -226,13 +226,15 @@ def main():
                 for mv in l["moves"]:
                     p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": ("ITEM_TM_" + mv[5:]) if ("ITEM_TM_" + mv[5:]) in tms else "ITEM_TUTOR_" + mv[5:],
                                        "where": f"Tutor {TUTOR_OF.get(l['type'], 'de ' + l['type'])} ({HOUSES[n]}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
+            if l["map"] == n and l["kind"] == "confere":
+                p["spots"] += [{"id": f"confere:{i[5:]}", "kind": "presente", "item": i, "where": f"Alguém dá a quem tem no time {l['asks']}" + (f" ({part})" if part else "")} for i in l["items"]]
             if l["map"] == n and l["kind"] == "treinador":
                 p["spots"].append({"id": f"mega:{l['trainer'][8:]}", "kind": "presente", "item": l["thing"], "where": f"Quem vence {l['name'].replace(' & ', ' e ')}, {'que usam' if ' & ' in l['name'] else 'que usa'} a Mega" + (f" ({part})" if part else "")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
             stock = re.findall(r"\.2byte (ITEM_\w+)", text)
-            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, f"Mercador de TMs ({HOUSES.get(n, 'na rua')})" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
+            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, f"{'Mercador de TMs' if 'ITEM_TM_' in text else 'Equipáveis'} ({HOUSES.get(n, 'na rua')})" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
         for line in s.split("\n"):
             if not re.search(r"trainerbattle|multi_", line): continue
             for t in re.findall(r"TRAINER_[A-Z0-9_]+", line):
