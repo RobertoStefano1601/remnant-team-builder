@@ -147,6 +147,9 @@ def load_teams():
     # (os donos dos 5 cofres)
     force |= json.loads(read("tools/remnant/trainer_teams/cofres/forca.json"))
     teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/cofres/times.json"))]
+    # (a primeira Liga e o MR. GALE: nenhum com a 2ª classe, que o jogador só abre depois dela)
+    force |= json.loads(read("tools/remnant/trainer_teams/liga1/forca.json"))
+    teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/liga1/times.json"))]
     # (a segunda Liga: GILBERT, MAGNUS e CAROLINE de novo, o TARIK está nos amigos, e o BETO, medido em 60 lutas)
     force |= json.loads(read("tools/remnant/trainer_teams/liga2/forca.json")) | {"REMNANT_BETO": {"w": 80, "n": 60}}
     teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/liga2/times.json"))]
