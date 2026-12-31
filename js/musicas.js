@@ -2,7 +2,7 @@
 // A lista vem de data/musicas.json e os arquivos ficam em musicas/<id>.mp3
 import { getJson } from "./share.js?v=86";
 
-const STORE = "remnant-music-v1";
+const STORE = "remnant-music-v2";
 const audio = new Audio();
 audio.preload = "none";
 let D = null, ui = null, at = 1, votes = {};
@@ -65,7 +65,7 @@ export async function musicPanel(ed, tools) {
 }
 
 function play(n) {
-    const src = `musicas/${D[n].id}.mp3`;
+    const src = `musicas/${D[n].id}.mp3?v=2`;
     at = n;
     if (!audio.src.endsWith(src)) audio.src = src;
     show();
@@ -84,7 +84,7 @@ function show() {
 
 function tick() {
     if (!here()) return;
-    const mine = audio.src.endsWith(`musicas/${D[at].id}.mp3`), t = mine ? audio.currentTime : 0, all = (mine && audio.duration) || D[at].s;
+    const mine = audio.src.endsWith(`musicas/${D[at].id}.mp3?v=2`), t = mine ? audio.currentTime : 0, all = (mine && audio.duration) || D[at].s;
     el("mu-time").textContent = `${clock(t)} / ${clock(all)}`;
     [...el("mu-wave").children].forEach((b, i, l) => b.classList.toggle("on", i / l.length < t / all));
 }
