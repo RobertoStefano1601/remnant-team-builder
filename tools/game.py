@@ -141,9 +141,9 @@ def load_teams():
     names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
-    # (os provisórios dos amigos, até cada um mandar o dele; as revanches e o TARIK da segunda Liga ainda não têm luta e não aparecem)
+    # (os provisórios dos amigos, até cada um mandar o dele; o TARIK da segunda Liga ainda não tem luta e não aparece)
     force |= json.loads(read("tools/remnant/trainer_teams/amigos/forca.json"))
-    teams += [{**t, "idea": "Time provisório, até o amigo mandar o dele. " + t["idea"], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/amigos/times.json"))]
+    teams += [{**t, "idea": ("" if t.get("mine") else "Time provisório, até o amigo mandar o dele. ") + t["idea"], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/amigos/times.json"))]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
@@ -271,7 +271,7 @@ def main():
         for t in p["trainers"]: del t["level"]; t.pop("n", 0)
         for n in {(t["name"], t["cls"]) for t in p["trainers"] if not t["note"]}:     # (o mesmo treinador com mais de um time)
             same = [t for t in p["trainers"] if (t["name"], t["cls"]) == n and not t["note"]]
-            for i, t in enumerate(same): t["note"] = f"time {i + 1} de {len(same)}" if len(same) > 1 else ""
+            for i, t in enumerate(same): t["note"] = "revanche, depois da Liga" if t["ids"][0] in ("ROXANNE_2", "JUAN_2", "WATTSON_2", "WINONA_2", "TATE_AND_LIZA_2") else "primeira luta" if t["ids"][0] in ("ROXANNE_1", "JUAN_1", "WATTSON_1", "WINONA_1", "TATE_AND_LIZA_1") else f"time {i + 1} de {len(same)}" if len(same) > 1 else ""
         for i in [s["item"] for s in p["spots"]] + [i for s in p["shops"] for i in s["items"]]:
             if i not in items and i not in tms and i not in tutors: odd.append(i)
     # os golpes que cada um aprende na série (só para a lista de golpes dos treinadores), por número
