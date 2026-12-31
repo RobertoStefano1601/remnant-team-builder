@@ -226,6 +226,8 @@ def main():
                 for mv in l["moves"]:
                     p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": ("ITEM_TM_" + mv[5:]) if ("ITEM_TM_" + mv[5:]) in tms else "ITEM_TUTOR_" + mv[5:],
                                        "where": f"Tutor {TUTOR_OF.get(l['type'], 'de ' + l['type'])} ({HOUSES[n]}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
+            if l["map"] == n and l["kind"] == "canteiro":
+                p["spots"].append({"id": f"canteiro:{n[7:]}:{l['x']}:{l['y']}", "kind": "canteiro", "item": item(l["thing"]), "where": where(l["x"], l["y"])})
             if l["map"] == n and l["kind"] == "confere":
                 p["spots"] += [{"id": f"confere:{i[5:]}", "kind": "presente", "item": i, "where": f"Alguém dá a quem tem no time {l['asks']}" + (f" ({part})" if part else "")} for i in l["items"]]
             if l["map"] == n and l["kind"] == "líder":
