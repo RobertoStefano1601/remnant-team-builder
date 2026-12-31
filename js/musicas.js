@@ -5,7 +5,7 @@ import { getJson } from "./share.js?v=86";
 const STORE = "remnant-music-v2";
 const audio = new Audio();
 audio.preload = "none";
-let D = null, ui = null, at = 1, votes = {};
+let D = null, ui = null, at = 0, votes = {};
 try { votes = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* sem votos guardados */ }
 
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(votes)); } catch { /* navegador sem espaço */ } };
@@ -30,7 +30,7 @@ export async function musicPanel(ed, tools) {
       <div class="mu-now"><h2 id="mu-name"></h2><p id="mu-desc" class="muted"></p>
         <button id="mu-wave" aria-label="Ir para um ponto da música"></button>
         <div class="mu-ctl"><button id="mu-play">Tocar</button><button id="mu-prev" class="ghost">Anterior</button><button id="mu-next" class="ghost">Próxima</button><span id="mu-time" class="muted"></span></div></div>
-      <p class="muted">Marque Gostei ou Refazer em cada uma, copie a resposta e cole na conversa. Cada música toca duas vezes seguidas.</p>
+      <p class="muted">Marque Gostei ou Refazer em cada uma, copie a resposta e cole na conversa. As músicas tocam duas vezes seguidas, e os toques, uma.</p>
       <div class="mu-ctl"><button id="mu-copy">Copiar resposta</button><span id="mu-count" class="muted"></span></div>
       <div id="mu-list">${D.map((d, n) => (d.c !== cat ? `<h3>${e(cat = d.c)}</h3>` : "") + `<div class="mu-row" data-n="${n}">
         <button class="ghost" data-play aria-label="Tocar ${e(d.t)}">▶</button><div><b>${e(d.t)}</b><small class="muted">${e(d.d)}</small></div>
