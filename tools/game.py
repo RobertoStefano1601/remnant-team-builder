@@ -141,9 +141,6 @@ def load_teams():
     names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
-    duels = json.loads(read("tools/remnant/trainer_teams/duelos/times.json"))     # (quem guarda uma Mega Stone: tools/remnant/items_place/challenges.py)
-    force |= {"REMNANT_" + k: v for k, v in json.loads(read("tools/remnant/trainer_teams/duelos/forca.json")).items()}
-    teams += [{**t, "id": "REMNANT_" + t["id"], "last": 1} for t in duels]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
@@ -183,6 +180,15 @@ def load_trainers():
     return out
 
 
+# as casas onde ficam os vendedores e os tutores novos (31/12)
+HOUSES = {"RemnantFavela_Shack2": "barraco com o vendedor", "RemnantFavela_Shack5": "barraco dos CROWS", "RemnantMiningTown_Cabin4": "alojamento dos mineiros", "RemnantRoute7_PumpHouse": "casa de bombas",
+          "RemnantTechCity_ServerHall3": "sala de servidores", "RemnantTechCity_MoveRelearner": "casa do MOVE TUTOR", "RemnantRoute8_LinemensCabin": "cabana dos eletricistas", "RemnantWildForest": "canto da floresta",
+          "RemnantCapital_MartRooftop": "terraço da loja de departamentos", "RemnantRoute11_Incinerator": "incinerador", "RemnantPortCity_WidowHouse": "casa da viúva", "RemnantPortCity_ClerkHouse": "casa do escriturário",
+          "RemnantMoralCity_TravellerHut": "casa do viajante do DRAGONITE", "RemnantMoralCity_Temple": "templo", "RemnantMoralCity_GiverHut": "casa do poleiro", "RemnantVillage_Lab": "laboratório"}
+
+TUTOR_OF = {"os mais fortes": "dos golpes mais fortes", "os dos iniciais": "dos golpes dos iniciais"}
+
+
 def main():
     items, (tms, tutors), trainers, teams = load_items(), load_tms(), load_trainers(), load_teams()
     groups = json.loads(read("data/maps/map_groups.json"))
@@ -219,13 +225,15 @@ def main():
             if l["map"] == n and l["kind"] == "tutor":
                 for mv in l["moves"]:
                     p["spots"].append({"id": f"tutor:{n}:{mv[5:]}", "kind": "presente", "item": ("ITEM_TM_" + mv[5:]) if ("ITEM_TM_" + mv[5:]) in tms else "ITEM_TUTOR_" + mv[5:],
-                                       "where": f"Tutor ({corner(m, l['x'], l['y'])}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
+                                       "where": f"Tutor {TUTOR_OF.get(l['type'], 'de ' + l['type'])} ({HOUSES[n]}), ¥{l['price'][mv]:,} cada vez" + (", depois da Liga" if l.get("after_league") else "")})
+            if l["map"] == n and l["kind"] == "treinador":
+                p["spots"].append({"id": f"mega:{l['trainer'][8:]}", "kind": "presente", "item": l["thing"], "where": f"Quem vence {l['name'].replace(' & ', ' e ')}, {'que usam' if ' & ' in l['name'] else 'que usa'} a Mega" + (f" ({part})" if part else "")})
         for lab, text in body.items():
             g = re.search(r"giveitem (\w+)", text)
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
             stock = re.findall(r"\.2byte (ITEM_\w+)", text)
-            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, "Mercador de TMs" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
-        for line in s.split("\n") + re.findall(r".*trainerbattle.*TRAINER_REMNANT_DUEL.*", "\n".join(v for k, v in body.items() if k in xbody)):
+            if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, f"Mercador de TMs ({HOUSES.get(n, 'na rua')})" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
+        for line in s.split("\n"):
             if not re.search(r"trainerbattle|multi_", line): continue
             for t in re.findall(r"TRAINER_[A-Z0-9_]+", line):
                 if t not in trainers or t in seen: continue
@@ -242,7 +250,8 @@ def main():
                     assert [x[0] for x in trees] == [x["sp"] for x in d["mons"]], (t, "times.json e trainers.party não batem: rode apply.py no jogo")
                     p["trainers"][-1].update(extra, n=n, mons=[{**x, "tree": y[1:]} for x, y in zip(d["mons"], trees)])
     src = read("src/shop.c")
-    for place, name, var in (("BARTER TOWN", "SWAP HALL (peças únicas e caras)", "sSwapHallStock"), ("HARBORAGE PORT", "Leilão, um lote por insígnia", "sAuctionStock")):
+    for place, name, var in (("BARTER TOWN", "SWAP HALL (peças únicas e caras)", "sSwapHallStock"), ("HARBORAGE PORT", "Leilão, um lote por insígnia", "sAuctionStock"),
+                             ("HARBORAGE PORT", "Mega Stones, uma de cada (casa do escriturário)", "sStoneStock")):
         rows = re.findall(r"\{(ITEM_\w+),\s*(\d+)", re.search(var + r"\[.*?\};", src, re.S)[0])
         places[place]["shops"].append({"id": var, "name": name, "items": [a for a, _ in rows], "prices": [int(b) for _, b in rows]})
     out = [p for p in places.values() if p["name"] and (p["spots"] or p["shops"] or p["trainers"])]
