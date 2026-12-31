@@ -1,11 +1,11 @@
 // (o mesmo ?v do index.html, nos três arquivos: sem ele o navegador guarda um engine.js antigo ao lado do engine.json novo)
-import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=99";
-import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=99";
-import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=99";
-import { battlePanel, challenge } from "./fight.js?v=99";
-import { wildPanel } from "./wild.js?v=99";
-import { itemsPanel } from "./items.js?v=99";
-import { trainersPanel } from "./trainers.js?v=99";
+import { Game, NATURES, ROLES, STATS, NODES, has, onBar } from "./engine.js?v=100";
+import { FOES, buildFoe, pickMoves, effect } from "./battle.js?v=100";
+import { loadInfo, itemKey, specOf, measure, readFight, logHtml } from "./arena.js?v=100";
+import { battlePanel, challenge } from "./fight.js?v=100";
+import { wildPanel } from "./wild.js?v=100";
+import { itemsPanel } from "./items.js?v=100";
+import { trainersPanel } from "./trainers.js?v=100";
 
 // As abas de montar o jogo: só para quem entra com a senha do dono. Quem já entrou com a outra pode trocar abrindo o site com ?jogo
 const MAKER = { wild: wildPanel, items: itemsPanel, trainers: trainersPanel };
