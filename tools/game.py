@@ -36,11 +36,11 @@ SHOPS = {
     "RemnantFarmCity_Bakery_Pokemart": "Padaria", "RemnantFarmCity_Barn_Pokemart": "Celeiro", "RemnantFavela_WaterSeller_Pokemart": "Vendedor de água",
     "RemnantPortCity_Pokemart_Stones": "Banca de pedras", "RemnantPortCity_Pokemart_Imports": "Banca de importados", "RemnantPortCity_Pokemart_Balls": "Banca de bolas",
     "RemnantPortCity_Pokemart_Vitamins": "Banca de ervas", "RemnantPortCity_Pokemart_Dealer": "Vendedor escondido",
-    "RemnantGuineaPigCity_Slots_Mart_Prizes": "Prêmios do cassino", "RemnantCapital_Mart_Pokemart_Clerk": "Loja, 1º andar",
+    "RemnantGuineaPigCity_Slots_Mart_Prizes": "Prêmios do cassino", "RemnantCapital_Mart_Pokemart_Clerk": "Loja, 1º andar: berries",
     "RemnantCapital_Mart2F_Pokemart_Balls": "Loja, 2º andar: bolas", "RemnantCapital_Mart2F_Pokemart_Medicine": "Loja, 2º andar: remédios",
-    "RemnantCapital_Mart3F_Pokemart_XItems": "Loja, 3º andar: tipos", "RemnantCapital_Mart3F_Pokemart_Vitamins": "Loja, 3º andar: berries",
+    "RemnantCapital_Mart3F_Pokemart_XItems": "Loja, 3º andar: equipáveis de tipo", "RemnantCapital_Mart3F_Pokemart_Vitamins": "Loja, 3º andar: outros equipáveis",
     "RemnantCapital_Mart4F_Pokemart_BigTMs": "Loja, 4º andar: TMs fortes", "RemnantCapital_Mart4F_Pokemart_SmallTMs": "Loja, 4º andar: TMs de apoio",
-    "RemnantCapital_Mart5F_Pokemart_Accessories": "Loja, 5º andar", "RemnantCapital_MartRooftop_Pokemart_Drinks": "Loja, terraço: bebidas",
+    "RemnantCapital_Mart5F_Pokemart_Accessories": "Loja, 5º andar: bichos de estimação", "RemnantCapital_MartRooftop_Pokemart_Drinks": "Loja, terraço: bebidas",
     "RemnantLeague_Lobby_Pokemart": "Loja da Liga",
 }
 FLOORS = {"B1F": "subsolo", "B2F": "2º subsolo", "Cave1F": "1º andar", "CaveB1F": "subsolo", "Grotto": "entrada", "Cave": "caverna", "Tunnel": "túnel", "Underwater": "debaixo d'água",
@@ -181,7 +181,7 @@ def load_trainers():
 
 
 # as casas onde ficam os vendedores e os tutores novos (31/12)
-HOUSES = {"RemnantRoute3_Shack6": "barraco de quem conserta", "RemnantFarmCity_FarmB": "casa do capataz", "RemnantMiningTown_Cabin1": "alojamento da companhia", "RemnantTechCity_ServerHall4": "sala do analista", "RemnantFavela_Shack2": "barraco com o vendedor", "RemnantFavela_Shack5": "barraco dos CROWS", "RemnantMiningTown_Cabin4": "alojamento dos mineiros", "RemnantRoute7_PumpHouse": "casa de bombas",
+HOUSES = {"RemnantRoute3_Shack6": "barraco de quem conserta", "RemnantFarmCity_FarmB": "casa do capataz", "RemnantVictoryRoad": "o varredor", "RemnantFavela_Shack2": "barraco com o vendedor", "RemnantFavela_Shack5": "barraco dos CROWS", "RemnantMiningTown_Cabin4": "alojamento dos mineiros", "RemnantRoute7_PumpHouse": "casa de bombas",
           "RemnantTechCity_ServerHall3": "sala de servidores", "RemnantTechCity_MoveRelearner": "casa do MOVE TUTOR", "RemnantRoute8_LinemensCabin": "cabana dos eletricistas", "RemnantWildForest": "canto da floresta",
           "RemnantCapital_MartRooftop": "terraço da loja de departamentos", "RemnantRoute11_Incinerator": "incinerador", "RemnantPortCity_WidowHouse": "casa da viúva", "RemnantPortCity_ClerkHouse": "casa do escriturário",
           "RemnantMoralCity_TravellerHut": "casa do viajante do DRAGONITE", "RemnantMoralCity_Temple": "templo", "RemnantMoralCity_GiverHut": "casa do poleiro", "RemnantVillage_Lab": "laboratório"}
