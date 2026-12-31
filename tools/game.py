@@ -253,7 +253,8 @@ def main():
                     p["trainers"][-1].update(extra, n=n, mons=[{**x, "tree": y[1:]} for x, y in zip(d["mons"], trees)])
     src = read("src/shop.c")
     for place, name, var in (("BARTER TOWN", "SWAP HALL (peças únicas e caras)", "sSwapHallStock"), ("HARBORAGE PORT", "Leilão, um lote por insígnia", "sAuctionStock"),
-                             ("HARBORAGE PORT", "Mega Stones, uma de cada (casa do escriturário)", "sStoneStock")):
+                             ("HARBORAGE PORT", "Mega Stones, uma de cada (casa do escriturário)", "sStoneStock"),
+                             ("SEREN TOWN", "Mega Stones de lendários, uma de cada (casa da senhora que era rica)", "sLegendStoneStock")):
         rows = re.findall(r"\{(ITEM_\w+),\s*(\d+)", re.search(var + r"\[.*?\};", src, re.S)[0])
         places[place]["shops"].append({"id": var, "name": name, "items": [a for a, _ in rows], "prices": [int(b) for _, b in rows]})
     out = [p for p in places.values() if p["name"] and (p["spots"] or p["shops"] or p["trainers"])]
