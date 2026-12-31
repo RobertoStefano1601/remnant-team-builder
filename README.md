@@ -115,3 +115,8 @@ python3 tools/leaders.py ../pokemon-remnant
 
 As três abas de montar o jogo só aparecem para quem entra com a senha do dono, que é outra. Quem já entrou com a senha comum troca
 abrindo o site com `?jogo` no fim do endereço. Como a outra, ela só esconde a tela: os dados ficam públicos no repositório.
+
+### Músicas
+
+A aba Músicas também só aparece com a senha do dono. `js/musicas.js` toca as prévias de `musicas/` na ordem de `data/musicas.json`
+e guarda os votos no navegador. Como o resto, os arquivos ficam públicos no repositório.
