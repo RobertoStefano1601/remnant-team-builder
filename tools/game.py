@@ -144,6 +144,9 @@ def load_teams():
     # (os provisórios dos amigos, até cada um mandar o dele; o TARIK da segunda Liga ainda não tem luta e não aparece)
     force |= json.loads(read("tools/remnant/trainer_teams/amigos/forca.json"))
     teams += [{**t, "idea": ("" if t.get("mine") else "Time provisório, até o amigo mandar o dele. ") + t["idea"], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/amigos/times.json"))]
+    # (os donos dos 5 cofres)
+    force |= json.loads(read("tools/remnant/trainer_teams/cofres/forca.json"))
+    teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/cofres/times.json"))]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
