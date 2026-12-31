@@ -27,7 +27,7 @@ GIFTS = {   # quem dá o quê (o script que tem o giveitem)
     "RemnantCapital_MartRooftop_EventScript_WorkerGift": "Funcionário no terraço da loja",
     "RemnantFavela_Scrapper_EventScript_Scrapper": "Catador, na casa dele", "RemnantMoralCity_EventScript_Soup": "Quem serve a sopa",
     "RemnantPowerPlant_Control_EventScript_DrawerManager": "Cofre da FLOWPOWER", "RemnantMetalworks_Works_EventScript_CrateBoss": "Cofre da ALLOYALTY",
-    "RemnantTechCity_GeneLabB1F_EventScript_CabinetBoss": "Cofre do SPLICE LAB", "RemnantSanitation_Treatment_EventScript_BarrelBoss": "Cofre da FILTERBUG",
+    "RemnantTechCity_GeneLab_EventScript_CabinetBoss": "Cofre do SPLICE LAB", "RemnantSanitation_Treatment_EventScript_BarrelBoss": "Cofre da FILTERBUG",
     "RemnantPortCity_ImportOffice_EventScript_SafeBoss": "Cofre da importadora", "RemnantRoute7_PumpHouse_EventScript_PumpMan": "Fim da troca em cadeia, casa de bombas",
     "RemnantPortCity_EventScript_OldMerchant": "Fim da troca em cadeia, depois da Liga",
 }
