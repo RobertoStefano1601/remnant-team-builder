@@ -141,12 +141,16 @@ def load_teams():
     names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
-    # (os provisórios dos amigos, até cada um mandar o dele; o TARIK da segunda Liga ainda não tem luta e não aparece)
+    # (os provisórios dos amigos, até cada um mandar o dele; o TARIK é o da segunda Liga)
     force |= json.loads(read("tools/remnant/trainer_teams/amigos/forca.json"))
     teams += [{**t, "idea": ("" if t.get("mine") else "Time provisório, até o amigo mandar o dele. ") + t["idea"], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/amigos/times.json"))]
     # (os donos dos 5 cofres)
     force |= json.loads(read("tools/remnant/trainer_teams/cofres/forca.json"))
     teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/cofres/times.json"))]
+    # (a segunda Liga: GILBERT, MAGNUS e CAROLINE de novo, o TARIK está nos amigos, e o BETO, medido em 60 lutas)
+    force |= json.loads(read("tools/remnant/trainer_teams/liga2/forca.json")) | {"REMNANT_BETO": {"w": 80, "n": 60}}
+    teams += [{**t, "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/liga2/times.json"))]
+    teams += [{"idea": "O campeão da segunda Liga.", "hard": False, "kind": "single", **t, "id": "REMNANT_BETO", "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/beto/times.json"))]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
