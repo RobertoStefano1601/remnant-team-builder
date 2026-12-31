@@ -141,6 +141,9 @@ def load_teams():
     names = {"HOKO_SNORLAX": "REMNANT_FOLD", "HOKO_HITMONTOP": "REMNANT_HOKO_TYROGUE", "HOKO_ROSERADE": "REMNANT_HOKO_BUDEW"}     # (o HOKO: um time para cada Pokémon que ele pode ter roubado)
     force |= {names[k]: v for k, v in json.loads(read("tools/remnant/trainer_teams/hoko/forca.json")).items()}
     teams += [{**t, "id": names[t["id"]], "last": 1} for t in json.loads(read("tools/remnant/trainer_teams/hoko/times.json"))]
+    duels = json.loads(read("tools/remnant/trainer_teams/duelos/times.json"))     # (quem guarda uma Mega Stone: tools/remnant/items_place/challenges.py)
+    force |= {"REMNANT_" + k: v for k, v in json.loads(read("tools/remnant/trainer_teams/duelos/forca.json")).items()}
+    teams += [{**t, "id": "REMNANT_" + t["id"], "last": 1} for t in duels]
     for i, t in enumerate(teams):
         extra = {"idea": t["idea"], "points": max(m["spent"] for m in t["mons"]), "badges": t["badges"], "win": force[t["id"]]["w"]}
         if t["hard"] or t["id"].endswith("_GUARD"): extra["hard"] = 1
@@ -190,7 +193,7 @@ def main():
     extra_src = read("data/scripts/remnant_items.inc") if os.path.exists(os.path.join(GAME, "data/scripts/remnant_items.inc")) else ""
     xbody = {a: b for a, b in re.findall(r"^(\w+)::?\n(.*?)(?=^\w+::?$|\Z)", extra_src, re.S | re.M)}
     lug = json.loads(read("tools/remnant/items_place/lugares.json")) if os.path.exists(os.path.join(GAME, "tools/remnant/items_place/lugares.json")) else []
-    how = {(l["map"], l.get("x"), l.get("y")): l.get("how", "") for l in lug}
+    how = {(l["map"], l.get("x"), l.get("y")): ("" if l.get("challenge") else "atrás de ") + l["how"] for l in lug if l.get("how")}
     for n in maps:
         order, short = place_of(n)
         m = json.loads(read(f"data/maps/{n}/map.json"))
@@ -205,13 +208,13 @@ def main():
         mine = {o["script"] for o in m["object_events"] if o["script"].startswith("RemnantItems_")}
         body.update({k: v for k, v in xbody.items() if k in mine or any(k.startswith(x + "_") for x in mine)})
         for o in m["object_events"]:
-            f = re.search(r"finditem (\w+)(?:, (\d+))?", body.get(o["script"], ""))
+            f = re.search(r"finditem (\w+)(?:, (\d+))?", body.get(o["script"], "") + body.get(o["script"] + "_Take", ""))     # (_Take: a coisa de um desafio, depois da luta)
             hm = how.get((n, o["x"], o["y"]), "")
-            if f: p["spots"].append({"id": o["flag"], "kind": "difícil" if hm else "chão", "item": item(f[1]), "where": where(o["x"], o["y"]) + (f", atrás de {hm}" if hm else ""), **({"n": int(f[2])} if f[2] else {})})
+            if f: p["spots"].append({"id": o["flag"], "kind": "difícil" if hm else "chão", "item": item(f[1]), "where": where(o["x"], o["y"]) + (f", {hm}" if hm else ""), **({"n": int(f[2])} if f[2] else {})})
         for b in m["bg_events"]:
             if b["type"] == "hidden_item":
                 hm = how.get((n, b["x"], b["y"]), "")
-                p["spots"].append({"id": b["flag"], "kind": "escondido", "item": item(b["item"]), "where": where(b["x"], b["y"]) + (f", atrás de {hm}" if hm else "")})
+                p["spots"].append({"id": b["flag"], "kind": "escondido", "item": item(b["item"]), "where": where(b["x"], b["y"]) + (f", {hm}" if hm else "")})
         for l in lug:                                   # (os tutores: um "presente" por golpe)
             if l["map"] == n and l["kind"] == "tutor":
                 for mv in l["moves"]:
@@ -222,7 +225,7 @@ def main():
             if g and lab in GIFTS: p["spots"].append({"id": lab, "kind": "presente", "item": item(g[1]), "where": GIFTS[lab]})
             stock = re.findall(r"\.2byte (ITEM_\w+)", text)
             if stock: p["shops"].append({"id": lab, "name": SHOPS.get(lab, "Mercador de TMs" if lab.startswith("RemnantItems_") else "Loja"), "items": [item(i) for i in stock if i != "ITEM_NONE"]})
-        for line in s.split("\n"):
+        for line in s.split("\n") + re.findall(r".*trainerbattle.*TRAINER_REMNANT_DUEL.*", "\n".join(v for k, v in body.items() if k in xbody)):
             if not re.search(r"trainerbattle|multi_", line): continue
             for t in re.findall(r"TRAINER_[A-Z0-9_]+", line):
                 if t not in trainers or t in seen: continue
