@@ -107,6 +107,8 @@ os itens, as lojas ou os treinadores mudarem no jogo (a planilha é a de `remnan
 python3 tools/game.py ../pokemon-remnant ../pokemon-remnant/docs/remnant/tms.xlsx
 ```
 
+A planilha só é precisa quando a lista de TMs muda; sem ela, as contas de cada TM ficam as que já estão em `data/game.json`.
+
 Os líderes de ginásio da aba Batalha (`data/leaders.json`), sempre que o time ou a árvore de um líder mudar no jogo:
 
 ```

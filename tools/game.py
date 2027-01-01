@@ -4,13 +4,14 @@
 
     python3 tools/game.py ../pokemon-remnant planilha-dos-tms.xlsx
 
+Sem a planilha, as contas de cada TM ficam as que já estão em data/game.json (servem enquanto a lista de TMs for a mesma).
 A planilha é a de remnant-ranking/equilibrio/tms_planilha.py: quantas árvores têm cada golpe e quantas famílias ganhariam com o TM.
 Itens de história (HMs, varas, passes…) e as peças do meio das trocas em cadeia ficam de fora: mudar um deles quebra a história.
 """
 import json, os, re, sys
 import openpyxl
 
-GAME, SHEET = os.path.abspath(sys.argv[1]), sys.argv[2]
+GAME, SHEET = os.path.abspath(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else None
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 read = lambda p: open(os.path.join(GAME, p), encoding="utf-8").read()
 E = json.load(open(os.path.join(DATA, "engine.json")))
@@ -113,6 +114,10 @@ WEAK = """ATTRACT DIG DOUBLE_TEAM HAIL HYPER_BEAM SAFEGUARD SANDSTORM SECRET_POW
 
 
 def load_tms():
+    if not SHEET:
+        old = json.load(open(os.path.join(DATA, "game.json"), encoding="utf-8"))
+        assert set(old["tms"]) == {"ITEM_TM_" + k for k in tm_order}, "a lista de TMs mudou: passe a planilha"
+        return old["tms"], old["tutors"]
     by_name = {v["name"]: k for k, v in E["moves"].items()}
     wb = openpyxl.load_workbook(SHEET, read_only=True)
     place = {r[0]: r[7] for r in wb["Bons e raros"].iter_rows(min_row=3, values_only=True)}
@@ -212,7 +217,7 @@ def main():
     extra_src = read("data/scripts/remnant_items.inc") if os.path.exists(os.path.join(GAME, "data/scripts/remnant_items.inc")) else ""
     xbody = {a: b for a, b in re.findall(r"^(\w+)::?\n(.*?)(?=^\w+::?$|\Z)", extra_src, re.S | re.M)}
     lug = json.loads(read("tools/remnant/items_place/lugares.json")) if os.path.exists(os.path.join(GAME, "tools/remnant/items_place/lugares.json")) else []
-    how = {(l["map"], l.get("x"), l.get("y")): ("" if l.get("challenge") else "atrás de ") + l["how"] for l in lug if l.get("how")}
+    how = {(l["map"], l.get("x"), l.get("y")): ("" if l.get("challenge") else "atrás de ") + l["how"].split(", e dá também")[0] for l in lug if l.get("how")}
     for n in maps:
         order, short = place_of(n)
         m = json.loads(read(f"data/maps/{n}/map.json"))
@@ -228,8 +233,11 @@ def main():
         body.update({k: v for k, v in xbody.items() if k in mine or any(k.startswith(x + "_") for x in mine)})
         for o in m["object_events"]:
             f = re.search(r"finditem (\w+)(?:, (\d+))?", body.get(o["script"], "") + body.get(o["script"] + "_Take", ""))     # (_Take: a coisa de um desafio, depois da luta)
+            f = f or re.search(r"setvar VAR_0x8009, (ITEM_\w+)()\n\tgoto RemnantItems_Mega_Take", body.get(o["script"], ""))     # (as Mega Stones, desde 01/01)
             hm = how.get((n, o["x"], o["y"]), "")
             if f: p["spots"].append({"id": o["flag"], "kind": "difícil" if hm else "chão", "item": item(f[1]), "where": where(o["x"], o["y"]) + (f", {hm}" if hm else ""), **({"n": int(f[2])} if f[2] else {})})
+            g = re.search(r"giveitem (\w+)", body.get(o["script"] + "_Take", ""))     # (o segundo prêmio do cofre da rota)
+            if f and g: p["spots"].append({"id": o["flag"] + ":2", "kind": "difícil", "item": item(g[1]), "where": where(o["x"], o["y"]) + ", segundo prêmio do cofre da rota"})
         for b in m["bg_events"]:
             if b["type"] == "hidden_item":
                 hm = how.get((n, b["x"], b["y"]), "")
